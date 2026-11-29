@@ -32,9 +32,11 @@ const ROW_CATEGORIES = [
 // How many products a row shows. "عرض الكل" leads to the rest.
 const ROW_SIZE = 12
 
-// Pulsing boxes in the shape of a row of cards, while its products load. Each line uses the
-// same text sizes as the real card (ProductCard.jsx), so it has exactly the same height and
-// nothing on the page moves when the cards arrive. &nbsp; gives each line its text height.
+// Pulsing boxes in the place of a row of cards, while its products load. Each box is exactly
+// as tall as a product card (ProductCard.jsx): its square picture (160px, or 192px from sm up)
+// plus 172px of text and buttons, which never changes because every line of the card has a fixed
+// height. So nothing on the page moves when the cards arrive. One plain box per card keeps the
+// page light: the home page has ten of these rows.
 function RowSkeleton() {
   return (
     <div
@@ -44,24 +46,8 @@ function RowSkeleton() {
       {Array.from({ length: 6 }, (_, index) => (
         <div
           key={index}
-          className="w-40 shrink-0 overflow-hidden rounded-2xl bg-surface ring-1 ring-line motion-safe:animate-pulse sm:w-48"
-        >
-          <div className="aspect-square bg-main-soft" />
-          <div className="flex flex-col gap-1 p-3">
-            <p className="min-h-[2lh] rounded-lg bg-main-soft text-sm">
-              &nbsp;
-            </p>
-            <p className="w-1/2 rounded-full bg-main-soft text-sm">&nbsp;</p>
-            <p className="pt-1 font-bold">
-              <span className="block w-1/3 rounded-full bg-main-soft">
-                &nbsp;
-              </span>
-            </p>
-            <div className="mt-1 flex h-11 justify-end">
-              <span className="size-11 rounded-full bg-main-soft" />
-            </div>
-          </div>
-        </div>
+          className="h-[332px] w-40 shrink-0 rounded-2xl bg-main-soft motion-safe:animate-pulse sm:h-[364px] sm:w-48"
+        />
       ))}
     </div>
   )
@@ -119,7 +105,16 @@ function CategoryRow({ category }) {
 
   const products = byCategory[category.id]
   return (
-    <section ref={rowRef} aria-labelledby={titleId}>
+    // content-visibility: auto lets the browser skip drawing the row while it is far off
+    // screen, which keeps the home page quick on phones. contain-intrinsic-size gives it a
+    // stand-in height until then: the real height of a row (its title, and a row of cards of
+    // 332px, or 364px from sm up), so the page does not grow or shrink when a row is drawn.
+    // auto: once drawn, the row keeps the height it really had.
+    <section
+      ref={rowRef}
+      aria-labelledby={titleId}
+      className="[contain-intrinsic-size:auto_412px] [content-visibility:auto] sm:[contain-intrinsic-size:auto_444px] md:[contain-intrinsic-size:auto_448px]"
+    >
       <RowHeading id={titleId} title={title} to={categoryHash(category.id)} />
       <div className="mt-2">
         {products ? (

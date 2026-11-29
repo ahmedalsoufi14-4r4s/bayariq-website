@@ -3,14 +3,16 @@
 ## Project
 - Real website for أسواق بيارق الخير الاقتصادية (Aswaq Bayariq Al Khair), a supermarket in Jeddah, Saudi Arabia, with three branches on the site: Al Mahamid (المحاميد), Kilo 14 (كيلو 14) and Al Hamdaniyah (الحمدانية). A fourth, Al Harazat (الحرازات), called أسواق بيارق التوفيق التجارية (Bayariq Al Tawfiq), is hidden for now (`"active": false` in `store.json`) and must not appear anywhere on the site. The store belongs to Ahmed's family.
 - Developer: Ahmed, a software engineering student. He must be able to read and explain every line, so keep the code simple, readable and well named.
-- Goal: a fast, professional, mobile-first site where customers browse products and offers, find the nearest branch, and send their order on WhatsApp to the branch they choose.
+- Goal: a fast, professional, mobile-first online supermarket (like Danube or Panda) where customers browse categories, search, filter and compare products, keep favorites, choose delivery or pickup and their branch, and send their order on WhatsApp to that branch.
 - This rebuilds an older HTML/CSS/JS version (in `old/`, if present). Use it only to see which features it had (language switch, search, category filter, product popup, offers timer, dark mode, map). Do not copy its code.
 
 ## Tech
 - React + Vite, JavaScript (no TypeScript), Tailwind CSS.
 - No backend, database or payments. All content lives in JSON files: in `src/data/`, and the products in `public/data/` (made from `data/` by `npm run products`, loaded with `fetch` one category at a time).
-- Hosting: GitHub Pages through GitHub Actions. Set Vite `base` to the repo name. Use HashRouter if routes are ever needed.
-- Tests: Vitest for pure logic only (cart totals, WhatsApp message, branch and delivery rules, Arabic search, JSON-LD, chatbot matching and answers, tour placement).
+- Hosting: GitHub Pages through GitHub Actions. Set Vite `base` to the repo name.
+- Pages use hash addresses (`#/category/dairy`), handled by a small router of our own instead of a library: the routes and address helpers are pure functions in `src/lib/routes.js`, and `src/router/` reads the address with `useSyncExternalStore`, gives `useRouter()` (`route`, `navigate`) and `<Link>`, remembers how far each page was scrolled for the back button, moves focus to the new page's `h1`, and sets each page's tab title (`usePageTitle`). Filters and sorting live in the address with `navigate(…, { replace: true })`.
+- Pages (`src/pages/`): home, category, search, product (`#/product/<id>?category=<id>`, the category tells it which file to load), cart, favorites, branches, and the info pages delivery, returns, privacy and contact; anything else shows "page not found".
+- Tests: Vitest for pure logic only (routes, cart totals and merging, WhatsApp message, branch choice, branch and delivery rules, free-delivery progress, Arabic search, brands, sizes, sorting and price filters, placeholder drawings, favorites, JSON-LD, chatbot matching and answers, tour placement).
 - Browser checks: Playwright (Chromium), tests in `e2e/`.
 - Ask before adding any dependency not listed here. Prefer none.
 
@@ -27,8 +29,10 @@
 - Product photos come only from Open Food Facts and its sister databases Open Beauty Facts and Open Products Facts (bulk data file and AWS image bucket, never API scraping), or from the store's own photos in `photos/featured/` (credited as "Bayariq Al Khair (own photo)"). That folder is git-ignored: the phone originals never go into the repository, only their finished WebP files, with all metadata (EXIF, GPS location) stripped. The branch photos already in `photos/` stay as they are. A photo from a manufacturer's website is "all rights reserved", so it is used only after the company gave permission (NEEDS_FROM_AHMED.md says which ones are waiting). When a POS export with barcodes arrives, match by exact barcode first. Never from other stores, marketplaces or search results. A photo is used only when the brand, the product and the size are the same, and the variant and the size are printed on the pack in the photo (or on another photo of the same barcode): if in doubt, no photo. No photos with another shop's price sticker, a readable expiry date or a hand. 400 × 400 px WebP on white, under 40 KB, in `public/images/products/<id>.webp`, and always listed in `public/data/photo-credits.json` (the source and license the "Photo credits" page shows).
 
 ## Data files
-- `store.json`: store names (ar/en), website, social links, `delivery` (zones with their fees, minimum order, free delivery, hours) and `branches`: one entry per branch with id, `active`, name (ar/en), district (ar/en), phone, whatsapp (international digits only, like 9665XXXXXXXX), opening hours (`hours` rows plus the short `openingHours` form for search engines), address, Google Maps link, `latitude` and `longitude` (for the map and the distances), `delivers` (true or false) and `photo`. Every detail Ahmed has not given yet is `NEEDS-AHMED`. A branch with `"active": false` is taken out while the site is built (a plugin in `vite.config.js`), so it is not even in the JavaScript file.
-- `categories.json`: id, name_ar, name_en, icon (the name of a category icon in `src/components/Icons.jsx`, like `milk`, and of the larger drawing in `CategoryIllustration.jsx` for products without a photo), tint (`leaf`, `mint` or `mist`, the tile behind the drawing). The category `spices` is the Attara category (عطارة).
+- `store.json`: store names (ar/en), website, social links, `commercialRegistration`, `vatNumber`, `paymentOnDelivery_ar`/`_en` and `returnDays` (all `NEEDS-AHMED` for now: the footer and the policy pages say "coming soon"), `delivery` (zones with their fees, minimum order, free delivery, hours) and `branches`: one entry per branch with id, `active`, name (ar/en), district (ar/en), phone, whatsapp (international digits only, like 9665XXXXXXXX), opening hours (`hours` rows plus the short `openingHours` form for search engines), address, Google Maps link, `latitude` and `longitude` (for the map and the distances), `delivers` (true or false) and `photo`. Every detail Ahmed has not given yet is `NEEDS-AHMED`. A branch with `"active": false` is taken out while the site is built (a plugin in `vite.config.js`), so it is not even in the JavaScript file.
+- `categories.json`: id, name_ar, name_en, icon (the name of a category icon in `src/components/Icons.jsx`, like `milk`), tint (`leaf`, `mint` or `mist`, the tile behind the icon on the home page). The category `spices` is the Attara category (عطارة).
+- `brandSkipWords.json`: the generic words (حليب, جبنة, طازج…) skipped when the brand is read from the start of a product name (`getBrand` in `src/lib/catalog.js`). The brand filter of a category page lists the brands with at least 3 products. Add a word here when a generic word shows up as a brand.
+- `placeholderArt.json`: which drawing (in `src/components/ProductDrawing.jsx`) a product without a photo gets, from the first one or two words of its name (`رز` → a sack, `شاي` → a mug); a name that matches nothing gets a plain box. A drawing never shows something the product is not.
 - Products: the POS export is in `data/` (supermarket only; `data/README.md` explains each file). `npm run products` writes `public/data/catalog.json` (categories with counts, and the featured products) and one `public/data/products/<category>.json` per category. A product is id, name (Arabic only for now), category, price, unit (`piece` or `kg`), `featured: true` for the featured ones, and `image` for those in `photo-credits.json`. Never load all the products as one file. `data/*.xlsx` is git-ignored, because the repository is public.
 - `photo-credits.json` (in `public/data/`): productId, productName, sourceName, sourceUrl, originalUrl, license. The store's own photos have sourceName "Bayariq Al Khair (own photo)", originalUrl the path of the original on Ahmed's computer (`photos/featured/<file>`, not committed), and no sourceUrl or license; the credits page shows them in their own group. `npm run products` keeps this file. The credits page is a second HTML page (`photo-credits.html`, `src/credits.jsx`).
 - `searchWords.json`: words people type and the word the product names use ("milk" to "حليب").
@@ -36,32 +40,43 @@
 - `offers.json`: id, title_ar, title_en, details_ar, details_en, image, validUntil (ISO date). Hide expired offers automatically.
 
 ## WhatsApp order
-- Customers add products to a cart (saved in localStorage, each item with a copy of its product; opening the cart loads today's prices), change quantities, and write a note for items that are not listed.
-- Order form: branch (required), name, district, pickup or delivery (delivery only when the chosen branch delivers), preferred time, notes.
+- Delivery or pickup and the branch are one choice for the whole site (`src/branch/`, `src/lib/branchChoice.js`, saved in localStorage as `bayariq-branch-choice`): a dialog asks on the first visit (with an optional "use my location" that suggests the nearest branch, or the nearest one that delivers), the bar under the header shows it ("التوصيل من: فرع المحاميد") and changes it, and the cart uses it.
+- Customers add products to a cart (saved in localStorage, each item with a copy of its product; opening the cart page loads today's prices), change quantities with steppers, and write a note for items that are not listed. The cart page (`#/cart`) shows the subtotal, the delivery fee by zone, a "باقي X ريال للتوصيل المجاني" progress bar, the 50 SAR minimum, and the order form.
+- Order form: delivery or pickup and the branch (from the choice above), name, district, preferred time, notes.
+- The last order sent is saved (`bayariq-last-order`); "اطلب طلبك السابق" on the home and cart pages adds it to the cart again. Favorites (the heart on cards and product pages) are saved as `bayariq-favorites` and listed on `#/favorites`.
 - "Send order" builds a clear message in the current language with items, quantities, an estimated total (priced items only) and the customer details and the chosen branch, then opens `https://wa.me/<that branch's number>?text=<encoded message>`. "Send order" stays disabled until the chosen branch has a real WhatsApp number.
 - Delivery (rules in `store.json`, logic in `src/lib/delivery.js`): 5 SAR up to 3 km, 10 SAR up to 5 km, nothing further; minimum 50 SAR, free from 200 SAR. "Use my location" is optional: the distance is a straight line measured in the browser, too far suggests pickup or the nearest branch that delivers, and the map link goes into the WhatsApp message. The location is never saved or sent anywhere else.
 - Keep the message builder, the branch rules and the delivery rules pure functions in `src/lib/` with unit tests.
 
 ## Quick-answer chatbot
 - No AI, no server, no new dependencies. Every answer comes only from `store.json`, `offers.json` and the products, never invented. A NEEDS-AHMED detail is answered with a polite "coming soon"; a branch with a real WhatsApp number gets a button to message that branch.
-- A red chat button in the bottom corner (end side) opens a non-modal `<dialog>` (`show()`, not `showModal()`), so the page still scrolls and the cart still works. It sits below the sticky header and never covers the cart button; the cart drawer and dialogs open above it (top layer). The footer has extra bottom padding so the button never hides its text.
-- Topic chips: opening hours, branches and locations, delivery, how to order, current offers, featured products, contact a branch. Typed questions about the social accounts are answered too ("coming soon"). Branch topics ask which branch first (one chip per branch), unless the question names one. Final answers end with an "other questions" chip; greetings, thanks and unmatched questions show the topic chips again.
+- A red chat button in the bottom corner (end side) opens a non-modal `<dialog>` (`show()`, not `showModal()`), so the page still scrolls and the cart still works. It sits below the sticky header, never covers the cart button, and on phones floats above the bottom bar, never over its buttons; the dialogs open above it (top layer). The footer has extra bottom padding so the button never hides its text.
+- Topic chips: opening hours, branches and locations, delivery, how to order, current offers, featured products, contact a branch. Typed questions about the social accounts are answered too ("coming soon"). Branch topics ask which branch first (one chip per branch), unless the question names one. Final answers end with an "other questions" chip; greetings, thanks and unmatched questions show the topic chips again. Found products link to their page, and "open the cart" leads to the cart page.
 - Typed questions match simple Arabic and English keywords after the product search's `normalizeText` (plus Arabic digits). "Do you have X?" uses the product search (`filterProducts`), waits until every category has loaded (`needsProducts` says which questions need that), and shows matches with Add to cart; a product not on the list points to the cart's box for unlisted items.
 - Pure logic: `src/lib/chatQuestions.js` (`matchQuestion`: what was asked) and `src/lib/chatAnswers.js` (`buildAnswer`: the answer), with unit tests, so an AI can replace them later. Messages store the question, and the answer is built at render time, so the whole conversation follows the language switch.
 - Motion: the panel slides up from the button, messages pop in, typing dots play before each answer; with reduced motion nothing moves and answers show at once. Messages are in a `role="log"` live region; the whole bot works with the keyboard; Escape closes it and focus returns to the chat button.
 
-## First-visit tour
-- Built by hand, no dependency. The steps (order, CSS selector of the element, icon) are in `src/data/tour.json`; all text is under `tour` in `ar.json` and `en.json`. Elements the tour points at carry `data-tour="…"`. A step whose element is missing (for example when the products could not be loaded) is left out.
-- `src/tour/TourProvider.jsx` starts it once per browser (localStorage key `bayariq-tour-seen`, saved as soon as it starts, after the web font and the first products have loaded) and gives `startTour()` to the "take the tour again" chip in the chat and the footer link. `src/components/TourGuide.jsx` draws it; the placement math is in `src/lib/tourPosition.js` with unit tests.
-- It is a `showModal()` dialog: above everything, announced by screen readers (each step is read from an `aria-live` region), focus on "Next", Escape skips. Afterwards the page scrolls back to where it was and focus returns to what started it. The chat panel steps aside while it runs.
-- The spotlight is a box whose very wide shadow dims the page; it and the tooltip glide between steps (translate, width, height, like the category pill), the tooltip is a card and the spotlight's ring glows on hover and tap. The tooltip stays on screen at 360 px (under, above, or at the bottom), and everything is instant with reduced motion.
-- Every Playwright test starts with the tour marked as seen (`storageState` in `playwright.config.js`); `e2e/tour.spec.js` starts empty to test the tour.
+## Tour of the site (Help)
+- Built by hand, no dependency. It never starts by itself: only the "مساعدة" (Help) buttons in the bar under the header and in the footer start it (`startTour()`). The steps (order, CSS selector of the element, icon) are in `src/data/tour.json`: search, categories, delivery or pickup, add to cart, cart, favorites, chat; all text is under `tour` in `ar.json` and `en.json`. Elements the tour points at carry `data-tour="…"`; when two exist (the cart in the header and in the bottom bar) the visible one is used (`src/tour/findTarget.js`). A step whose element is missing (no product cards on the page) is left out.
+- `src/tour/TourProvider.jsx` gives `startTour()`; `src/components/TourGuide.jsx` draws it; the placement math is in `src/lib/tourPosition.js` with unit tests.
+- It is a `showModal()` dialog: above everything, announced by screen readers (each step is read from an `aria-live` region), focus on "Next", Escape skips. Afterwards the page scrolls back to where it was and focus returns to the Help button. The chat panel steps aside while it runs.
+- The spotlight is a box whose very wide shadow dims the page; it and the tooltip glide between steps (translate, width, height, like the sort pill), the tooltip is a card and the spotlight's ring glows on hover and tap. The tooltip stays on screen at 360 px (under, above, or at the bottom), and everything is instant with reduced motion.
+- Every Playwright test starts with delivery from Al Mahamid chosen (`storageState` in `playwright.config.js`), so the first-visit branch dialog never covers the page; `e2e/branch.spec.js` and a few others start empty to test it.
+
+## Store layout
+- A thin delivery strip on top ("التوصيل من 5 ريال، ومجاني فوق 200 ريال", from `store.json`), then a sticky green header: logo, "الأقسام" (opens every category in a side panel), a big search bar with live suggestions (photo or drawing, name, price; arrow keys, Enter and Escape, an ARIA combobox), language, theme, favorites and the cart with its count and total. Under it a white bar with the delivery or pickup choice, the branches page and Help.
+- On phones the search gets its own row and a bottom bar holds Home, Categories, Search and the cart; the page leaves room for it.
+- Home: one rotating banner (delivery, Attara, featured products; pause button, dots, never moves with reduced motion), the last order, category tiles, then rows of products (featured, then the main categories) that load when they come near, with "عرض الكل". The offers band only shows while there are offers.
+- Category page: breadcrumbs, the brand and price filters (a sidebar from lg up, under a button on phones), sorting (featured and photos first, lowest price, highest price, name), the count and "show more". Product page: big picture, name, size, brand, unit, price with VAT, a quantity stepper, Add to cart, favorite, share, and similar products (same brand first).
+- Product cards: white, picture, name, size, price, a heart, and a small round green "+" that becomes "− qty +".
+- A full footer: departments, branches with phones, customer service (delivery, returns, privacy, contact, Help, photo credits), the social accounts, payment on delivery, the commercial registration and the VAT number. The delivery, returns and privacy pages are drafts for the family to approve (`DRAFT_PAGES` in `src/pages/InfoPage.jsx`), and say so.
 
 ## Quality bar
 - Mobile first. Must look right from 360 px wide up to desktop.
 - Accessibility: semantic HTML, visible focus, AA contrast, keyboard friendly, aria-live for cart changes.
 - Lighthouse 90+ on mobile for Performance, Accessibility, Best Practices and SEO.
-- SEO: Arabic title and description, Open Graph image, favicon, JSON-LD (a schema.org Organization with one GroceryStore per branch).
+- SEO: Arabic title and description, Open Graph image, favicon, JSON-LD (a schema.org Organization with one GroceryStore per branch), and a title of its own for every page.
+- Performance: the banner's storefront photo and the catalog are preloaded in `index.html`, and a tiny inline script there starts the product file of a category or product address before the JavaScript arrives. Rows far below use `content-visibility: auto`, and the loading placeholders have exactly the height of the real cards (no layout shift).
 
 ## Design style (modern-ui-style: 60-30-10, everything reacts, live background)
 The site should feel alive: everything reacts to the pointer or a tap, and the background visibly moves on its own all the time. Motion you have to look for counts as "not moving": it must be easy to notice within 2 to 3 seconds.
@@ -79,25 +94,27 @@ Colors (60-30-10)
 Interaction: everything reacts
 - Every button, link, tab, chip, icon button, input, card, menu item, info box and empty-state box reacts to hover and tap. Nothing on the page stays still under the cursor. Interactive elements also have visible press, keyboard-focus and (where relevant) disabled states.
 - Buttons: hover lifts slightly with a deeper shadow and brighter color; press scales to about 0.96; red buttons get a shine sweep on hover; icon buttons get a round highlight and a small icon motion (the sun turns, the cart rocks, close turns, plus turns, send nudges forward).
-- Tabs and filter chips: the active one has a sliding indicator (the red pill) that moves between items.
-- Navigation: an underline that grows from the start side (RTL aware), and the link of the section in view stays highlighted while scrolling (scrollspy).
-- Inputs: focus ring and border animate in; icons inside respond on focus; a clear button appears when the search box or the chat's question box has text (the order form's short fields don't get one).
-- Clickable cards (products): lift, the picture zooms slightly, hand cursor.
+- Tabs: the active sort has a sliding indicator (the red pill) that moves between items.
+- Navigation: the page on screen is marked in the bottom bar (red, with a short bar above it), breadcrumbs show where a page sits, and links show an underline under the pointer.
+- Inputs: focus ring and border animate in; icons inside respond on focus; a clear button appears when the search bar or the chat's question box has text (the order form's short fields don't get one).
+- Clickable cards (products, category tiles): lift, the picture zooms slightly, hand cursor.
+- Products without a photo show a light grey drawing of what their name says (see `placeholderArt.json`) on a neutral tile, never a green picture that could pass for a photo.
 - Non-clickable cards and boxes (highlights, offers, branch cards, chat messages, the tour card, empty states, the error message): they still move on hover, with a small lift and tilt and a glow, and their icon animates (bounce, wiggle or spin), but they keep the normal cursor and no underline, so they don't look like links.
 - Feedback for actions: badges pop, numbers roll when they change, small confirmations slide in.
 - Touch: the same reactions show on tap (`tapReaction.js` for cards), and tap targets are at least 44 px.
 
 Motion
 - Interactions take 150 to 400 ms: ease-out when entering, ease-in when leaving.
-- Entrance: sections and cards fade and rise in as they scroll into view (IntersectionObserver), with a small stagger in lists. Smooth dialog, drawer and chat transitions, and a skeleton (a softly pulsing box) while photos load.
+- Entrance: sections and cards fade and rise in as they scroll into view (IntersectionObserver), with a small stagger in lists. Smooth dialog, side panel and chat transitions, and a skeleton (a softly pulsing box) while photos load.
 - Never block input and never cause layout shift (elements keep the same size before and after the web font loads).
 - Respect prefers-reduced-motion: no movement, instant state changes. When motion seems missing on Ahmed's own computer, first check Windows Settings > Accessibility > Visual effects > Animation effects, because turning it off triggers reduced motion.
 - Prefer CSS and IntersectionObserver. If a library is really needed, only `motion` (Motion for React).
 
-Live background (always moving)
+Live background (always moving, in the banner)
+- The catalog stays clean and light: the moving background is the home page's banner (and the waves at the edges of the green bands); the shop's pages have no circles behind them. The error message and the photo credits page keep the floating circles (`PageBackdrop.jsx`).
 - It moves on its own all the time, without scrolling or touching, and the motion is obvious within 2 to 3 seconds.
 - Waves at the edges of the green bands: 2 or 3 layered waves in green and a lighter green, each sliding sideways at its own speed in seamless loops (6 to 12 s), with a gentle up-and-down swell.
-- Circles: 4 to 6 soft green and red circles of different sizes, each floating on its own path across a wide area (10 to 20 s per loop), some slowly growing and shrinking. The hero moves a bit more than the rest of the page.
+- Circles: 4 soft red glows and dark green shades of different sizes in the banner, each floating on its own path (8 to 12 s per loop), some slowly growing and shrinking.
 - Animate only transform and opacity, with pre-blurred radial gradients and wide SVG waves (no animated blur or box-shadow), so it stays smooth on phones. Pause it while the tab is hidden, and turn it off with prefers-reduced-motion.
 - Text on top of it stays AA at every point of the animation (even with every circle behind it at once).
 
@@ -108,9 +125,9 @@ Graphics
 - Shapes and illustrations as inline SVG and CSS, so they stay sharp and light.
 
 Checks before finishing (any design change)
-- Screenshots at 360 px and 1280 px, in light and dark mode, including the chat open and one tour step (`e2e/screenshots.spec.js`). Is the 60-30-10 split visible, and is red rare and on the right things?
+- Screenshots at 360 px and 1280 px, in light and dark mode: the home, a category, a product and the cart pages, the chat open and one tour step (`e2e/screenshots.spec.js`). Is the 60-30-10 split visible, and is red rare and on the right things?
 - Every kind of element reacts on hover and tap, including non-clickable cards and empty states; the waves and circles visibly move within 3 seconds, and stop with reduced motion.
-- AA contrast for every visible text, including dialogs, the drawer, the chat and the tour, in both themes; Lighthouse mobile stays 90+ (or no worse than before); no layout shift.
+- AA contrast for every visible text, including dialogs, the categories panel, the chat and the tour, in both themes; Lighthouse mobile stays 90+ (or no worse than before); no layout shift.
 - State the palette in two lines with hex values and why it fits the site.
 
 ## How to work (keep token use low)
@@ -143,3 +160,4 @@ Checks before finishing (any design change)
 7. Polish: dark mode, subtle animations, accessibility pass, image optimization, empty and error states.
 8. SEO and launch: meta tags, Open Graph image, favicon, JSON-LD, GitHub Actions deploy to GitHub Pages, README with screenshots and the live link.
 9. Real content: replace every NEEDS-AHMED placeholder with the owner's details, photos, products and offers, then run a final Lighthouse check.
+10. Online supermarket (done in three phases): store structure (pages, header search, branch choice, bottom bar, tour behind Help), home and products (banner, rows, filters and sorting, product page, favorites, reorder, placeholders), and cart, footer and policies.

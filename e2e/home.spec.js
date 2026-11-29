@@ -73,7 +73,7 @@ test('the banner shows the delivery, Attara and featured slides; the dots change
   await expect(page.locator('#featured-row')).toBeInViewport()
 })
 
-test('the banner pictures are never an empty frame: the photos load at once, and Attara is drawn', async ({
+test('the banner pictures are never an empty frame: the photos load, and Attara is drawn', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
@@ -82,8 +82,10 @@ test('the banner pictures are never an empty frame: the photos load at once, and
   const photos = banner(page).locator('img')
   // The storefront and three featured products.
   await expect(photos).toHaveCount(4)
+  // The storefront loads first; the featured photos sit in the same place on the screen (in the
+  // hidden slide), so they load too before their slide shows.
+  await expect(photos.first()).toHaveAttribute('fetchpriority', 'high')
   for (const photo of await photos.all()) {
-    await expect(photo).toHaveAttribute('loading', 'eager')
     await expect.poll(() => hasLoaded(photo)).toBe(true)
   }
   await dot(page, 2).click()

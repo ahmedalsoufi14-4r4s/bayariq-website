@@ -473,20 +473,20 @@ body:has(dialog:modal) {
       }
     }
 
-    /* The cart drawer (CartDrawer.jsx) slides in from its side instead:
-       from the right in English and from the left in Arabic. */
+    /* The categories panel (CategoriesMenu.jsx) slides in from its side, the start side,
+       instead: from the left in English and from the right in Arabic. */
     .drawer:not([open]) {
-      translate: 100%;
+      translate: -100%;
     }
     [dir='rtl'] .drawer:not([open]) {
-      translate: -100%;
+      translate: 100%;
     }
     @starting-style {
       .drawer[open] {
-        translate: 100%;
+        translate: -100%;
       }
       [dir='rtl'] .drawer[open] {
-        translate: -100%;
+        translate: 100%;
       }
     }
 
@@ -615,7 +615,7 @@ body:has(dialog:modal) {
   }
 }
 
-/* The first-visit tour's spotlight (TourGuide.jsx): a clear box over the element of the step,
+/* The tour's spotlight (TourGuide.jsx): a clear box over the element of the step,
    with a red ring. Its very wide shadow (--tour-dim, set in @layer base above) dims the
    rest of the screen. Under the pointer, or for a moment after a tap (tapReaction.js), a
    second ring glows around it. People who ask for less motion see the ring at once. */

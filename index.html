@@ -53,6 +53,25 @@
 
     <!-- Starts downloading the two font files the first screen needs (regular and bold Arabic)
          right away, so the text rarely has to switch fonts after it shows. See src/index.css. -->
+    <!-- The small catalog every page starts with (featured products, category counts), fetched
+         right away instead of after the JavaScript has started. crossorigin matches the way
+         fetch() asks for it, so the page reuses this download. -->
+    <link
+      rel="preload"
+      href="/data/catalog.json"
+      as="fetch"
+      crossorigin="anonymous"
+    />
+    <!-- The banner's storefront photo is the biggest thing on the first screen of the home page
+         (Lighthouse's "largest contentful paint"). Without this line the browser would only find
+         it after the JavaScript has drawn the banner. -->
+    <link
+      rel="preload"
+      href="/images/al-mahamid-storefront.webp"
+      as="image"
+      type="image/webp"
+      fetchpriority="high"
+    />
     <link
       rel="preload"
       href="/fonts/ibm-plex-sans-arabic-400-arabic.woff2"
@@ -80,6 +99,27 @@
       const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches
       if (savedTheme === 'dark' || (savedTheme !== 'light' && prefersDark)) {
         document.documentElement.classList.add('dark')
+      }
+
+      // A category page (#/category/dairy), or a product page whose address names its category
+      // (#/product/123?category=dairy), needs that category's product file. Asking for it here
+      // starts the download before the JavaScript has even arrived; the page then gets this
+      // download when it fetches the file (src/products/ProductsProvider.jsx). The braces keep
+      // these names out of the page's global names.
+      {
+        const match =
+          /^#\/(?:category\/([\w-]+)|product\/[^?]+\?(?:.*&)?category=([\w-]+))/.exec(
+            location.hash,
+          )
+        const categoryId = match && (match[1] || match[2])
+        if (categoryId) {
+          const link = document.createElement('link')
+          link.rel = 'preload'
+          link.as = 'fetch'
+          link.crossOrigin = 'anonymous'
+          link.href = `data/products/${categoryId}.json`
+          document.head.append(link)
+        }
       }
     </script>
   </head>

@@ -17,7 +17,8 @@ import { CARD } from './styles.js'
 // the site (10%), so the cards use the green.
 // The name is a link that covers the whole card (after:absolute after:inset-0), so a tap anywhere
 // opens the product page; the buttons sit above it (relative z-10).
-function ProductCard({ product }) {
+// eager: the card is on screen when the page opens, so its photo loads right away.
+function ProductCard({ product, eager = false }) {
   const { t } = useLanguage()
   const { add, changeQuantity, getQuantity } = useCart()
   const quantity = getQuantity(product.id)
@@ -27,7 +28,7 @@ function ProductCard({ product }) {
     // group lets the picture zoom while the pointer is anywhere on the card (ProductImage.jsx).
     <article className={`group isolate flex h-full flex-col ${CARD}`}>
       <div className="overflow-hidden rounded-t-2xl">
-        <ProductImage product={product} />
+        <ProductImage product={product} eager={eager} />
       </div>
       <FavoriteButton
         product={product}

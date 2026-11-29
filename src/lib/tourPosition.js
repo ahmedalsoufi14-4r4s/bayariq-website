@@ -1,4 +1,4 @@
-// Where the first-visit tour (src/components/TourGuide.jsx) draws its spotlight and tooltip.
+// Where the tour of the site (src/components/TourGuide.jsx) draws its spotlight and tooltip.
 // Boxes are { x, y, width, height } in screen pixels, like getBoundingClientRect() gives,
 // with x measured from the left in both languages.
 
