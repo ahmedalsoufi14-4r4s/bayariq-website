@@ -51,8 +51,9 @@ test.describe('with motion allowed', () => {
     await page.goto('./')
     const waves = page.locator('.wave-layer')
     const circles = page.locator('.circle')
-    // Three layers in each of the four waves: under the hero, around the offers, over the footer.
-    await expect(waves).toHaveCount(12)
+    // Three layers in each of the two waves: under the banner and over the footer. (The offers
+    // band adds two more while there are offers.)
+    await expect(waves).toHaveCount(6)
     await expect(circles).not.toHaveCount(0)
 
     for (const movers of [waves, circles]) {

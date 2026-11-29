@@ -32,23 +32,14 @@ test('before any offer ends, every offer shows, soonest ending first', async ({
   )
 })
 
-test('without a running offer, a card says the offers are coming soon', async ({
+test('without a running offer, the home page shows no offers band at all', async ({
   page,
 }) => {
   await page.clock.setFixedTime(new Date('2100-01-01T12:00:00+03:00'))
   await page.goto('./')
-
-  const card = page.locator('#offers .card')
-  await expect(card).toHaveCount(1)
-  await expect(
-    card.getByRole('heading', { name: t.offers.comingSoon, exact: true }),
-  ).toBeVisible()
-  await expect(card.getByText(t.offers.comingSoonText)).toBeVisible()
-
-  await page.getByRole('button', { name: t.switchLanguage }).click()
-  await expect(
-    card.getByRole('heading', { name: 'Offers: coming soon', exact: true }),
-  ).toBeVisible()
+  await expect(page.locator('main h1')).toBeVisible()
+  await expect(page.locator('#offers')).toHaveCount(0)
+  await expect(page.getByText(t.offers.title, { exact: true })).toHaveCount(0)
 })
 
 test('the footer says the social accounts are coming soon, in both languages', async ({

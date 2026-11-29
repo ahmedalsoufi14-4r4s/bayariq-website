@@ -7,6 +7,7 @@ import PageTitle from '../components/PageTitle.jsx'
 import ProductImage from '../components/ProductImage.jsx'
 import ProductName from '../components/ProductName.jsx'
 import QuantityStepper from '../components/QuantityStepper.jsx'
+import ReorderCard from '../components/ReorderCard.jsx'
 import { BUTTON_MAIN, TEXT_BUTTON } from '../components/styles.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { formatPrice } from '../lib/price.js'
@@ -103,7 +104,8 @@ function CartPage() {
       )}
 
       <div className="mt-6 grid items-start gap-8 lg:grid-cols-[1fr_26rem]">
-        <section aria-label={t.cart.items}>
+        <section aria-label={t.cart.items} className="space-y-6">
+          <ReorderCard />
           {lines.length === 0 ? (
             <EmptyState Icon={CartIcon} text={t.cart.empty}>
               <Link to="#/" className={`${BUTTON_MAIN} px-5 py-2`}>
@@ -122,7 +124,7 @@ function CartPage() {
             </ul>
           )}
 
-          <div className="mt-6">
+          <div>
             <label htmlFor="extra-items" className="font-bold">
               {t.order.extraItems}
             </label>
@@ -137,11 +139,7 @@ function CartPage() {
           </div>
 
           {(lines.length > 0 || extraItems !== '') && (
-            <button
-              type="button"
-              onClick={clear}
-              className={`${TEXT_BUTTON} mt-2`}
-            >
+            <button type="button" onClick={clear} className={TEXT_BUTTON}>
               {t.cart.clear}
             </button>
           )}

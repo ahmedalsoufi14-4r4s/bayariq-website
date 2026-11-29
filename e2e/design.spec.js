@@ -87,11 +87,13 @@ for (const theme of THEMES) {
         .evaluateAll(
           (elements, color) =>
             elements.filter(
-              (element) => getComputedStyle(element).backgroundColor === color,
+              (element) =>
+                element.checkVisibility({ visibilityProperty: true }) &&
+                getComputedStyle(element).backgroundColor === color,
             ).length,
           accent,
         )
-      // The hero's "Browse products" at most: never one red button per card.
+      // The banner's main button only: never one red button per card.
       expect(redCount).toBeLessThanOrEqual(1)
 
       // Red: the cart count, the chat button, Add to cart on the product page, Send order.

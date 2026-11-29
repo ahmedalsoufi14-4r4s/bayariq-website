@@ -10,7 +10,8 @@
   "topStrip": "Delivery from {fee} SAR, free over {free} SAR",
   "header": {
     "cart": "Cart",
-    "cartLabel": "Cart, items: {count}, total: {total}"
+    "cartLabel": "Cart, items: {count}, total: {total}",
+    "favoritesLabel": "Favorites, items: {count}"
   },
   "search": {
     "label": "Search for a product",
@@ -71,14 +72,35 @@
     "label": "Breadcrumb",
     "home": "Home"
   },
-  "hero": {
-    "tagline": "Your neighborhood supermarket in Jeddah for all your everyday needs.",
-    "browse": "Browse products",
-    "branches": "Our branches"
-  },
   "home": {
     "categories": "Shop by category",
-    "featured": "Featured products"
+    "featured": "Featured products",
+    "seeAll": "See all"
+  },
+  "banner": {
+    "label": "Store news",
+    "roledescription": "carousel",
+    "slide": "slide",
+    "position": "{current} of {total}",
+    "goTo": "Show slide {current} of {total}",
+    "pause": "Stop the slides",
+    "play": "Play the slides",
+    "delivery": {
+      "title": "Delivered to your door",
+      "text": "Delivery from {fee} SAR, free for orders over {free} SAR. Choose your branch and send your order on WhatsApp.",
+      "cta": "Delivery details",
+      "secondary": "Choose your branch"
+    },
+    "attara": {
+      "title": "Attara",
+      "text": "Spices, nuts, herbs and dates, all in one aisle.",
+      "cta": "Shop Attara"
+    },
+    "featured": {
+      "title": "Featured products",
+      "text": "Picks from our shelves for every day.",
+      "cta": "See the featured products"
+    }
   },
   "listing": {
     "count": "Products: {count}",
@@ -99,38 +121,54 @@
     "similar": "Similar products",
     "vat": "Price includes VAT.",
     "inCart": "In your cart: {count}",
-    "toCart": "Go to cart"
+    "toCart": "Go to cart",
+    "size": "Size",
+    "brand": "Brand"
   },
   "notFound": {
     "title": "Page not found",
     "text": "The link may have changed, or the product is no longer on our list.",
     "home": "Back to the home page"
   },
-  "photos": {
-    "storefront": "The storefront and sign of Aswaq Bayariq Al Khair in Al Mahamid",
-    "produce": "Fruits and vegetables inside the Al Mahamid branch",
-    "aisle": "Shelves of canned food inside the Al Mahamid branch"
+  "favorites": {
+    "title": "Favorites",
+    "add": "Add to favorites",
+    "remove": "Remove from favorites",
+    "empty": "No favorites yet. Tap the heart on any product to find it here."
   },
-  "highlights": {
-    "title": "Why shop with us?",
-    "prices": {
-      "title": "Budget-friendly prices",
-      "text": "Fair prices for every household."
+  "reorder": {
+    "title": "Your last order",
+    "summary": "Items: {count}, sent on {date}",
+    "button": "Order it again",
+    "added": "We added the products of your last order to the cart."
+  },
+  "filters": {
+    "button": "Filter",
+    "title": "Filter products",
+    "brand": "Brand",
+    "allBrands": "Show all brands ({count})",
+    "price": "Price",
+    "anyPrice": "Any price",
+    "under": "Under {to} {currency}",
+    "between": "{from} – {to} {currency}",
+    "over": "{from} {currency} or more",
+    "sortLabel": "Sort by",
+    "sorts": {
+      "featured": "Featured first",
+      "price-low": "Lowest price",
+      "price-high": "Highest price",
+      "name": "Name"
     },
-    "whatsapp": {
-      "title": "Easy ordering",
-      "text": "Pick your products and send your order on WhatsApp."
-    },
-    "nearby": {
-      "title": "A branch near you",
-      "text": "Our branches in Jeddah: {districts}."
-    }
+    "clear": "Clear filters",
+    "remove": "Remove filter:",
+    "noResults": "No products match these filters. Try another brand or price."
+  },
+  "photos": {
+    "storefront": "The storefront and sign of Aswaq Bayariq Al Khair in Al Mahamid"
   },
   "offers": {
     "title": "Our offers",
-    "validUntil": "Valid until",
-    "comingSoon": "Offers: coming soon",
-    "comingSoonText": "You will find our offers here as soon as they are added."
+    "validUntil": "Valid until"
   },
   "dateLocale": "en-GB",
   "products": {
@@ -424,6 +462,10 @@
       "cart": {
         "title": "Your cart and order",
         "text": "Check your cart, then send your order to the branch on WhatsApp."
+      },
+      "favorites": {
+        "title": "Favorites",
+        "text": "Tap the heart on any product, and you’ll find it here whenever you come back."
       },
       "chat": {
         "title": "Ask our helper",

@@ -1,5 +1,4 @@
 import { useCart } from '../cart/CartContext.js'
-import categories from '../data/categories.json'
 import offers from '../data/offers.json'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
@@ -9,13 +8,12 @@ import { productHash } from '../lib/routes.js'
 import { useProducts } from '../products/ProductsContext.js'
 import {
   CartIcon,
-  CategoryIcon,
   ChatIcon,
   MapPinIcon,
   PhoneIcon,
   PlusIcon,
 } from './Icons.jsx'
-import Photo from './Photo.jsx'
+import ProductImage from './ProductImage.jsx'
 import ProductName from './ProductName.jsx'
 import Link from '../router/Link.jsx'
 import { BUTTON_MAIN, BUTTON_OUTLINE, CARD } from './styles.js'
@@ -50,26 +48,18 @@ function TypingDots() {
   )
 }
 
-// A product the helper found, with its photo (or its category icon), its name linking to its
+// A product the helper found, with its photo (or the drawing of what it is), its name linking to its
 // page, and its own green Add to cart button (like on the product cards). It is a card, so it lifts and glows under the pointer or
 // a tap, and its picture hops.
 function ChatProduct({ product }) {
   const { t } = useLanguage()
   const { add, getQuantity } = useCart()
   const quantity = getQuantity(product.id)
-  const category = categories.find((item) => item.id === product.category)
 
   return (
     <li className={`${CARD} flex flex-wrap items-center gap-x-3 gap-y-2 p-3`}>
-      <span className="flex size-10 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-main-soft text-main-ink motion-safe:card-active:animate-hop">
-        <Photo
-          src={product.image}
-          alt={product.name}
-          width={400}
-          height={400}
-          className="size-full object-contain"
-          fallback={<CategoryIcon name={category?.icon} className="size-6" />}
-        />
+      <span className="size-10 shrink-0 overflow-hidden rounded-xl ring-1 ring-line motion-safe:card-active:animate-hop">
+        <ProductImage product={product} small />
       </span>
       {/* min-w-40 keeps room for long names: the button then moves to its own line. */}
       <div className="min-w-40 flex-1">

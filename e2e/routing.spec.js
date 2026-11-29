@@ -70,8 +70,11 @@ test('links change the address, focus moves to the new page, and Back returns to
   await openSite(page, 'ar', `./${categoryHash('dairy')}`)
   await waitForProducts(page)
   // A card far down the list.
-  const product = categoryProducts('dairy')[17]
-  const link = page.getByRole('link', { name: product.name, exact: true })
+  const link = page.locator('main article h3 a').nth(17)
+  const product = { name: (await link.textContent()).trim() }
+  product.id = categoryProducts('dairy').find(
+    (item) => item.name === product.name,
+  ).id
   await link.scrollIntoViewIfNeeded()
   const scrollY = await page.evaluate(() => window.scrollY)
   expect(scrollY).toBeGreaterThan(500)

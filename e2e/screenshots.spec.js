@@ -18,17 +18,29 @@ const SCREENS = [
   { width: 1280, language: 'en' },
 ]
 
-// Photos are lazy-loaded: scrolling past them first brings them into the screenshot.
+// Photos are lazy-loaded, and the home page's rows only load when they come near: scrolling
+// down the whole page first brings them all into the screenshot.
 async function loadPhotos(page) {
+  const height = await page.evaluate(() => document.body.scrollHeight)
+  for (let y = 0; y < height; y += 500) {
+    await page.evaluate((top) => window.scrollTo(0, top), y)
+    await page.waitForTimeout(50)
+  }
   for (const photo of await page.locator('img').all()) {
-    await photo.scrollIntoViewIfNeeded()
+    if (await photo.isVisible()) await photo.scrollIntoViewIfNeeded()
   }
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect
     .poll(() =>
       page
         .locator('img')
-        .evaluateAll((photos) => photos.every((photo) => photo.complete)),
+        .evaluateAll((photos) =>
+          photos.every(
+            (photo) =>
+              photo.complete ||
+              !photo.checkVisibility({ visibilityProperty: true }),
+          ),
+        ),
     )
     .toBe(true)
 }

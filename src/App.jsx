@@ -10,6 +10,7 @@ import TopStrip from './components/TopStrip.jsx'
 import BranchesPage from './pages/BranchesPage.jsx'
 import CartPage from './pages/CartPage.jsx'
 import CategoryPage from './pages/CategoryPage.jsx'
+import FavoritesPage from './pages/FavoritesPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import InfoPage from './pages/InfoPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
@@ -24,6 +25,7 @@ const PAGES = {
   search: SearchPage,
   product: ProductPage,
   cart: CartPage,
+  favorites: FavoritesPage,
   branches: BranchesPage,
   delivery: InfoPage,
   returns: InfoPage,

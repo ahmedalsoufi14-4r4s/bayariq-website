@@ -1,13 +1,41 @@
-// The larger category pictures for products without a photo (ProductImage.jsx), drawn for this
-// site. They all share one style: a 64 × 64 drawing that stands on a soft shadow, with a rounded
+// The drawings for products without a photo (ProductImage.jsx), drawn for this site. Which one a
+// product gets comes from its name (src/lib/placeholderArt.js), so a drawing never shows
+// something else: rice gets a sack, and a name that says nothing gets a plain box.
+// They all share one style: a 64 × 64 drawing that stands on a soft shadow, with a rounded
 // outline in the text color of its parent, white parts (PAPER) and parts in two see-through
-// greens (SOFT and DEEP). The colors are the tokens from index.css, so dark mode changes them.
+// shades of that same color (SOFT and DEEP). ProductImage.jsx gives them a quiet grey.
 const PAPER = 'fill-surface'
-const SOFT = 'fill-main-ink/20 stroke-none'
-const DEEP = 'fill-main-ink/45 stroke-none'
+const SOFT = 'fill-current/15 stroke-none'
+const DEEP = 'fill-current/30 stroke-none'
 
 // Each drawing is a list of shapes, from the back to the front.
 const DRAWINGS = {
+  // A plain box with a strip of tape: for any product whose name says nothing more.
+  box: (
+    <>
+      <path className={PAPER} d="M10 24 32 13l22 11v22L32 57 10 46Z" />
+      <path className={SOFT} d="M32 35 54 24v22L32 57Z" />
+      <path className={DEEP} d="m21 18.5 22 11v7l-5-2.5v-7L16 21Z" />
+      <path d="M10 24 32 13l22 11v22L32 57 10 46ZM10 24l22 11 22-11M32 35v22" />
+    </>
+  ),
+  // A tied sack: rice, sugar, flour and other grains.
+  sack: (
+    <>
+      <path
+        className={PAPER}
+        d="M23 18c-6 7-11 15-11 24 0 9 6 14 20 14s20-5 20-14c0-9-5-17-11-24Z"
+      />
+      <path
+        className={SOFT}
+        d="M12.5 46c4 3.5 11 5 19.5 5s15.5-1.5 19.5-5c-1.5 6-8 10-19.5 10S14 52 12.5 46Z"
+      />
+      <path className={DEEP} d="M22 10h20l-2 8H24Z" />
+      <path d="M22 10h20l-2 8H24ZM23 18h18" />
+      <path d="M23 18c-6 7-11 15-11 24 0 9 6 14 20 14s20-5 20-14c0-9-5-17-11-24" />
+      <path d="M25 34h14M27 39h10" />
+    </>
+  ),
   milk: (
     <>
       <path
@@ -325,9 +353,9 @@ const DRAWINGS = {
   ),
 }
 
-// name is the category's "icon" in categories.json. An unknown name (for example a typo) shows
-// the jar instead of nothing.
-function CategoryIllustration({ name, className }) {
+// name is a drawing's name, from getPlaceholderArt (src/lib/placeholderArt.js). An unknown name
+// (for example a typo) shows the plain box instead of nothing.
+function ProductDrawing({ name, className }) {
   return (
     <svg
       viewBox="0 0 64 64"
@@ -346,9 +374,9 @@ function CategoryIllustration({ name, className }) {
         ry="3"
         className="fill-black/10 stroke-none dark:fill-black/30"
       />
-      {DRAWINGS[name] ?? DRAWINGS.jar}
+      {DRAWINGS[name] ?? DRAWINGS.box}
     </svg>
   )
 }
 
-export default CategoryIllustration
+export default ProductDrawing
