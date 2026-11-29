@@ -20,7 +20,9 @@ const [branch, otherBranch] = store.branches
 const price = (amount) => formatPrice(amount, t.currency)
 
 // A featured product with a whole price, so any total is a whole number of it.
-const product = products.find((item) => item.price === 20)
+const product = products.find((item) => item.price === 5)
+// How long a delivery takes in the zone of that many km ("time_ar" in store.json).
+const timeAt = (km) => delivery.zones.find((zone) => km <= zone.maxKm).time_ar
 
 // About `km` north of a branch: one degree of latitude is about 111.2 km.
 function kmNorthOf({ latitude, longitude }, km) {
@@ -51,13 +53,15 @@ function sumLine(form, label) {
   return form.locator('dt', { hasText: label }).locator('..')
 }
 
-// Fills in the name and the district, sends the order, and gives the WhatsApp address it opened.
+// Fills in the name and the district, pays by card, sends the order, and gives the WhatsApp
+// address it opened.
 async function send(form, context) {
   await context.route('https://wa.me/**', (route) =>
     route.fulfill({ body: 'WhatsApp' }),
   )
   await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
   await form.getByLabel(t.order.district, { exact: true }).fill('المحاميد')
+  await form.getByRole('radio', { name: t.payment.card }).check()
   const whatsAppPage = context.waitForEvent('page')
   await sendButton(form).click()
   const popup = await whatsAppPage
@@ -65,17 +69,23 @@ async function send(form, context) {
   return new URL(popup.url())
 }
 
-test('below 50 SAR a delivery cannot be sent: the cart says what is missing and offers pickup', async ({
+test('the rules are 5 SAR up to 3 km, 10 SAR up to 5 km, from 20 SAR, free from 200 SAR', () => {
+  expect(delivery.zones.map(({ maxKm, fee }) => [maxKm, fee])).toEqual([
+    [3, 5],
+    [5, 10],
+  ])
+  expect(delivery.minimumOrder).toBe(20)
+  expect(delivery.freeFrom).toBe(200)
+})
+
+test('below 20 SAR a delivery cannot be sent: the cart says what is missing and offers pickup', async ({
   page,
 }) => {
-  const form = await openOrder(page, 40)
+  const form = await openOrder(page, 15)
   await expect(radio(form, 'delivery')).toBeChecked()
   await expect(
     form.getByText(
-      fillIn(d.minimum, {
-        minimum: price(delivery.minimumOrder),
-        missing: price(10),
-      }),
+      fillIn(d.minimum, { minimum: price(20), missing: price(5) }),
     ),
   ).toBeVisible()
   await expect(sendButton(form)).toBeDisabled()
@@ -88,6 +98,13 @@ test('below 50 SAR a delivery cannot be sent: the cart says what is missing and 
   await expect(page.locator('header + div')).toContainText(
     fillIn(t.branchBar.pickup, { branch: branchLabel(branch) }),
   )
+})
+
+test('from exactly 20 SAR a delivery can be sent', async ({ page }) => {
+  const form = await openOrder(page, 20)
+  await expect(radio(form, 'delivery')).toBeChecked()
+  await expect(form.getByText(t.order.belowMinimumHint)).toHaveCount(0)
+  await expect(sendButton(form)).toBeEnabled()
 })
 
 test('without a location the fee is "5 or 10 SAR", the total is before delivery, and the message leaves the fee to the branch', async ({
@@ -165,7 +182,9 @@ for (const [km, fee, name] of [
       const form = await openOrder(page, 60)
       await locationButton(form).click()
       await expect(
-        form.getByText(fillIn(d.fee, { distance: km, fee: price(fee) })),
+        form.getByText(
+          fillIn(d.fee, { distance: km, fee: price(fee), time: timeAt(km) }),
+        ),
       ).toBeVisible()
       await expect(form.getByText(d.located)).toBeVisible()
       await expect(sumLine(form, t.cart.deliveryFee)).toContainText(price(fee))
@@ -245,7 +264,9 @@ test.describe('with a location near another branch', () => {
     await expect(form).toContainText(branchLabel(otherBranch))
     await expect(outside).toHaveCount(0)
     await expect(
-      form.getByText(fillIn(d.fee, { distance: 1, fee: price(5) })),
+      form.getByText(
+        fillIn(d.fee, { distance: 1, fee: price(5), time: timeAt(1) }),
+      ),
     ).toBeVisible()
     await expect(sendButton(form)).toBeEnabled()
   })

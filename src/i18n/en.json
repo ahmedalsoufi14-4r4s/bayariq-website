@@ -66,7 +66,8 @@
     "distance": "{distance} km",
     "privacy": "We only use your location to suggest the nearest branch. It is never saved or sent anywhere.",
     "confirm": "Confirm",
-    "chooseHint": "Choose a branch to continue."
+    "chooseHint": "Choose a branch to continue.",
+    "pickupOnlyHint": "Choose pickup, or another branch for delivery, to continue."
   },
   "breadcrumbs": {
     "label": "Breadcrumb",
@@ -210,7 +211,8 @@
     "feeByDistance": "{fees} by distance",
     "untilFree": "{missing} more for free delivery",
     "freeDelivery": "Your delivery is free",
-    "freeDeliveryProgress": "Progress toward free delivery"
+    "freeDeliveryProgress": "Progress toward free delivery",
+    "vatIncluded": "Prices include VAT"
   },
   "order": {
     "extraItems": "Items not on the list",
@@ -232,8 +234,9 @@
     "delivery": {
       "minimum": "Delivery is for orders of {minimum} or more. Add products worth {missing} to choose delivery.",
       "feeUnknown": "Delivery costs {fees} depending on distance; the branch confirms on WhatsApp.",
-      "fee": "The branch is about {distance} km away, and delivery costs {fee}.",
+      "fee": "The branch is about {distance} km away, the delivery fee is {fee}, and your order arrives in {time}.",
       "free": "Delivery is free for this order.",
+      "freeArrives": "Delivery is free for this order, and it arrives in {time}.",
       "freeWithinArea": "Delivery is free for this order, up to {km} km from the branch.",
       "addForFree": "Add {missing} for free delivery.",
       "outside": "You are about {distance} km from this branch, outside the delivery area ({km} km).",
@@ -269,11 +272,32 @@
       "totalWithDelivery": "Total with delivery:",
       "location": "My location on the map:",
       "time": "Preferred time:",
-      "notes": "Notes:"
+      "notes": "Notes:",
+      "payment": "Payment:",
+      "card": "card",
+      "cashExact": "cash, exact amount",
+      "cashChange": "cash, needs change for {note} SAR"
     },
     "belowMinimumHint": "Your order is below the delivery minimum. Add products, or choose pickup at the branch.",
     "noBranch": "No branch chosen yet",
-    "chooseBranchButton": "Choose a branch"
+    "chooseBranchButton": "Choose a branch",
+    "pickupOnlyHint": "This branch is pickup only for now. Choose pickup, or another branch for delivery."
+  },
+  "payment": {
+    "title": "Payment on delivery or pickup",
+    "cash": "Cash",
+    "card": "Card",
+    "change": "Do you need change?",
+    "exact": "No, exact amount",
+    "changeFrom": "Yes, change for {note} SAR",
+    "notesNote": "Only notes larger than your order total are shown."
+  },
+  "pickupOnly": {
+    "badge": "Pickup only",
+    "message": "Delivery is not available from this branch yet, and is coming soon. You can pick up your order at the branch or choose another branch for delivery.",
+    "pickup": "Pick up at the branch",
+    "deliverFrom": "Delivery from {branch}",
+    "card": "Orders from this branch are pickup only for now. Delivery is coming soon."
   },
   "contact": {
     "title": "Our branches",
@@ -290,49 +314,34 @@
   },
   "info": {
     "draft": "Draft: we wrote this page from our store’s rules. It is waiting for the store management’s approval and may change.",
+    "legalTitle": "Company details",
     "delivery": {
       "title": "Delivery policy",
       "intro": "We deliver your order from the branch you choose to your home in Jeddah.",
       "feesTitle": "Delivery fees",
-      "zone": "Up to {km} km from the branch: {fee}",
-      "nextZone": "{from} to {km} km: {fee}",
-      "beyond": "Farther than {km} km: we don’t deliver there yet, but you can pick up your order at the branch.",
+      "zone": "Up to {km} km from the branch: {fee}, arrives in {time}",
+      "nextZone": "{from} to {km} km: {fee}, arrives in {time}",
+      "beyond": "Over {km} km: no delivery. You can pick up your order at the branch, or choose the nearest branch that delivers to you.",
       "distance": "We measure the distance in a straight line from the branch to your location, if you share it, and the branch confirms the fee on WhatsApp.",
       "minimumTitle": "Minimum order and free delivery",
       "minimum": "Minimum order for delivery: {amount}",
       "free": "Free delivery for orders of {amount} or more",
       "hoursTitle": "Delivery hours",
       "branchesTitle": "Branches that deliver",
-      "paymentTitle": "Paying on delivery"
+      "paymentTitle": "Paying on delivery",
+      "pickupOnly": "{branch}: pickup only for now, delivery coming soon.",
+      "payment": "You pay when you receive your order: {methods}.",
+      "paymentChange": "If you pay cash, choose in the cart whether you need change for {notes} SAR."
     },
     "returns": {
-      "title": "Returns and exchange policy",
-      "intro": "We want your order to arrive just the way you like it. If something isn’t right, tell us and we’ll help.",
-      "sections": [
-        {
-          "title": "Check your order when it arrives",
-          "text": [
-            "Look over your products when you receive them. If something is damaged or isn’t what you ordered, tell us right away and we’ll replace it or refund it."
-          ]
-        },
-        {
-          "title": "Conditions",
-          "list": [
-            "The product is in its original package, unopened and unused.",
-            "You bring the receipt.",
-            "Fresh, chilled and frozen products can only be exchanged after you receive them if they are faulty, to keep food safe."
-          ]
-        },
-        {
-          "title": "How to ask for an exchange",
-          "text": [
-            "Contact the branch you ordered from on WhatsApp or by phone with your name, the product and the reason, or bring the product to the branch."
-          ]
-        }
-      ],
-      "periodTitle": "Time limit",
-      "period": "Within {days} days of receiving your order.",
-      "contact": "Our branches’ phone numbers"
+      "title": "Returns and exchange",
+      "intro": "If you need to return or exchange a product, these are our rules:",
+      "rulesTitle": "Returns and exchange rules",
+      "period": "Within {days} days at most from the purchase date.",
+      "invoice": "Only with the invoice, so please keep it.",
+      "helpTitle": "Need help?",
+      "help": "Contact the branch you bought from on WhatsApp or by phone.",
+      "contact": "Contact numbers of our branches"
     },
     "privacy": {
       "title": "Privacy policy",
@@ -392,7 +401,9 @@
       "order": "How to order",
       "offers": "Current offers",
       "contact": "Contact a branch",
-      "featured": "Featured products"
+      "featured": "Featured products",
+      "payment": "Payment",
+      "returns": "Returns and exchange"
     },
     "moreQuestions": "Other questions",
     "menu": "What else can I help you with?",
@@ -405,13 +416,13 @@
     "address": "Address of the {branch}: {address}",
     "addressComingSoon": "The address of the {branch} is coming soon.",
     "delivers": "Yes, the {branch} delivers orders.",
-    "deliveryZone": "Up to {km} km from the branch: {fee}",
-    "deliveryNextZone": "{from} to {km} km: {fee}",
+    "deliveryZone": "Up to {km} km from the branch: {fee}, arrives in {time}",
+    "deliveryNextZone": "{from} to {km} km: {fee}, arrives in {time}",
     "deliveryMinimum": "Minimum order for delivery: {minimum}",
     "deliveryFree": "Free delivery for orders of {amount} or more",
     "deliveryHours": "Delivery hours, {days}: {time}",
     "deliveryTooFar": "We do not deliver further than {km} km from the branch. You can pick up your order, or choose the nearest branch that delivers to you.",
-    "noDelivery": "The {branch} does not deliver at the moment. You can pick up your order from the branch.",
+    "noDelivery": "{branch}: delivery is not available from this branch yet, and is coming soon. You can pick up your order at the branch or choose another branch for delivery.",
     "deliveryComingSoon": "Delivery details for the {branch} are coming soon.",
     "contact": "You can reach the {branch} directly:",
     "phone": "Phone: {phone}",
@@ -433,7 +444,13 @@
     "featured": "Here are some of our featured products:",
     "moreProducts": "The search page shows the other results.",
     "moreFeatured": "You’ll find the other featured products on the home page.",
-    "noProducts": "I couldn't find that product on our list. You can write it in the cart under “{extraItems}” when you send your order."
+    "noProducts": "I couldn't find that product on our list. You can write it in the cart under “{extraItems}” when you send your order.",
+    "deliveryPayment": "Payment on delivery: {methods}",
+    "payment": "You pay on delivery or pickup: {methods}.",
+    "paymentChange": "If you pay cash, choose in the cart whether you need change for {notes} SAR.",
+    "paymentComingSoon": "The payment methods will be added soon.",
+    "returns": "We accept returns and exchanges within {days} days at most from the purchase date, and only with the invoice.",
+    "returnsComingSoon": "Our returns and exchange policy will be added soon."
   },
   "tour": {
     "label": "Quick tour of the site",
@@ -484,8 +501,8 @@
     "branches": "Our branches",
     "service": "Customer service",
     "payment": "Payment on delivery: {value}",
-    "registration": "Commercial registration: {value}",
-    "vat": "VAT number: {value}"
+    "registration": "Commercial registration (unified national number)",
+    "vat": "VAT number"
   },
   "credits": {
     "title": "Photo credits",

@@ -1,5 +1,5 @@
 import { readFileSync } from 'node:fs'
-import { withActiveBranches } from '../src/lib/branches.js'
+import { getBranchLabel, withActiveBranches } from '../src/lib/branches.js'
 
 function readJson(relativePath) {
   return JSON.parse(
@@ -225,12 +225,15 @@ export function fillCart(page, items, extraItems = '') {
   )
 }
 
-// "فرع المحاميد" or "Al Mahamid branch".
+// "فرع المحاميد" or "Al Mahamid branch", and for Al Harazat, whose sign has another store name,
+// "أسواق بيارق التوفيق التجارية - فرع الحرازات" (like on the site).
 export function branchLabel(branch, language = 'ar') {
-  return texts[language].contact.branch.replace(
-    '{district}',
-    branch[`district_${language}`],
-  )
+  return getBranchLabel({
+    branch,
+    store,
+    template: texts[language].contact.branch,
+    language,
+  })
 }
 
 // The round "+" of a product card on the page.

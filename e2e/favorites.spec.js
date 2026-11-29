@@ -104,6 +104,7 @@ test.describe('the last order', () => {
 
     const form = page.getByRole('form', { name: t.order.title })
     await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
+    await form.getByRole('radio', { name: t.payment.card }).check()
     const whatsAppPage = context.waitForEvent('page')
     await form.getByRole('button', { name: t.order.send }).click()
     await whatsAppPage

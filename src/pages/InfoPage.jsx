@@ -1,6 +1,8 @@
+import { useBranchLabel } from '../branch/useBranchLabel.js'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import ContactButtons from '../components/ContactButtons.jsx'
 import {
+  CashIcon,
   ClockIcon,
   DocumentIcon,
   MapPinIcon,
@@ -9,18 +11,20 @@ import {
   ShieldIcon,
   TruckIcon,
 } from '../components/Icons.jsx'
+import LegalDetails from '../components/LegalDetails.jsx'
 import PageTitle from '../components/PageTitle.jsx'
 import { CARD, TEXT_BUTTON } from '../components/styles.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { getMaxKm } from '../lib/delivery.js'
+import { formatPaymentMethods } from '../lib/payment.js'
 import { isPlaceholder } from '../lib/placeholder.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import Link from '../router/Link.jsx'
 import { usePageTitle } from '../router/usePageTitle.js'
 
-const { delivery } = store
+const { delivery, payment } = store
 
 const PAGE_ICONS = {
   delivery: TruckIcon,
@@ -31,8 +35,8 @@ const PAGE_ICONS = {
 
 // NEEDS-AHMED: these policies are drafts written from the site's own rules, until the family
 // approves them (NEEDS_FROM_AHMED.md). Each says so at the top. Remove a page from this list
-// once it is approved.
-const DRAFT_PAGES = ['delivery', 'returns', 'privacy']
+// once it is approved. The family approved the returns page.
+const DRAFT_PAGES = ['delivery', 'privacy']
 
 // One part of a page, in a card that lifts and glows under the pointer like every box.
 function InfoSection({ title, Icon, children }) {
@@ -67,7 +71,7 @@ function TextSections({ sections }) {
   ))
 }
 
-// The title, the "draft" note and the page's sections.
+// The title, the "draft" note, the page's sections, and the company's legal details last.
 function InfoLayout({ page, children }) {
   const { t } = useLanguage()
   const texts = t.info[page]
@@ -90,19 +94,31 @@ function InfoLayout({ page, children }) {
           {t.info.draft}
         </p>
       )}
-      <div className="mt-6 space-y-4">{children}</div>
+      <div className="mt-6 space-y-4">
+        {children}
+        <InfoSection title={t.info.legalTitle} Icon={DocumentIcon}>
+          <LegalDetails className="space-y-1" />
+        </InfoSection>
+      </div>
     </div>
   )
 }
 
-// The delivery rules, worked out from "delivery" in store.json, so the page always matches the
-// fees the cart charges.
+// The delivery rules, worked out from "delivery" and "payment" in store.json, so the page always
+// matches the fees the cart charges and the choices of the order form.
 function DeliveryPolicy() {
   const { t, language, localize } = useLanguage()
+  const branchLabel = useBranchLabel()
   const texts = t.info.delivery
   const price = (amount) => formatPrice(amount, t.currency)
   const deliveringBranches = store.branches.filter((branch) => branch.delivers)
-  const payment = localize(store, 'paymentOnDelivery')
+  const pickupOnlyBranches = store.branches.filter(
+    (branch) => branch.delivers === false,
+  )
+  // "50 أو 100 أو 200 أو 500": the notes a branch gives change for.
+  const notes = new Intl.ListFormat(language, { type: 'disjunction' }).format(
+    payment.changeNotes.map(String),
+  )
 
   return (
     <InfoLayout page="delivery">
@@ -111,11 +127,16 @@ function DeliveryPolicy() {
           {delivery.zones.map((zone, index) => (
             <li key={zone.maxKm}>
               {index === 0
-                ? fillIn(texts.zone, { km: zone.maxKm, fee: price(zone.fee) })
+                ? fillIn(texts.zone, {
+                    km: zone.maxKm,
+                    fee: price(zone.fee),
+                    time: localize(zone, 'time'),
+                  })
                 : fillIn(texts.nextZone, {
                     from: delivery.zones[index - 1].maxKm,
                     km: zone.maxKm,
                     fee: price(zone.fee),
+                    time: localize(zone, 'time'),
                   })}
             </li>
           ))}
@@ -146,37 +167,46 @@ function DeliveryPolicy() {
       <InfoSection title={texts.branchesTitle} Icon={MapPinIcon}>
         <ul className="list-disc space-y-1 ps-5">
           {deliveringBranches.map((branch) => (
-            <li key={branch.id}>
-              {fillIn(t.contact.branch, {
-                district: localize(branch, 'district'),
-              })}
-            </li>
+            <li key={branch.id}>{branchLabel(branch)}</li>
           ))}
         </ul>
+        {pickupOnlyBranches.map((branch) => (
+          <p key={branch.id}>
+            {fillIn(texts.pickupOnly, { branch: branchLabel(branch) })}
+          </p>
+        ))}
       </InfoSection>
 
-      {/* NEEDS-AHMED: cash and/or card on delivery ("paymentOnDelivery" in store.json). */}
-      <InfoSection title={texts.paymentTitle}>
-        <p>{isPlaceholder(payment) ? t.comingSoon : payment}</p>
+      <InfoSection title={texts.paymentTitle} Icon={CashIcon}>
+        <p>
+          {fillIn(texts.payment, {
+            methods: formatPaymentMethods(payment.methods, t.payment, language),
+          })}
+        </p>
+        {payment.methods.includes('cash') && (
+          <p>{fillIn(texts.paymentChange, { notes })}</p>
+        )}
       </InfoSection>
     </InfoLayout>
   )
 }
 
+// The rules the family approved: within "returnDays" (store.json) of the purchase, and only with
+// the invoice.
 function ReturnsPolicy() {
   const { t } = useLanguage()
   const texts = t.info.returns
 
   return (
     <InfoLayout page="returns">
-      <TextSections sections={texts.sections} />
-      {/* NEEDS-AHMED: how many days ("returnDays" in store.json). */}
-      <InfoSection title={texts.periodTitle} Icon={ClockIcon}>
-        <p>
-          {isPlaceholder(store.returnDays)
-            ? t.comingSoon
-            : fillIn(texts.period, { days: store.returnDays })}
-        </p>
+      <InfoSection title={texts.rulesTitle} Icon={ReturnIcon}>
+        <ul className="list-disc space-y-1 ps-5">
+          <li>{fillIn(texts.period, { days: store.returnDays })}</li>
+          <li>{texts.invoice}</li>
+        </ul>
+      </InfoSection>
+      <InfoSection title={texts.helpTitle} Icon={PhoneIcon}>
+        <p>{texts.help}</p>
       </InfoSection>
       <p>
         <Link to="#/contact" className={TEXT_BUTTON}>
@@ -200,14 +230,13 @@ function PrivacyPolicy() {
 // Every branch with its phone, address and buttons, and the social accounts.
 function ContactPage() {
   const { t, localize } = useLanguage()
+  const branchLabel = useBranchLabel()
   const texts = t.info.contact
 
   return (
     <InfoLayout page="contact">
       {store.branches.map((branch) => {
-        const label = fillIn(t.contact.branch, {
-          district: localize(branch, 'district'),
-        })
+        const label = branchLabel(branch)
         return (
           <InfoSection key={branch.id} title={label} Icon={MapPinIcon}>
             {!isPlaceholder(branch.phone) && (

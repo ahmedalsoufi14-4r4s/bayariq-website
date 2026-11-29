@@ -1,9 +1,10 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
+import { useBranchLabel } from '../branch/useBranchLabel.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
-  getBranchesFor,
+  getDeliveryAlternative,
   METHODS,
   sortByDistance,
   suggestBranch,
@@ -17,6 +18,7 @@ import {
   StoreIcon,
   TruckIcon,
 } from './Icons.jsx'
+import PickupOnlyNotice from './PickupOnlyNotice.jsx'
 import {
   BUTTON_MAIN,
   BUTTON_OUTLINE,
@@ -36,8 +38,12 @@ const CHOICE =
 // <dialog> opened with showModal(), like the cart's dialogs: Escape or the close button close it
 // without saving. "Use my location" is optional: it suggests the nearest branch (for delivery,
 // the nearest one that delivers that far), measured in the browser and never saved.
+// Every branch is listed for both methods. One that only offers pickup says so, and choosing it
+// for delivery shows why that is not possible yet, with one tap to pickup or to a branch that
+// delivers (PickupOnlyNotice.jsx).
 function BranchChooser() {
   const { t, language, localize } = useLanguage()
+  const branchLabel = useBranchLabel()
   const { choice, saveChoice, closeChooser, customerLocation } =
     useBranchChoice()
   const { place, status, locate } = customerLocation
@@ -50,11 +56,10 @@ function BranchChooser() {
     dialogRef.current.showModal()
   }, [])
 
-  const options = getBranchesFor(method, store.branches)
   // With a location, the branches show nearest first, each with its distance.
   const rows = place
-    ? sortByDistance(place, options)
-    : options.map((branch) => ({ branch, distanceKm: null }))
+    ? sortByDistance(place, store.branches)
+    : store.branches.map((branch) => ({ branch, distanceKm: null }))
   const suggested = place
     ? suggestBranch({
         method,
@@ -63,14 +68,10 @@ function BranchChooser() {
         delivery: store.delivery,
       })
     : null
-  // A branch chosen for pickup that does not deliver is not a choice for delivery.
-  const selectedId = options.some((branch) => branch.id === branchId)
-    ? branchId
-    : ''
-
-  function branchLabel(branch) {
-    return fillIn(t.contact.branch, { district: localize(branch, 'district') })
-  }
+  const selected = store.branches.find((branch) => branch.id === branchId)
+  // Delivery from a branch that only offers pickup cannot be confirmed.
+  const isPickupOnly = method === 'delivery' && selected?.delivers === false
+  const canConfirm = Boolean(selected) && !isPickupOnly
 
   function suggest(nextMethod, nextPlace) {
     const branch = suggestBranch({
@@ -104,7 +105,7 @@ function BranchChooser() {
 
   function handleSubmit(event) {
     event.preventDefault()
-    if (selectedId) saveChoice({ method, branchId: selectedId })
+    if (canConfirm) saveChoice({ method, branchId })
   }
 
   let locationNote = null
@@ -210,7 +211,7 @@ function BranchChooser() {
                   type="radio"
                   name="branch"
                   value={branch.id}
-                  checked={selectedId === branch.id}
+                  checked={branchId === branch.id}
                   onChange={() => setBranchId(branch.id)}
                   className="size-4 shrink-0 accent-main-ink"
                 />
@@ -219,6 +220,12 @@ function BranchChooser() {
                   <span className="block text-sm text-muted">
                     {localize(branch, 'address')}
                   </span>
+                  {branch.delivers === false && (
+                    <span className="mt-0.5 flex items-center gap-1 text-sm">
+                      <StoreIcon className="size-4 shrink-0 text-main-ink" />
+                      {t.pickupOnly.badge}
+                    </span>
+                  )}
                 </span>
                 {distanceKm !== null && (
                   <span className="shrink-0 text-end text-sm">
@@ -238,20 +245,36 @@ function BranchChooser() {
               </label>
             ))}
           </div>
+          {/* aria-live reads the notice as soon as it shows. */}
+          <div aria-live="polite">
+            {isPickupOnly && (
+              <PickupOnlyNotice
+                className="mt-3"
+                alternative={getDeliveryAlternative({
+                  branch: selected,
+                  place,
+                  branches: store.branches,
+                  delivery: store.delivery,
+                })}
+                onPickup={() => setMethod('pickup')}
+                onChooseBranch={(branch) => setBranchId(branch.id)}
+              />
+            )}
+          </div>
           <p className="mt-2 text-sm text-muted">{texts.privacy}</p>
         </fieldset>
 
         <button
           type="submit"
-          disabled={!selectedId}
-          aria-describedby={selectedId ? undefined : 'chooser-hint'}
+          disabled={!canConfirm}
+          aria-describedby={canConfirm ? undefined : 'chooser-hint'}
           className={`${BUTTON_MAIN} mt-5 w-full px-5 py-3 font-bold`}
         >
           {texts.confirm}
         </button>
-        {!selectedId && (
+        {!canConfirm && (
           <p id="chooser-hint" className="mt-2 text-center text-sm text-muted">
-            {texts.chooseHint}
+            {isPickupOnly ? texts.pickupOnlyHint : texts.chooseHint}
           </p>
         )}
       </form>

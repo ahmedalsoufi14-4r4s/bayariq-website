@@ -1,4 +1,5 @@
 import { isPlaceholder } from './placeholder.js'
+import { fillIn } from './text.js'
 
 // The store without its hidden branches ("active": false in store.json), so a branch can be
 // turned off and on again without losing its details. vite.config.js uses it to keep hidden
@@ -8,6 +9,15 @@ export function withActiveBranches(store) {
     ...store,
     branches: store.branches.filter((branch) => branch.active),
   }
+}
+
+// The name of a branch for visitors: "فرع المحاميد" (template is "contact.branch" from ar.json or
+// en.json). A branch with a store name of its own on its sign gets that name in front, so
+// customers know it is a different shop: "أسواق بيارق التوفيق التجارية - فرع الحرازات".
+export function getBranchLabel({ branch, store, template, language }) {
+  const label = fillIn(template, { district: branch[`district_${language}`] })
+  const name = branch[`name_${language}`]
+  return name === store[`name_${language}`] ? label : `${name} - ${label}`
 }
 
 // True when the branch has a real WhatsApp number, so orders can go to it.
@@ -29,12 +39,14 @@ export function getMapEmbedUrl(branch, language) {
 
 // Says why "Send order" cannot be used yet, as a key of the "order" texts,
 // or null when the order is ready to go to the chosen branch.
-// isBelowMinimum is true when delivery is chosen and the order is below the delivery minimum,
+// isPickupOnly is true when delivery is asked for from a branch that does not deliver,
+// isBelowMinimum when delivery is chosen and the order is below the delivery minimum,
 // and isOutsideArea when delivery is chosen and the customer's location is too far away.
 export function getSendHintKey({
   branches,
   branch,
   hasOrder,
+  isPickupOnly = false,
   isBelowMinimum = false,
   isOutsideArea = false,
 }) {
@@ -42,6 +54,7 @@ export function getSendHintKey({
   if (!hasOrder) return 'emptyHint'
   if (!branch) return 'chooseBranch'
   if (!takesWhatsAppOrders(branch)) return 'branchWhatsappComingSoon'
+  if (isPickupOnly) return 'pickupOnlyHint'
   if (isBelowMinimum) return 'belowMinimumHint'
   if (isOutsideArea) return 'outsideAreaHint'
   return null

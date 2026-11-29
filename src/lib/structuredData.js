@@ -2,7 +2,7 @@ import { withActiveBranches } from './branches.js'
 import { isPlaceholder } from './placeholder.js'
 
 // Builds the schema.org description that search engines read (JSON-LD):
-// the store as an Organization, and each active branch as a GroceryStore that belongs to it.
+// the store as an Organization (with the company behind it), and each active branch as a GroceryStore that belongs to it.
 // vite.config.js puts it into index.html at build time, so it always matches store.json.
 // Details that are still NEEDS-AHMED are left out instead of being published.
 export function buildStoreJsonLd(store) {
@@ -16,6 +16,13 @@ export function buildStoreJsonLd(store) {
     alternateName: store.name_en,
     url: store.website,
     image,
+  }
+  // The company that runs the store, and its VAT number, as on its registration.
+  if (store.company_ar && !isPlaceholder(store.company_ar)) {
+    organization.legalName = store.company_ar
+  }
+  if (store.vatNumber && !isPlaceholder(store.vatNumber)) {
+    organization.vatID = store.vatNumber
   }
 
   const branches = withActiveBranches(store).branches.map((branch) => {

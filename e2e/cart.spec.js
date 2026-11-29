@@ -156,6 +156,7 @@ for (const language of ['ar', 'en']) {
       const form = orderForm(page, language)
       await expect(form).toContainText(label)
       await form.getByLabel(text.order.name, { exact: true }).fill('أحمد')
+      await form.getByRole('radio', { name: text.payment.card }).check()
 
       const whatsAppPage = context.waitForEvent('page')
       await form.getByRole('button', { name: text.order.send }).click()
@@ -170,9 +171,107 @@ for (const language of ['ar', 'en']) {
       expect(message).toContain('أحمد')
       expect(message).toContain(label)
       expect(message).toContain(text.order.message.pickup)
+      expect(message).toContain(
+        `${text.order.message.payment} ${text.order.message.card}`,
+      )
     })
   }
 }
+
+test('the cart says prices include VAT, next to the totals', async ({
+  page,
+}) => {
+  await fillCart(page, [{ product: first, quantity: 1 }])
+  await openSite(page, 'ar', './#/cart')
+  await expect(
+    orderForm(page).getByText('الأسعار شاملة ضريبة القيمة المضافة'),
+  ).toBeVisible()
+})
+
+test('payment is asked for: cash or card, and for cash only the notes above the total, and it goes into the message', async ({
+  page,
+  context,
+}) => {
+  await context.route('https://wa.me/**', (route) =>
+    route.fulfill({ body: 'WhatsApp' }),
+  )
+  // 5 × 14.50 = 72.50 SAR, picked up: change from 100, 200 or 500, not from 50.
+  await chooseBranch(page, 'pickup', store.branches[0].id)
+  await fillCart(page, [{ product: first, quantity: 5 }])
+  await openSite(page, 'ar', './#/cart')
+  const form = orderForm(page)
+  expect(first.price * 5).toBe(72.5)
+  await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
+
+  // Without a payment method the order is not sent.
+  const cash = form.getByRole('radio', { name: t.payment.cash })
+  await form.getByRole('button', { name: t.order.send }).click()
+  expect(await cash.evaluate((input) => input.validity.valueMissing)).toBe(true)
+
+  await expect(form.getByRole('group', { name: t.payment.change })).toHaveCount(
+    0,
+  )
+  await cash.check()
+  const change = form.getByRole('group', { name: t.payment.change })
+  await expect(change.getByRole('radio')).toHaveCount(4)
+  await expect(
+    change.getByRole('radio', { name: t.payment.exact }),
+  ).toBeVisible()
+  for (const note of [100, 200, 500]) {
+    await expect(
+      change.getByRole('radio', {
+        name: fillIn(t.payment.changeFrom, { note }),
+      }),
+    ).toBeVisible()
+  }
+  await expect(
+    change.getByRole('radio', {
+      name: fillIn(t.payment.changeFrom, { note: 50 }),
+    }),
+  ).toHaveCount(0)
+
+  await change
+    .getByRole('radio', { name: fillIn(t.payment.changeFrom, { note: 500 }) })
+    .check()
+  const whatsAppPage = context.waitForEvent('page')
+  await form.getByRole('button', { name: t.order.send }).click()
+  const popup = await whatsAppPage
+  await popup.waitForURL(/wa\.me/)
+  const message = new URL(popup.url()).searchParams.get('text')
+  expect(message.split('\n')).toContain('الدفع: كاش، يحتاج صرف من 500 ريال')
+})
+
+test('a cash order of the exact amount says so in the message, and card needs no change question', async ({
+  page,
+  context,
+}) => {
+  await context.route('https://wa.me/**', (route) =>
+    route.fulfill({ body: 'WhatsApp' }),
+  )
+  await chooseBranch(page, 'pickup', store.branches[0].id)
+  await fillCart(page, [{ product: first, quantity: 40 }])
+  await openSite(page, 'en', './#/cart')
+  const en = texts.en
+  const form = orderForm(page, 'en')
+  await form.getByLabel(en.order.name, { exact: true }).fill('Ahmed')
+  // 40 × 14.50 = 580 SAR: no note is larger, so only "exact amount" is offered.
+  await form.getByRole('radio', { name: en.payment.cash }).check()
+  const change = form.getByRole('group', { name: en.payment.change })
+  await expect(change.getByRole('radio')).toHaveCount(1)
+  await change.getByRole('radio', { name: en.payment.exact }).check()
+  await form.getByRole('radio', { name: en.payment.card }).check()
+  await expect(
+    form.getByRole('group', { name: en.payment.change }),
+  ).toHaveCount(0)
+  await form.getByRole('radio', { name: en.payment.cash }).check()
+
+  const whatsAppPage = context.waitForEvent('page')
+  await form.getByRole('button', { name: en.order.send }).click()
+  const popup = await whatsAppPage
+  await popup.waitForURL(/wa\.me/)
+  const message = new URL(popup.url()).searchParams.get('text')
+  expect(message.split('\n')).toContain('Payment: cash, exact amount')
+})
 
 test.describe('without a branch chosen', () => {
   test.use({ storageState: { cookies: [], origins: [] } })

@@ -66,25 +66,49 @@ test('the footer lists departments, branches and customer service, each leading 
   ).toBeVisible()
 })
 
-test('payment on delivery, the commercial registration and the VAT number say "coming soon" until the family sends them', async ({
+test('the footer and every info page give the company, its commercial registration and VAT number', async ({
   page,
 }) => {
-  expect(isPlaceholder(store.commercialRegistration)).toBe(true)
-  expect(isPlaceholder(store.vatNumber)).toBe(true)
-  expect(isPlaceholder(store.paymentOnDelivery_ar)).toBe(true)
+  expect(store).toMatchObject({
+    company_ar: 'شركة بيارق التوفيق التجارية',
+    commercialRegistration: '7008534708',
+    vatNumber: '311062246800003',
+  })
   for (const language of ['ar', 'en']) {
     const text = texts[language]
     await page.goto('about:blank')
     await openSite(page, language)
     for (const line of [
-      fillIn(text.footer.payment, { value: text.comingSoon }),
-      fillIn(text.footer.registration, { value: text.comingSoon }),
-      fillIn(text.footer.vat, { value: text.comingSoon }),
+      store[`company_${language}`],
+      `${text.footer.registration}: 7008534708`,
+      `${text.footer.vat}: 311062246800003`,
+      fillIn(text.footer.payment, {
+        value: language === 'ar' ? 'كاش أو شبكة' : 'Cash or Card',
+      }),
       text.footer.social,
     ]) {
       await expect(footer(page).getByText(line, { exact: true })).toBeVisible()
     }
     await expect(footer(page)).not.toContainText('NEEDS-AHMED')
+  }
+
+  // Back to Arabic for the info pages.
+  await page.goto('about:blank')
+  await openSite(page, 'ar')
+  for (const address of [
+    './#/delivery',
+    './#/returns',
+    './#/privacy',
+    './#/contact',
+  ]) {
+    await page.goto(address)
+    const legal = page
+      .locator('main')
+      .getByRole('heading', { name: t.info.legalTitle })
+      .locator('..')
+    await expect(legal).toContainText('شركة بيارق التوفيق التجارية')
+    await expect(legal).toContainText('7008534708')
+    await expect(legal).toContainText('311062246800003')
   }
 })
 
@@ -100,6 +124,7 @@ test('the delivery page gives the fees, the minimum, free delivery and the hours
       fillIn(t.info.delivery.zone, {
         km: delivery.zones[0].maxKm,
         fee: formatPrice(delivery.zones[0].fee, t.currency),
+        time: delivery.zones[0].time_ar,
       }),
     ),
   ).toBeVisible()
@@ -123,31 +148,62 @@ test('the delivery page gives the fees, the minimum, free delivery and the hours
   for (const row of delivery.hours) {
     await expect(main.getByText(row.days_ar, { exact: false })).toBeVisible()
   }
-  // Payment on delivery is still to come (NEEDS-AHMED).
+  // The zones with their times, as the family gave them.
+  await expect(main).toContainText(
+    'حتى 3 كم من الفرع: 5 ر.س، ويصل طلبك خلال 5 إلى 10 دقائق تقريبًا',
+  )
+  await expect(main).toContainText(
+    'من 3 إلى 5 كم: 10 ر.س، ويصل طلبك خلال 15 دقيقة تقريبًا',
+  )
+  await expect(main).toContainText('أقل طلب للتوصيل: 20 ر.س')
+  // Al Harazat is pickup only, and cash or card is paid at the door, with change if needed.
+  await expect(main).toContainText(
+    'أسواق بيارق التوفيق التجارية - فرع الحرازات: للاستلام فقط حاليًا، والتوصيل منه قريبًا.',
+  )
   await expect(
     main
       .getByRole('heading', { name: t.info.delivery.paymentTitle })
       .locator('..'),
-  ).toContainText(t.comingSoon)
+  ).toContainText('تدفع عند استلام طلبك: كاش أو شبكة.')
+  await expect(main).toContainText('50 أو 100 أو 200 أو 500 ريال')
 })
 
-test('the returns and privacy pages are short drafts; privacy explains the location', async ({
+test('the returns page gives the approved rules: 3 days at most from the purchase, only with the invoice', async ({
   page,
 }) => {
-  await openSite(page, 'ar', './#/returns')
-  await expect(page.getByText(t.info.draft)).toBeVisible()
-  for (const section of t.info.returns.sections) {
-    await expect(
-      page.getByRole('heading', { name: section.title }),
-    ).toBeVisible()
+  for (const [language, rules] of [
+    [
+      'ar',
+      [
+        'خلال 3 أيام كحد أقصى من تاريخ الشراء.',
+        'بوجود الفاتورة فقط، فاحتفظ بها.',
+      ],
+    ],
+    [
+      'en',
+      [
+        'Within 3 days at most from the purchase date.',
+        'Only with the invoice, so please keep it.',
+      ],
+    ],
+  ]) {
+    await page.goto('about:blank')
+    await openSite(page, language, './#/returns')
+    const text = texts[language]
+    // Approved by the family: no longer a draft.
+    await expect(page.getByText(text.info.draft)).toHaveCount(0)
+    const section = page
+      .getByRole('heading', { name: text.info.returns.rulesTitle })
+      .locator('..')
+    await expect(section.getByRole('listitem')).toHaveText(rules)
   }
-  await expect(
-    page
-      .getByRole('heading', { name: t.info.returns.periodTitle })
-      .locator('..'),
-  ).toContainText(t.comingSoon)
+})
 
-  await page.goto('./#/privacy')
+test('the privacy page is a short draft that explains the location; contact is not a draft', async ({
+  page,
+}) => {
+  await openSite(page, 'ar', './#/privacy')
+
   await expect(page.getByText(t.info.draft)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'موقعك' })).toBeVisible()
   await expect(page.locator('main')).toContainText('لا نحفظ موقعك')

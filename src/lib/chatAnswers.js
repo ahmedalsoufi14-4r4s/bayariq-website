@@ -1,7 +1,8 @@
-import { getCallUrl } from './branches.js'
+import { getBranchLabel, getCallUrl } from './branches.js'
 import { BRANCH_TOPICS, TOPICS, findProducts } from './chatQuestions.js'
 import { getMaxKm } from './delivery.js'
 import { formatDate, getActiveOffers } from './offers.js'
+import { formatPaymentMethods } from './payment.js'
 import { isPlaceholder } from './placeholder.js'
 import { formatPrice } from './price.js'
 import { fillIn } from './text.js'
@@ -44,11 +45,28 @@ function leftToRight(text) {
   return `\u2066${text}\u2069`
 }
 
-// "فرع الحمدانية" or "Al Hamdaniyah branch", like on the branch cards.
-function branchLabel(branch, t, language) {
-  return fillIn(t.contact.branch, {
-    district: localize(branch, 'district', language),
+// "فرع الحمدانية" or "Al Hamdaniyah branch", with its own store name in front for a branch with
+// another name on its sign (getBranchLabel in branches.js).
+function branchLabel(branch, { store, t, language }) {
+  return getBranchLabel({
+    branch,
+    store,
+    template: t.contact.branch,
+    language,
   })
+}
+
+// "كاش أو شبكة" or "Cash or Card", or null while the payment rules are not in store.json.
+function paymentMethods({ store, t, language }) {
+  const methods = store.payment?.methods
+  if (!Array.isArray(methods) || methods.length === 0) return null
+  return formatPaymentMethods(methods, t.payment, language)
+}
+
+// "50 أو 100 أو 200 أو 500": the notes a branch gives change for.
+function changeNotes({ store, language }) {
+  const list = new Intl.ListFormat(language, { type: 'disjunction' })
+  return list.format((store.payment?.changeNotes ?? []).map(String))
 }
 
 // A button to message the branch on WhatsApp, only when it has a real number.
@@ -103,18 +121,26 @@ function locationAnswer(branch, name, { t, language }) {
   }
 }
 
-// The delivery rules in store.json as rows: the fee of each zone, the minimum order, free
-// delivery and the hours.
-function deliveryRules({ delivery }, { t, language }) {
+// The delivery rules in store.json as rows: the fee and the time of each zone, the minimum order,
+// free delivery, the hours and how to pay.
+function deliveryRules(context) {
+  const { store, t, language } = context
+  const { delivery } = store
   const price = (amount) => formatPrice(amount, t.currency)
+  const methods = paymentMethods(context)
   return [
-    ...delivery.zones.map(({ maxKm, fee }, index) =>
+    ...delivery.zones.map((zone, index) =>
       index === 0
-        ? fillIn(t.chat.deliveryZone, { km: maxKm, fee: price(fee) })
+        ? fillIn(t.chat.deliveryZone, {
+            km: zone.maxKm,
+            fee: price(zone.fee),
+            time: localize(zone, 'time', language),
+          })
         : fillIn(t.chat.deliveryNextZone, {
             from: delivery.zones[index - 1].maxKm,
-            km: maxKm,
-            fee: price(fee),
+            km: zone.maxKm,
+            fee: price(zone.fee),
+            time: localize(zone, 'time', language),
           }),
     ),
     fillIn(t.chat.deliveryMinimum, { minimum: price(delivery.minimumOrder) }),
@@ -125,6 +151,7 @@ function deliveryRules({ delivery }, { t, language }) {
         time: localize(row, 'time', language),
       }),
     ),
+    ...(methods ? [fillIn(t.chat.deliveryPayment, { methods })] : []),
   ]
 }
 
@@ -135,7 +162,7 @@ function deliveryAnswer(branch, name, context) {
   if (branch.delivers === true) {
     return {
       text: fillIn(t.chat.delivers, { branch: name }),
-      list: deliveryRules(store, context),
+      list: deliveryRules(context),
       note: fillIn(t.chat.deliveryTooFar, { km: getMaxKm(store.delivery) }),
       links,
     }
@@ -179,6 +206,25 @@ function orderAnswer({ store, t }) {
     note: takesOrders ? undefined : t.order.whatsappComingSoon,
     showCart: true,
   }
+}
+
+// Cash or card on delivery or pickup, and for cash the notes the branch gives change for.
+function paymentAnswer(context) {
+  const { store, t } = context
+  const methods = paymentMethods(context)
+  if (!methods) return { text: t.chat.paymentComingSoon }
+  return {
+    text: fillIn(t.chat.payment, { methods }),
+    note: store.payment.methods.includes('cash')
+      ? fillIn(t.chat.paymentChange, { notes: changeNotes(context) })
+      : undefined,
+  }
+}
+
+// How many days, and only with the invoice ("returnDays" in store.json).
+function returnsAnswer({ store, t }) {
+  if (!isKnown(store.returnDays)) return { text: t.chat.returnsComingSoon }
+  return { text: fillIn(t.chat.returns, { days: store.returnDays }) }
 }
 
 // Only offers that have not ended, soonest ending first (like the offers section). Without any,
@@ -226,7 +272,7 @@ function productsAnswer(query, { products, t }) {
 
 // The answer to a question about a topic, or null for greetings, thanks and the like.
 function topicAnswer(question, branch, context) {
-  const name = branch && branchLabel(branch, context.t, context.language)
+  const name = branch && branchLabel(branch, context)
   switch (question.topic) {
     case 'hours':
       return hoursAnswer(branch, name, context)
@@ -242,6 +288,10 @@ function topicAnswer(question, branch, context) {
       return offersAnswer(context)
     case 'social':
       return { text: context.t.chat.social }
+    case 'payment':
+      return paymentAnswer(context)
+    case 'returns':
+      return returnsAnswer(context)
     case 'featured':
       return featuredAnswer(context)
     case 'products':
@@ -279,9 +329,10 @@ export function buildAnswer(question, context) {
 
 // The words on a chip, and in the visitor's bubble after tapping it:
 // the branch for a branch chip ("فرع الحمدانية"), otherwise the topic ("أوقات العمل").
-export function getQuestionLabel(question, { store, t, language }) {
+export function getQuestionLabel(question, context) {
+  const { store, t } = context
   const branch = store.branches.find((item) => item.id === question.branchId)
-  if (branch) return branchLabel(branch, t, language)
+  if (branch) return branchLabel(branch, context)
   if (question.topic === 'menu') return t.chat.moreQuestions
   return t.chat.topics[question.topic]
 }

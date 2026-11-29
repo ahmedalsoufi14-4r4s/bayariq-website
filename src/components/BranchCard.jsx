@@ -3,7 +3,13 @@ import { getMapEmbedUrl } from '../lib/branches.js'
 import { isPlaceholder } from '../lib/placeholder.js'
 import { fillIn } from '../lib/text.js'
 import ContactButtons from './ContactButtons.jsx'
-import { ClockIcon, MapPinIcon, PhoneIcon, PhotoIcon } from './Icons.jsx'
+import {
+  ClockIcon,
+  MapPinIcon,
+  PhoneIcon,
+  PhotoIcon,
+  StoreIcon,
+} from './Icons.jsx'
 import MapEmbed from './MapEmbed.jsx'
 import Photo from './Photo.jsx'
 import { CARD } from './styles.js'
@@ -89,6 +95,14 @@ function BranchCard({ branch }) {
             </dl>
           )}
         </div>
+
+        {/* A branch that does not deliver yet ("delivers": false in store.json) says so. */}
+        {branch.delivers === false && (
+          <p className="flex items-start gap-2">
+            <StoreIcon className={`${ICON} mt-0.5 shrink-0`} />
+            {t.pickupOnly.card}
+          </p>
+        )}
 
         <div>
           <h3 className="flex items-center gap-2 font-bold">

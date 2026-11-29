@@ -15,13 +15,25 @@ import {
   reachesMinimum,
 } from './delivery.js'
 
-// The same rules as the store's today, written here so the tests keep their meaning.
+// The same rules as the store's today, written here so the tests keep their meaning: 5 SAR up to
+// 3 km (about 5 to 10 minutes), 10 SAR up to 5 km (about 15 minutes), nothing further, from
+// 20 SAR, free from 200 SAR.
 const delivery = {
   zones: [
-    { maxKm: 3, fee: 5 },
-    { maxKm: 5, fee: 10 },
+    {
+      maxKm: 3,
+      fee: 5,
+      time_ar: '5 إلى 10 دقائق تقريبًا',
+      time_en: 'about 5 to 10 minutes',
+    },
+    {
+      maxKm: 5,
+      fee: 10,
+      time_ar: '15 دقيقة تقريبًا',
+      time_en: 'about 15 minutes',
+    },
   ],
-  minimumOrder: 50,
+  minimumOrder: 20,
   freeFrom: 200,
 }
 
@@ -72,9 +84,9 @@ describe('getZone', () => {
 })
 
 describe('minimum order and free delivery', () => {
-  it('delivers from 50 SAR', () => {
-    expect(reachesMinimum(49.99, delivery)).toBe(false)
-    expect(reachesMinimum(50, delivery)).toBe(true)
+  it('delivers from 20 SAR', () => {
+    expect(reachesMinimum(19.99, delivery)).toBe(false)
+    expect(reachesMinimum(20, delivery)).toBe(true)
   })
 
   it('is free from 200 SAR', () => {
@@ -149,6 +161,17 @@ describe('getLocationUrl', () => {
 describe('the rules in store.json', () => {
   it('are the ones the family confirmed', () => {
     expect(store.delivery).toMatchObject(delivery)
+  })
+
+  it('deliver from three branches: Al Harazat is pickup only for now', () => {
+    expect(
+      store.branches
+        .filter((branch) => branch.delivers)
+        .map((branch) => branch.id),
+    ).toEqual(['al-mahamid', 'kilo-14', 'al-hamdaniyah'])
+    expect(
+      store.branches.find((branch) => branch.id === 'al-harazat').delivers,
+    ).toBe(false)
   })
 
   it('every branch has coordinates to measure from', () => {
