@@ -39,7 +39,7 @@ function prefersReducedMotion() {
 function ChatBot() {
   const { t } = useLanguage()
   const { products, loadAll } = useProducts()
-  const { startTour, isRunning: isTourRunning } = useTour()
+  const { isRunning: isTourRunning } = useTour()
   const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState([GREETING])
   // The id of the answer whose typing dots are showing, or null.
@@ -49,7 +49,7 @@ function ChatBot() {
   const buttonRef = useRef(null)
   const logRef = useRef(null)
   const inputRef = useRef(null)
-  // The panel steps aside while the first-visit tour runs, so it never covers what the tour
+  // The panel steps aside while the tour of the site runs, so it never covers what the tour
   // points at, and comes back afterwards if it was open.
   const isPanelOpen = isOpen && !isTourRunning
 
@@ -82,13 +82,6 @@ function ChatBot() {
   // while the products it needs are still loading: the typing dots show until setAnswer.
   // Messages are never removed, so their count gives each new one its own id.
   function ask(question, typedText) {
-    // The "take the tour again" chip closes the chat and starts the tour instead.
-    // Focus comes back to the chat button when the tour ends.
-    if (question?.topic === 'tour') {
-      close()
-      startTour(buttonRef.current)
-      return
-    }
     const id = messages.length
     setMessages([
       ...messages,
@@ -157,14 +150,16 @@ function ChatBot() {
 
   return (
     // fixed keeps the button and the panel in the corner while the page scrolls. This box
-    // reaches from under the sticky header (top-32 on phones, top-24 from md) down to the
-    // corner, so the panel can never grow over the header and its cart button. z-20 puts it
-    // above the page but under the header (z-30). The cart and the product details open above
-    // it, because showModal() puts them in the browser's top layer.
+    // reaches from under the header (top-40, and top-28 from lg, where the header is one row)
+    // down to the corner, so the panel never grows over the header and its cart button. On
+    // phones its bottom sits above the bottom bar (4rem tall, plus the phone's own bottom edge),
+    // so the chat button never covers the bar's buttons. z-20 puts it above the page but under
+    // the header and the bottom bar (z-30). Dialogs open above it, because showModal() puts them
+    // in the browser's top layer.
     // pointer-events-none lets clicks on the empty part of the box reach the page below.
     <div
       onKeyDown={handleKeyDown}
-      className="pointer-events-none fixed end-4 top-32 bottom-4 z-20 flex flex-col items-end justify-end gap-3 md:top-24"
+      className="pointer-events-none fixed end-4 top-40 bottom-[calc(5rem+env(safe-area-inset-bottom))] z-20 flex flex-col items-end justify-end gap-3 md:bottom-4 lg:top-28"
     >
       {/* The panel is 32rem tall, and shrinks (min-h-0) when the screen is shorter.
           It slides up and grows out of the button (chat-panel in index.css). */}

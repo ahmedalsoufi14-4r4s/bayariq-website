@@ -12,19 +12,23 @@ import {
 const t = texts.ar
 const MAX_PHOTO_BYTES = 200 * 1024
 
-function openCartDrawer(page) {
-  return page.getByRole('button', { name: t.cart.open }).click()
+// Opens the categories panel from the header (Playwright's default window is 1280px wide).
+function openCategories(page) {
+  return page
+    .locator('header')
+    .getByRole('button', { name: t.categories.button })
+    .click()
 }
 
-// Breaks one thing the page uses while it draws ("why shop with us" joins the branch
-// districts with Intl.ListFormat), so the page crashes and the error message shows instead.
+// Breaks one thing the page uses while it draws (the cart page writes the delivery fees with
+// Intl.ListFormat), so the page crashes and the error message shows instead.
 async function openCrashingSite(page) {
   await page.addInitScript(() => {
     Intl.ListFormat = function () {
       throw new Error('Broken on purpose by the test')
     }
   })
-  await page.goto('./')
+  await page.goto('./#/cart')
 }
 
 function errorCard(page) {
@@ -36,14 +40,13 @@ function errorCard(page) {
 test.describe('with motion allowed', () => {
   test.use({ reducedMotion: 'no-preference' })
 
-  test('the cart drawer animates when it opens', async ({ page }) => {
+  test('the categories panel animates when it opens', async ({ page }) => {
     await page.goto('./')
-    await openCartDrawer(page)
+    await openCategories(page)
 
-    await expect(page.getByRole('dialog', { name: t.cart.title })).toHaveCSS(
-      'transition-duration',
-      /0\.2s/,
-    )
+    await expect(
+      page.getByRole('dialog', { name: t.categories.title }),
+    ).toHaveCSS('transition-duration', /0\.2s/)
   })
 
   test('the error message’s card lifts and glows under the pointer, and its icon wiggles', async ({
@@ -116,12 +119,11 @@ test('the error message’s button loads the page again', async ({ page }) => {
 test('visitors who ask for less motion get no animation', async ({ page }) => {
   // playwright.config.js asks for reduced motion in every test.
   await page.goto('./')
-  await openCartDrawer(page)
+  await openCategories(page)
 
-  await expect(page.getByRole('dialog', { name: t.cart.title })).toHaveCSS(
-    'transition-duration',
-    '0s',
-  )
+  await expect(
+    page.getByRole('dialog', { name: t.categories.title }),
+  ).toHaveCSS('transition-duration', '0s')
   await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto')
 })
 
@@ -171,8 +173,8 @@ test('a photo that fails to load is replaced: on a branch card, by "coming soon"
   page,
 }) => {
   await page.route('**/images/*.webp', (route) => route.abort())
-  await page.goto('./')
-  const card = page.locator('#contact article').first()
+  await page.goto('./#/branches')
+  const card = page.locator('main article').first()
 
   // Photos are lazy-loaded, so the card must be on screen before the photo is requested.
   await card.scrollIntoViewIfNeeded()

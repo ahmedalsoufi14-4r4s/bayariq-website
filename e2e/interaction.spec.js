@@ -1,6 +1,9 @@
+import { categoryHash, productHash } from '../src/lib/routes.js'
 import { expect, test } from './test.js'
 import {
+  addButton,
   categories,
+  fillCart,
   openSite,
   products,
   store,
@@ -10,7 +13,7 @@ import {
 } from './helpers.js'
 
 const t = texts.ar
-const firstProduct = products[0]
+const [first, second] = products
 
 // Waits until a card has finished fading in (see reveal.js, on the card or on its list item),
 // so it does not rise away from under the mouse or the finger.
@@ -42,143 +45,72 @@ async function cursorInCorner(page, card) {
   )
 }
 
-function filterRow(page, language = 'ar') {
-  return page.getByRole('group', {
-    name: texts[language].products.categoriesLabel,
-  })
+// A box that is not a link or a button: the first part of the delivery page.
+function infoCard(page) {
+  return page.locator('main section.card').first()
 }
 
-// The red pill is the only <span> directly inside the filter row.
-function filterPill(row) {
-  return row.locator(':scope > span')
-}
-
-// True when the pill covers the button exactly, to the pixel.
-async function pillIsUnder(pill, button) {
-  const [pillBox, buttonBox] = await Promise.all([
-    pill.boundingBox(),
-    button.boundingBox(),
-  ])
-  return ['x', 'y', 'width', 'height'].every(
-    (side) => Math.abs(pillBox[side] - buttonBox[side]) < 1,
-  )
-}
-
-// How far the white underline of a menu link has grown: 0 (hidden) to 1 (full width).
-function underlineScale(link) {
-  return link.evaluate((element) =>
-    parseFloat(getComputedStyle(element, '::after').scale),
-  )
-}
-
-for (const width of [360, 1280]) {
-  test(`at ${width}px the menu highlights the link of the section on screen`, async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width, height: 800 })
-    await page.goto('./')
-    const nav = page.getByRole('navigation')
-    const link = (id) => nav.getByRole('link', { name: t.nav[id] })
-    const onMain = await tokenColor(page, 'on-main')
-
-    await expect(link('home')).toHaveAttribute('aria-current', 'true')
-
-    for (const id of ['offers', 'products', 'contact']) {
-      await page
-        .locator(`#${id}`)
-        .evaluate((section) => section.scrollIntoView())
-      await expect(link(id)).toHaveAttribute('aria-current', 'true')
-      await expect(nav.locator('[aria-current]')).toHaveCount(1)
-      // A full white underline marks it: a shape, not only a color, and white, because the
-      // red accent barely shows on the green header.
-      expect(await underlineScale(link(id))).toBe(1)
-      expect(
-        await link(id).evaluate(
-          (element) => getComputedStyle(element, '::after').backgroundColor,
-        ),
-      ).toBe(onMain)
-    }
-
-    // "Why shop with us" has no menu link, so "Home" stays highlighted there.
-    await page
-      .getByRole('region', { name: t.highlights.title })
-      .evaluate((section) => section.scrollIntoView())
-    await expect(link('home')).toHaveAttribute('aria-current', 'true')
-  })
-}
-
-test('a menu link grows its underline on hover', async ({ page }) => {
-  await page.goto('./')
-  const offers = page.getByRole('navigation').getByRole('link', {
-    name: t.nav.offers,
-  })
-
-  expect(await underlineScale(offers)).toBe(0)
-  await offers.hover()
-  await expect.poll(() => underlineScale(offers)).toBe(1)
-})
-
-test('the search box shows a clear button while it has text', async ({
+test('the search box reacts to focus, and shows a clear button while it has text', async ({
   page,
 }) => {
   await page.goto('./')
-  const search = page.getByRole('searchbox', { name: t.products.searchLabel })
-  const clear = page.getByRole('button', { name: t.products.clearSearch })
-  const searchIcon = page.locator('#product-search ~ svg')
-
-  await expect(clear).toHaveCount(0)
+  const search = page.getByRole('combobox', { name: t.search.label })
+  const searchIcon = page.locator('#site-search ~ svg').first()
   await search.focus()
-  // On focus the border turns green, a soft ring appears and the icon turns green.
-  const mainInk = await tokenColor(page, 'main-ink')
-  await expect(search).toHaveCSS('border-color', mainInk)
+  // On focus a soft ring appears around the white box and the icon turns green.
   await expect(search).toHaveCSS('box-shadow', /0px 0px 0px 4px/)
-  await expect(searchIcon).toHaveCSS('color', mainInk)
+  await expect(searchIcon).toHaveCSS(
+    'color',
+    await tokenColor(page, 'main-ink'),
+  )
 
+  const clear = page.getByRole('button', { name: t.search.clear })
+  await expect(clear).toHaveCount(0)
   await search.fill('zzzz')
   await expect(clear).toBeVisible()
-  await clear.click()
-  await expect(search).toHaveValue('')
-  await expect(search).toBeFocused()
-  await expect(clear).toHaveCount(0)
-  await expect(
-    page.locator('#products').getByRole('heading', { level: 3 }).first(),
-  ).toHaveText(products[0].name)
 })
 
-test('at 360px the header, menu, filter, product, cart and order-form controls are at least 44px for fingers', async ({
+test('at 360px the header, bars, cards, steppers and cart controls are at least 44px for fingers', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 800 })
-  await page.goto('./')
-  await page
-    .locator('#products')
-    .getByRole('button', { name: `${t.cart.add}: ${firstProduct.name}` })
-    .click()
-  await page.getByRole('button', { name: t.cart.open }).click()
-  const drawer = page.getByRole('dialog', { name: t.cart.title })
-  await expect(drawer).toBeVisible()
+  await openSite(page, 'ar', `./${categoryHash('dairy')}`)
+  await waitForProducts(page)
+  const dairy = products.find((product) => product.category === 'dairy')
+  await addButton(page, dairy).click()
 
   const targets = [
     ...(await page.locator('header').getByRole('button').all()),
-    ...(await page.getByRole('navigation').getByRole('link').all()),
-    ...(await filterRow(page).getByRole('button').all()),
+    ...(await page.locator('header').getByRole('link').all()),
+    page.getByRole('combobox', { name: t.search.label }),
+    ...(await page.locator('header + div').getByRole('button').all()),
     ...(await page
-      .locator('#products')
-      .getByRole('button', { name: t.cart.add })
+      .getByRole('navigation', { name: t.bottomNav.label })
+      .locator('a, button')
       .all()),
-    drawer.getByRole('button', { name: t.cart.close }),
-    drawer.getByRole('button', { name: t.cart.increase }),
-    drawer.getByRole('button', { name: t.cart.decrease }),
-    drawer.getByRole('button', { name: t.cart.remove }),
-    drawer.getByRole('button', { name: t.cart.clear }),
-    // The order form: each branch choice (the whole row can be tapped) and each text field.
-    ...(await drawer
+    ...(await page
+      .getByRole('navigation', { name: t.breadcrumbs.label })
+      .getByRole('link')
+      .all()),
+    ...(await page.locator('main article button').all()),
+  ]
+
+  await page.goto('./#/cart')
+  const form = page.getByRole('form', { name: t.order.title })
+  targets.push(
+    page.getByRole('button', { name: `${t.cart.increase} ${dairy.name}` }),
+    page.getByRole('button', { name: `${t.cart.decrease} ${dairy.name}` }),
+    page.getByRole('button', { name: `${t.cart.remove} ${dairy.name}` }),
+    page.getByRole('button', { name: t.cart.clear }),
+    form.getByRole('button', { name: t.branchBar.change }),
+    ...(await form
       .locator('label')
       .filter({ has: page.getByRole('radio') })
       .all()),
-    ...(await drawer.getByRole('textbox').all()),
-  ]
+    ...(await form.getByRole('textbox').all()),
+  )
   for (const target of targets) {
+    if (!(await target.isVisible())) continue
     const { width, height } = await target.boundingBox()
     const name = await target.evaluate(
       (element) => element.getAttribute('aria-label') || element.textContent,
@@ -190,128 +122,90 @@ test('at 360px the header, menu, filter, product, cart and order-form controls a
 test.describe('with motion allowed', () => {
   test.use({ reducedMotion: 'no-preference' })
 
-  test('a red pill slides to the chosen category, in Arabic and in English', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 360, height: 800 })
-    await openSite(page, 'ar')
-    const row = filterRow(page)
-    const pill = filterPill(row)
-
-    await expect
-      .poll(() =>
-        pillIsUnder(pill, row.getByRole('button', { name: t.products.all })),
-      )
-      .toBe(true)
-
-    // The last category is off screen at 360px: the row scrolls, and the pill slides there
-    // (a 300 ms transition, not a jump).
-    const last = row.getByRole('button', { name: categories.at(-1).name_ar })
-    await last.click()
-    await expect(pill).toHaveCSS(
-      'transition-property',
-      'translate, width, height',
-    )
-    await expect(pill).toHaveCSS('transition-duration', '0.3s')
-    await expect.poll(() => pillIsUnder(pill, last)).toBe(true)
-
-    // In English the buttons change size and order; the pill follows the chosen one.
-    await page.getByRole('button', { name: t.switchLanguage }).click()
-    const rowEn = filterRow(page, 'en')
-    const lastEn = rowEn.getByRole('button', {
-      name: categories.at(-1).name_en,
-    })
-    await expect(lastEn).toHaveAttribute('aria-pressed', 'true')
-    await expect.poll(() => pillIsUnder(filterPill(rowEn), lastEn)).toBe(true)
-  })
-
   test('icon buttons move their icon on hover: the moon tilts, the cart rocks, close, plus and minus turn', async ({
     page,
   }) => {
     await page.goto('./')
+    await waitForProducts(page)
     const themeButton = page.getByRole('button', { name: t.darkMode })
-    const cartButton = page.getByRole('button', { name: t.cart.open })
-
     await themeButton.hover()
     await expect(themeButton.locator('svg')).toHaveCSS('rotate', '-12deg')
-    await cartButton.hover()
-    await expect(cartButton.locator('svg')).toHaveCSS(
-      'animation-name',
-      'wiggle',
-    )
+
+    const cart = page.locator('header').getByRole('link', { name: /السلة/ })
+    await cart.hover()
+    await expect(cart.locator('svg')).toHaveCSS('animation-name', 'wiggle')
+
+    // The card's "+" turns a quarter; once added, the stepper's plus and minus turn.
+    const add = addButton(page, first)
+    await add.hover()
+    await expect(add.locator('svg')).toHaveCSS('rotate', '90deg')
+    await add.click()
+    const plus = page
+      .locator('main')
+      .getByRole('button', { name: `${t.cart.increase} ${first.name}` })
+      .first()
+    await plus.hover()
+    await expect(plus.locator('svg')).toHaveCSS('rotate', '90deg')
+    const minus = page
+      .locator('main')
+      .getByRole('button', { name: `${t.cart.decrease} ${first.name}` })
+      .first()
+    await minus.hover()
+    await expect(minus.locator('svg')).toHaveCSS('rotate', '180deg')
 
     await page
-      .locator('#products')
-      .getByRole('button', { name: `${t.cart.add}: ${firstProduct.name}` })
+      .locator('header')
+      .getByRole('button', { name: t.categories.button })
       .click()
-    await cartButton.click()
-    const drawer = page.getByRole('dialog', { name: t.cart.title })
-    // Wait until the drawer has slid in, so its buttons stay under the mouse.
+    const menu = page.getByRole('dialog', { name: t.categories.title })
     await expect
-      .poll(() => drawer.evaluate((element) => element.getAnimations().length))
+      .poll(() => menu.evaluate((element) => element.getAnimations().length))
       .toBe(0)
-    const close = drawer.getByRole('button', { name: t.cart.close })
+    const close = menu.getByRole('button', { name: t.categories.close })
     await close.hover()
     await expect(close.locator('svg')).toHaveCSS('rotate', '90deg')
 
-    const plus = drawer.getByRole('button', { name: t.cart.increase })
-    await plus.hover()
-    await expect(plus.locator('svg')).toHaveCSS('rotate', '90deg')
-    const minus = drawer.getByRole('button', { name: t.cart.decrease })
-    await minus.hover()
-    await expect(minus.locator('svg')).toHaveCSS('rotate', '180deg')
+    // A category row lights up and its icon rocks.
+    const row = menu.getByRole('link').first()
+    await row.hover()
+    await expect(row.locator('svg').first()).toHaveCSS(
+      'animation-name',
+      'wiggle',
+    )
+    await expect(row).toHaveCSS(
+      'background-color',
+      await tokenColor(page, 'main-soft'),
+    )
   })
 
-  test('a category button’s icon rocks under the pointer', async ({ page }) => {
-    await page.goto('./')
-    const button = filterRow(page).getByRole('button', {
-      name: categories[0].name_ar,
-    })
-    await button.hover()
-    await expect(button.locator('svg')).toHaveCSS('animation-name', 'wiggle')
-  })
-
-  test('text buttons, branch choices and the footer link shrink a little while pressed', async ({
+  test('text buttons, delivery choices and the footer Help shrink a little while pressed', async ({
     page,
   }) => {
-    await page.goto('./')
-    const [first, second] = products
-    for (const product of [first, second]) {
-      await page
-        .locator('#products')
-        .getByRole('button', { name: `${t.cart.add}: ${product.name}` })
-        .click()
-    }
-    await page.getByRole('button', { name: t.cart.open }).click()
-    const drawer = page.getByRole('dialog', { name: t.cart.title })
-    await expect
-      .poll(() => drawer.evaluate((element) => element.getAnimations().length))
-      .toBe(0)
+    await fillCart(page, [
+      { product: first, quantity: 1 },
+      { product: second, quantity: 1 },
+    ])
+    await openSite(page, 'ar', './#/cart')
+    const form = page.getByRole('form', { name: t.order.title })
 
     // Each one is pressed, checked while held, then let go, which clicks it. The order keeps
-    // the clicks harmless: a branch is chosen, one of the two products is removed, and only
-    // then is the cart emptied.
+    // the clicks harmless: pickup is chosen, one product is removed, then the cart is emptied.
     const pressed = [
       [
-        drawer
-          .locator('label')
-          .filter({ has: page.getByRole('radio') })
-          .first(),
+        form.locator('label').filter({ hasText: t.order.message.pickup }),
         '0.98',
       ],
       [
-        drawer.getByRole('button', {
-          name: `${t.cart.remove} ${first.name}`,
-        }),
+        page.getByRole('button', { name: `${t.cart.remove} ${first.name}` }),
         '0.95',
       ],
-      [drawer.getByRole('button', { name: t.cart.clear }), '0.95'],
+      [page.getByRole('button', { name: t.cart.clear }), '0.95'],
     ]
     for (const [target, scale] of pressed) {
       await target.hover()
       await page.mouse.down()
       await expect(target).toHaveCSS('scale', scale)
-      // A branch choice also lights up while pressed, so a tap on a phone shows.
+      // A choice also lights up while pressed, so a tap on a phone shows.
       if (scale === '0.98') {
         await expect(target).toHaveCSS(
           'background-color',
@@ -320,15 +214,14 @@ test.describe('with motion allowed', () => {
       }
       await page.mouse.up()
     }
-    await page.keyboard.press('Escape')
 
-    // The footer link starts the tour when clicked, so the mouse leaves before it is let go.
-    const footerLink = page
+    // Help starts the tour when clicked, so the mouse leaves before it is let go.
+    const help = page
       .locator('footer')
-      .getByRole('button', { name: t.tour.again })
-    await footerLink.hover()
+      .getByRole('button', { name: t.branchBar.help })
+    await help.hover()
     await page.mouse.down()
-    await expect(footerLink).toHaveCSS('scale', '0.95')
+    await expect(help).toHaveCSS('scale', '0.95')
     await page.mouse.move(0, 0)
     await page.mouse.up()
   })
@@ -336,81 +229,86 @@ test.describe('with motion allowed', () => {
   test('a red button sweeps a soft light across from the start side on hover', async ({
     page,
   }) => {
-    await page.goto('./')
-    const button = page.getByRole('link', { name: t.hero.browse })
+    await openSite(page, 'ar', `./${productHash(first)}`)
+    const button = page.getByRole('button', { name: t.cart.add, exact: true })
     const light = () =>
       button.evaluate(
         (element) => getComputedStyle(element, '::before').translate,
       )
-
     // In Arabic the start side is on the right, so the light waits there and crosses to the left.
     expect(await light()).toBe('100%')
     await button.hover()
     await expect.poll(light).toBe('-100%')
   })
 
-  test('every card and box on the page lifts, tilts and glows under the pointer, and its icon moves', async ({
+  test('every kind of card lifts, tilts and glows under the pointer; links show a hand, boxes move their icon', async ({
     page,
   }) => {
-    // Tall enough for a whole branch card, so its corner is on screen too.
     await page.setViewportSize({ width: 1280, height: 1100 })
+    const cards = []
     await page.goto('./')
     await waitForProducts(page)
-    // Why shop with us, the offers (or the "coming soon" card), the products and the branches.
-    for (const area of [
-      page.getByRole('region', { name: t.highlights.title }),
-      page.locator('#offers'),
-      page.locator('#products'),
-      page.locator('#contact'),
-    ]) {
-      await expect(area.locator('.card')).not.toHaveCount(0)
-    }
-
-    for (const card of await page.locator('main .card').all()) {
-      const isProduct = await card.evaluate((element) =>
-        Boolean(element.closest('#products')),
-      )
+    // Clickable: a category tile and a product card.
+    cards.push(
+      [
+        page
+          .getByRole('region', { name: t.home.categories })
+          .locator('.card')
+          .first(),
+        'link',
+      ],
+      [
+        page
+          .locator('main article.card')
+          .filter({ hasText: first.name })
+          .first(),
+        'product',
+      ],
+    )
+    for (const [card, kind] of cards) {
       await card.scrollIntoViewIfNeeded()
       await waitUntilStill(card)
       await card.hover()
-
       await expect(card).toHaveCSS('translate', '0px -6px')
       await expect(card).toHaveCSS('rotate', '-0.75deg')
       await expect.poll(() => glowOpacity(card)).toBe('1')
-      if (isProduct) {
-        // A product card is clickable: its picture zooms, and the pointer is a hand.
+      expect(await cursorInCorner(page, card)).toBe('pointer')
+      if (kind === 'product') {
         await expect(
           card.locator('[class*="group-hover:scale-105"]'),
         ).toHaveCSS('scale', '1.05')
-        expect(await cursorInCorner(page, card)).toBe('pointer')
-      } else {
-        // The others are not: their icon moves, and the pointer stays an arrow, without underline.
-        await expect(
-          card.locator('[class*="card-active:"]').first(),
-        ).not.toHaveCSS('animation-name', 'none')
-        expect(await cursorInCorner(page, card)).toBe('auto')
-        await expect(card).toHaveCSS('text-decoration-line', 'none')
       }
+    }
+
+    // Not clickable: a box of an info page, a branch card and the empty cart. Their icon moves,
+    // and the pointer stays an arrow, without underline.
+    for (const [address, card] of [
+      ['./#/delivery', () => infoCard(page)],
+      ['./#/branches', () => page.locator('main article.card').first()],
+      ['./#/cart', () => page.locator('main .card').first()],
+    ]) {
+      await page.goto(address)
+      const box = card()
+      await box.scrollIntoViewIfNeeded()
+      await waitUntilStill(box)
+      await box.hover()
+      await expect(box).toHaveCSS('translate', '0px -6px')
+      await expect.poll(() => glowOpacity(box)).toBe('1')
+      await expect(
+        box.locator('[class*="card-active:"]').first(),
+      ).not.toHaveCSS('animation-name', 'none')
+      expect(await cursorInCorner(page, box)).toBe('auto')
+      await expect(box).toHaveCSS('text-decoration-line', 'none')
     }
   })
 
-  test('the logo and the hero photos react to the pointer too', async ({
-    page,
-  }) => {
+  test('the logo reacts to the pointer', async ({ page }) => {
     await page.goto('./')
     const logo = page
       .locator('header')
       .getByRole('link', { name: store.name_ar, exact: true })
     await logo.hover()
     await expect(logo.locator('span').first()).toHaveCSS('rotate', '-6deg')
-
-    // The photos bob all the time, so the mouse goes to the middle of one without waiting
-    // for it to stand still.
-    const frame = page.locator('#home .tile-bob').first()
-    const box = await frame.boundingBox()
-    await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2)
-    await expect(frame).toHaveCSS('scale', '1.04')
-    await expect(frame.locator('img')).toHaveCSS('scale', '1.06')
   })
 })
 
@@ -425,11 +323,8 @@ test.describe('on a phone', () => {
     page,
   }) => {
     await page.clock.install()
-    await page.goto('./')
-    const card = page
-      .getByRole('region', { name: t.highlights.title })
-      .locator('.card')
-      .first()
+    await page.goto('./#/delivery')
+    const card = infoCard(page)
     await card.scrollIntoViewIfNeeded()
     await waitUntilStill(card)
 
@@ -441,7 +336,7 @@ test.describe('on a phone', () => {
     await expect(card).toHaveAttribute('data-tapped', '')
     await expect(card).toHaveCSS('translate', '0px -6px')
     await expect.poll(() => glowOpacity(card)).toBe('1')
-    await expect(card.locator('[class*="card-active:"]')).not.toHaveCSS(
+    await expect(card.locator('[class*="card-active:"]').first()).not.toHaveCSS(
       'animation-name',
       'none',
     )
@@ -456,14 +351,12 @@ test.describe('on a phone', () => {
 test('radio choices in the order form light up under the pointer', async ({
   page,
 }) => {
-  await page.goto('./')
-  await page.getByRole('button', { name: t.cart.open }).click()
+  await page.goto('./#/cart')
   const choice = page
-    .getByRole('dialog', { name: t.cart.title })
+    .getByRole('form', { name: t.order.title })
     .locator('label')
     .filter({ has: page.getByRole('radio') })
     .first()
-
   await choice.hover()
   await expect(choice).toHaveCSS(
     'background-color',
@@ -471,26 +364,22 @@ test('radio choices in the order form light up under the pointer', async ({
   )
 })
 
-test('visitors who ask for less motion get still cards that only glow, and a pill that jumps', async ({
+test('visitors who ask for less motion get still cards that only glow', async ({
   page,
 }) => {
   // playwright.config.js asks for reduced motion in every test.
-  await page.goto('./')
-  const card = page
-    .getByRole('region', { name: t.highlights.title })
-    .locator('.card')
-    .first()
-
+  await page.goto('./#/delivery')
+  const card = infoCard(page)
   await card.hover()
   await expect.poll(() => glowOpacity(card)).toBe('1')
   await expect(card).toHaveCSS('translate', 'none')
   await expect(card).toHaveCSS('rotate', 'none')
-  await expect(card.locator('[class*="card-active:"]')).toHaveCSS(
+  await expect(card.locator('[class*="card-active:"]').first()).toHaveCSS(
     'animation-name',
     'none',
   )
-  await expect(filterPill(filterRow(page))).toHaveCSS(
-    'transition-duration',
-    '0s',
-  )
+})
+
+test('the categories in the menu are the ones of categories.json', () => {
+  expect(categories.length).toBe(18)
 })

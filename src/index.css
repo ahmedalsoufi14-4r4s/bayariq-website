@@ -236,6 +236,9 @@
   --color-accent: #e00000;
   --color-accent-hover: #c40000;
   --color-on-accent: #ffffff;
+  /* Red text on the page (the active item of the bottom bar): the same red in light mode
+     (5.0:1 on white), a lighter red in dark mode (see :root.dark). */
+  --color-accent-ink: #e00000;
 
   /* The exact logo colors, only for the logo itself (LogoMark.jsx, the favicon). They stay the
      same in dark mode, on a white plate (logo-paper), so the logo always looks like the logo. */
@@ -368,6 +371,7 @@ body:has(dialog:modal) {
     --color-on-main: #f3f8f5;
     --color-main-ink: #7fd6ab;
     --color-main-soft: #163528;
+    --color-accent-ink: #ff7a7a; /* 6.4:1 on the dark surface */
     --color-tint-leaf: #163528;
     --color-tint-mint: #1b4030;
     --color-tint-mist: #17271f;

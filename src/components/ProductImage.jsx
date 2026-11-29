@@ -16,7 +16,14 @@ const TINTS = {
 // Shows the product photo, on white. In dark mode it is a little dimmer, so a white tile does
 // not glare on the dark page. A product without one, or whose photo fails to load, shows the
 // picture of its category on a soft tile instead.
-function ProductImage({ product, className = '' }) {
+// small (the search suggestions) leaves out the zoom; eager (the product page) loads the photo
+// right away instead of when it scrolls near.
+function ProductImage({
+  product,
+  className = '',
+  small = false,
+  eager = false,
+}) {
   const category = categories.find((item) => item.id === product.category)
 
   return (
@@ -26,14 +33,15 @@ function ProductImage({ product, className = '' }) {
         alt={product.name}
         width={400}
         height={400}
-        className={`size-full object-contain dark:brightness-90 ${HOVER_ZOOM}`}
+        loading={eager ? 'eager' : 'lazy'}
+        className={`size-full object-contain dark:brightness-90 ${small ? '' : HOVER_ZOOM}`}
         fallback={
           <div
             className={`flex size-full items-center justify-center text-main-ink ${TINTS[category?.tint] ?? TINTS.leaf}`}
           >
             <CategoryIllustration
               name={category?.icon}
-              className={`size-2/3 ${HOVER_ZOOM}`}
+              className={`size-2/3 ${small ? '' : HOVER_ZOOM}`}
             />
           </div>
         }

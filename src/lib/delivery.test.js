@@ -6,6 +6,7 @@ import {
   formatFees,
   getDeliveryFee,
   getDistanceKm,
+  getFreeDeliveryProgress,
   getLocationUrl,
   getMaxKm,
   getMissingAmount,
@@ -155,5 +156,32 @@ describe('the rules in store.json', () => {
       expect(branch.latitude).toBeTypeOf('number')
       expect(branch.longitude).toBeTypeOf('number')
     }
+  })
+})
+
+describe('getFreeDeliveryProgress', () => {
+  it('says what is missing and how much of the way the order is', () => {
+    expect(getFreeDeliveryProgress(50, delivery)).toEqual({
+      missing: 150,
+      ratio: 0.25,
+      isFree: false,
+    })
+  })
+
+  it('is full and free from the free-delivery amount', () => {
+    expect(getFreeDeliveryProgress(200, delivery)).toEqual({
+      missing: 0,
+      ratio: 1,
+      isFree: true,
+    })
+    expect(getFreeDeliveryProgress(350.5, delivery).ratio).toBe(1)
+  })
+
+  it('starts empty for an empty cart', () => {
+    expect(getFreeDeliveryProgress(0, delivery)).toEqual({
+      missing: 200,
+      ratio: 0,
+      isFree: false,
+    })
   })
 })

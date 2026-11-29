@@ -6,6 +6,7 @@ import { BUTTON_ACCENT, BUTTON_ON_MAIN } from '../components/styles.js'
 import WaveDivider from '../components/WaveDivider.jsx'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
+import Link from '../router/Link.jsx'
 
 // The hero moves a bit more than the rest of the page: its two glows (a red one and a dark
 // green shade) swing further and faster than the circles behind the page (see Circle.jsx).
@@ -124,6 +125,13 @@ function HeroPhotos() {
   )
 }
 
+// The site's addresses use the # part (#/cart), so instead of a "#home-categories" address the
+// button scrolls the categories into view itself.
+function showCategories(event) {
+  event.preventDefault()
+  document.getElementById('home-categories').scrollIntoView()
+}
+
 function Hero() {
   const { t, localize } = useLanguage()
 
@@ -152,16 +160,17 @@ function Hero() {
             <div className="mt-8 flex flex-wrap gap-3">
               {/* The white ring sets the red button apart from the green hero. */}
               <a
-                href="#products"
+                href="#home-categories"
+                onClick={showCategories}
                 className={`${BUTTON_ACCENT} px-6 py-3 ring-2 ring-on-main`}
               >
                 {t.hero.browse}
               </a>
               {/* With several branches there is no single number to call, so this leads to the branch list. */}
-              <a href="#contact" className={`${BUTTON_ON_MAIN} px-5 py-3`}>
+              <Link to="#/branches" className={`${BUTTON_ON_MAIN} px-5 py-3`}>
                 <MapPinIcon className="size-5" />
                 {t.hero.branches}
-              </a>
+              </Link>
             </div>
           </div>
           <HeroPhotos />

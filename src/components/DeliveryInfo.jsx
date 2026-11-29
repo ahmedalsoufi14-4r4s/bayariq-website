@@ -6,19 +6,12 @@ import {
   formatFees,
   getDeliveryFee,
   getMaxKm,
-  getMissingAmount,
   getZone,
   isFreeDelivery,
 } from '../lib/delivery.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
-import {
-  AlertIcon,
-  ClockIcon,
-  MapPinIcon,
-  TagIcon,
-  TruckIcon,
-} from './Icons.jsx'
+import { AlertIcon, ClockIcon, MapPinIcon, TruckIcon } from './Icons.jsx'
 import { BUTTON_OUTLINE, CARD, TEXT_BUTTON } from './styles.js'
 
 const { delivery } = store
@@ -35,7 +28,8 @@ function Line({ Icon, motion = '', children }) {
 }
 
 // Everything about delivery in the order form, shown once the customer picks delivery: the fee,
-// how much is missing for free delivery, the hours, and the optional "use my location" button.
+// the hours, and the optional "use my location" button. (How much is missing for free delivery
+// is the progress bar above it, FreeDeliveryProgress.jsx.)
 // distanceKm is null until the location is known. branchLabel(branch) gives "فرع المحاميد".
 function DeliveryInfo({
   total,
@@ -93,18 +87,6 @@ function DeliveryInfo({
         ) : (
           <Line Icon={TruckIcon} motion="motion-safe:card-active:animate-hop">
             <p className="font-bold">{feeText()}</p>
-          </Line>
-        )}
-        {!isOutside && !isFree && (
-          <Line Icon={TagIcon} motion="motion-safe:card-active:animate-wiggle">
-            <p>
-              {fillIn(texts.addForFree, {
-                missing: formatPrice(
-                  getMissingAmount(total, delivery.freeFrom),
-                  t.currency,
-                ),
-              })}
-            </p>
           </Line>
         )}
       </div>

@@ -35,9 +35,10 @@ export function categoryProducts(id) {
   return readJson(`../public/data/products/${id}.json`)
 }
 
-// Waits until the first products are on the page: they are loaded after the page itself.
+// Waits until the first product cards are on the page: they are loaded after the page itself.
+// A product card is an article whose title is a product name (in Arabic, see ProductName.jsx).
 export function waitForProducts(page) {
-  return page.locator('#products article').first().waitFor()
+  return page.locator('main article:has(h3 bdi[lang="ar"])').first().waitFor()
 }
 
 // Opens the home page (or another page of the site) in the given language.
@@ -201,4 +202,43 @@ export function findLowContrastText(page, backdrops = {}) {
     }
     return failures
   }, backdrops)
+}
+
+// Same keys as in src/branch/BranchChoiceProvider.jsx and src/cart/CartProvider.jsx.
+const BRANCH_CHOICE_KEY = 'bayariq-branch-choice'
+const CART_KEY = 'bayariq-cart'
+
+// Saves delivery or pickup and the branch before the page loads, like a visitor who chose them.
+// playwright.config.js already saves delivery from the first branch for every test.
+export function chooseBranch(page, method, branchId) {
+  return page.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    [BRANCH_CHOICE_KEY, JSON.stringify({ method, branchId })],
+  )
+}
+
+// Puts products in the cart before the page loads: items are [{ product, quantity }].
+export function fillCart(page, items, extraItems = '') {
+  return page.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    [CART_KEY, JSON.stringify({ items, extraItems })],
+  )
+}
+
+// "فرع المحاميد" or "Al Mahamid branch".
+export function branchLabel(branch, language = 'ar') {
+  return texts[language].contact.branch.replace(
+    '{district}',
+    branch[`district_${language}`],
+  )
+}
+
+// The round "+" of a product card on the page.
+export function addButton(page, product, language = 'ar') {
+  return page
+    .locator('main')
+    .getByRole('button', {
+      name: `${texts[language].cart.add}: ${product.name}`,
+    })
+    .first()
 }

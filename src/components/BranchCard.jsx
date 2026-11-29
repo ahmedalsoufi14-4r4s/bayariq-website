@@ -53,27 +53,26 @@ function BranchCard({ branch }) {
       aria-labelledby={titleId}
       className={`flex h-full flex-col ${CARD}`}
     >
-      {/* The first-visit tour points at this top part: the whole card is taller than a phone. */}
-      <div data-tour="branch">
+      <div>
         <BranchPhoto branch={branch} label={label} />
         <div className="surface-main relative overflow-hidden px-5 py-4">
           {/* Each branch shows the name on its own sign. */}
           <p className="text-sm text-on-main">{localize(branch, 'name')}</p>
-          <h3 id={titleId} className="text-xl font-bold">
+          <h2 id={titleId} className="text-xl font-bold">
             {label}
-          </h3>
+          </h2>
           <MapPinIcon className="absolute -end-2 -bottom-5 size-24 text-on-main/10 motion-safe:card-active:animate-hop" />
         </div>
       </div>
 
       <div className="flex flex-1 flex-col gap-5 p-5">
         <div>
-          <h4 className="flex items-center gap-2 font-bold">
+          <h3 className="flex items-center gap-2 font-bold">
             <ClockIcon
               className={`${ICON} motion-safe:card-active:animate-spin-once`}
             />
             {t.contact.hours}
-          </h4>
+          </h3>
           {isPlaceholder(branch.hours) ? (
             <p className={MUTED}>{t.comingSoon}</p>
           ) : (
@@ -92,10 +91,10 @@ function BranchCard({ branch }) {
         </div>
 
         <div>
-          <h4 className="flex items-center gap-2 font-bold">
+          <h3 className="flex items-center gap-2 font-bold">
             <MapPinIcon className={ICON} />
             {t.contact.address}
-          </h4>
+          </h3>
           {isPlaceholder(branch.address_ar) ? (
             <p className={MUTED}>{t.comingSoon}</p>
           ) : (

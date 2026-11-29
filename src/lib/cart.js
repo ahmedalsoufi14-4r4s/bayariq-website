@@ -13,11 +13,12 @@ export function getQuantity(items, productId) {
   return items.find((item) => item.product.id === productId)?.quantity ?? 0
 }
 
-export function addItem(items, product) {
+// Adds one of a product, or `amount` of it (the product page can add several at once).
+export function addItem(items, product, amount = 1) {
   const quantity = getQuantity(items, product.id)
   return quantity > 0
-    ? setQuantity(items, product.id, quantity + 1)
-    : [...items, { product: copyProduct(product), quantity: 1 }]
+    ? setQuantity(items, product.id, quantity + amount)
+    : [...items, { product: copyProduct(product), quantity: amount }]
 }
 
 // A quantity of 0 or less removes the product.

@@ -29,12 +29,20 @@ export function getMapEmbedUrl(branch, language) {
 
 // Says why "Send order" cannot be used yet, as a key of the "order" texts,
 // or null when the order is ready to go to the chosen branch.
-// isOutsideArea is true when delivery is chosen and the customer's location is too far away.
-export function getSendHintKey({ branches, branch, hasOrder, isOutsideArea }) {
+// isBelowMinimum is true when delivery is chosen and the order is below the delivery minimum,
+// and isOutsideArea when delivery is chosen and the customer's location is too far away.
+export function getSendHintKey({
+  branches,
+  branch,
+  hasOrder,
+  isBelowMinimum = false,
+  isOutsideArea = false,
+}) {
   if (!branches.some(takesWhatsAppOrders)) return 'whatsappComingSoon'
   if (!hasOrder) return 'emptyHint'
   if (!branch) return 'chooseBranch'
   if (!takesWhatsAppOrders(branch)) return 'branchWhatsappComingSoon'
+  if (isBelowMinimum) return 'belowMinimumHint'
   if (isOutsideArea) return 'outsideAreaHint'
   return null
 }

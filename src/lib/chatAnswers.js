@@ -14,15 +14,11 @@ import { fillIn } from './text.js'
 // (featured ones first), the texts of the current language (ar.json or en.json), 'ar' or 'en',
 // and today's date for the offers.
 
-// At most this many products in one answer. The products section shows them all.
+// At most this many products in one answer. The search page shows them all.
 export const MAX_PRODUCTS = 5
 
-// The chips under the greeting and under a reply that did not understand: one per topic,
-// then "take the tour again", which the chat panel handles itself (ChatBot.jsx).
-export const TOPIC_CHIPS = [
-  ...TOPICS.map((topic) => ({ topic })),
-  { topic: 'tour' },
-]
+// The chips under the greeting and under a reply that did not understand: one per topic.
+export const TOPIC_CHIPS = TOPICS.map((topic) => ({ topic }))
 
 // The chip under every final answer: it brings the topic chips back.
 const MORE_QUESTIONS = [{ topic: 'menu' }]
@@ -287,6 +283,5 @@ export function getQuestionLabel(question, { store, t, language }) {
   const branch = store.branches.find((item) => item.id === question.branchId)
   if (branch) return branchLabel(branch, t, language)
   if (question.topic === 'menu') return t.chat.moreQuestions
-  if (question.topic === 'tour') return t.tour.again
   return t.chat.topics[question.topic]
 }

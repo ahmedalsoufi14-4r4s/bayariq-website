@@ -38,6 +38,12 @@ describe('addItem', () => {
     expect(addItem(once, milk)).toEqual([{ product: milk, quantity: 2 }])
   })
 
+  it('adds several at once, for a new product and for one already in the cart', () => {
+    const three = addItem([], milk, 3)
+    expect(three).toEqual([{ product: milk, quantity: 3 }])
+    expect(addItem(three, milk, 2)).toEqual([{ product: milk, quantity: 5 }])
+  })
+
   it('keeps the order the products were added in', () => {
     const items = addItem(addItem(addItem([], rice), bread), milk)
     expect(items.map((item) => item.product.id)).toEqual([

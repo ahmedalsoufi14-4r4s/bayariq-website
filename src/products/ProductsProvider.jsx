@@ -79,6 +79,10 @@ function ProductsProvider({ children }) {
     status,
     retry,
     productCount: catalog?.productCount ?? 0,
+    // How many products each category has: { dairy: 1096, ... }, empty until the catalog loads.
+    categoryCounts: Object.fromEntries(
+      (catalog?.categories ?? []).map(({ id, count }) => [id, count]),
+    ),
     featured,
     byCategory,
     products,

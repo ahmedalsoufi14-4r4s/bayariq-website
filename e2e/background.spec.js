@@ -1,7 +1,7 @@
 import { expect, test } from './test.js'
 
-// Everything that moves in the background: the circles behind the page and in the hero, the
-// layered waves at the edges of the green bands, and the star pattern and tiles in the hero.
+// Everything that moves in the background: the circles in the hero, the layered waves at the
+// edges of the green bands, and the star pattern and tiles in the hero.
 const MOVING = '.circle, .wave-layer, .stars-pan, .tile-bob'
 
 // Where each element is drawn right now: its box, moved and stretched by its animations.
@@ -72,7 +72,7 @@ test.describe('with motion allowed', () => {
     }
   })
 
-  test('the waves slide in 6 to 12 s, the circles loop in 10 to 20 s, and the hero moves faster', async ({
+  test('the waves slide in 6 to 12 s, and the circles of the hero loop in 8 to 20 s', async ({
     page,
   }) => {
     await page.goto('./')
@@ -83,31 +83,18 @@ test.describe('with motion allowed', () => {
       expect(slide).toBeLessThanOrEqual(12)
     }
 
-    // 4 to 6 green and red circles behind the page, some of them growing and shrinking.
-    const pageCircles = page.locator('.circle:not(#home .circle)')
-    const count = await pageCircles.count()
-    expect(count).toBeGreaterThanOrEqual(4)
-    expect(count).toBeLessThanOrEqual(6)
-    const styles = await pageCircles.evaluateAll((circles) =>
-      circles.map((circle) => circle.getAttribute('style')),
-    )
-    expect(styles.some((style) => style.includes('--circle-main'))).toBe(true)
-    expect(styles.some((style) => style.includes('--circle-accent'))).toBe(true)
-    await expect(page.locator('.circle-grow')).not.toHaveCount(0)
-
+    // The motion stays in the hero: the catalog behind it is a clean white page.
+    await expect(page.locator('.circle:not(#home .circle)')).toHaveCount(0)
+    const heroCircles = page.locator('#home .circle')
+    await expect(heroCircles).not.toHaveCount(0)
+    await expect(page.locator('#home .circle-grow')).not.toHaveCount(0)
     // A swing goes there and back, so one loop takes twice its time.
-    let slowestHeroSwing = 0
-    for (const circle of await page.locator('#home .circle').all()) {
-      const [x, y] = await durations(circle)
-      slowestHeroSwing = Math.max(slowestHeroSwing, x, y)
-    }
-    for (const circle of await pageCircles.all()) {
+    for (const circle of await heroCircles.all()) {
       const [x, y] = await durations(circle)
       for (const swing of [x, y]) {
-        expect(swing * 2).toBeGreaterThanOrEqual(10)
+        expect(swing * 2).toBeGreaterThanOrEqual(8)
         expect(swing * 2).toBeLessThanOrEqual(20)
       }
-      expect(Math.max(x, y)).toBeGreaterThan(slowestHeroSwing)
     }
   })
 

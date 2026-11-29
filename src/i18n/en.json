@@ -4,19 +4,107 @@
     "creditsTitle": "Photo credits | Aswaq Bayariq Al Khair"
   },
   "skipToContent": "Skip to main content",
-  "nav": {
-    "home": "Home",
-    "products": "Products",
-    "offers": "Offers",
-    "contact": "Our branches"
-  },
   "switchLanguage": "العربية",
   "darkMode": "Dark mode",
   "comingSoon": "Coming soon",
+  "topStrip": "Delivery from {fee} SAR, free over {free} SAR",
+  "header": {
+    "cart": "Cart",
+    "cartLabel": "Cart, items: {count}, total: {total}"
+  },
+  "search": {
+    "label": "Search for a product",
+    "placeholder": "Search for a product, like: milk",
+    "clear": "Clear search",
+    "suggestions": "Search suggestions",
+    "count": "Suggested products: {count}",
+    "category": "Category",
+    "all": "See all results for “{query}”",
+    "searching": "Searching every category…"
+  },
+  "categories": {
+    "button": "Categories",
+    "title": "Categories",
+    "close": "Close categories",
+    "products": "products"
+  },
+  "bottomNav": {
+    "label": "Quick navigation",
+    "home": "Home",
+    "categories": "Categories",
+    "search": "Search",
+    "cart": "Cart",
+    "cartLabel": "Cart, items: {count}"
+  },
+  "branchBar": {
+    "delivery": "Delivery from: {branch}",
+    "pickup": "Pickup from: {branch}",
+    "choose": "Choose delivery or pickup",
+    "change": "Change",
+    "branches": "Our branches",
+    "help": "Help"
+  },
+  "chooser": {
+    "title": "How would you like your order?",
+    "intro": "Choose delivery or pickup, and the branch you order from. You can change it any time at the top of the page.",
+    "close": "Close",
+    "method": "Delivery or pickup",
+    "delivery": "Delivery",
+    "pickup": "Pickup at the branch",
+    "branch": "Branch",
+    "deliveryBranch": "The branch that delivers your order",
+    "useLocation": "Use my location",
+    "optional": "Optional: to suggest the nearest branch.",
+    "locating": "Finding your location…",
+    "failed": "We couldn’t find your location. Please choose the branch yourself.",
+    "suggested": "Your nearest branch: {branch}.",
+    "suggestedDelivery": "The nearest branch that delivers to you: {branch}.",
+    "noneDelivers": "No branch delivers to your location, but you can pick up your order at the branch.",
+    "choosePickup": "Choose pickup",
+    "nearest": "Nearest",
+    "distance": "{distance} km",
+    "privacy": "We only use your location to suggest the nearest branch. It is never saved or sent anywhere.",
+    "confirm": "Confirm",
+    "chooseHint": "Choose a branch to continue."
+  },
+  "breadcrumbs": {
+    "label": "Breadcrumb",
+    "home": "Home"
+  },
   "hero": {
     "tagline": "Your neighborhood supermarket in Jeddah for all your everyday needs.",
     "browse": "Browse products",
     "branches": "Our branches"
+  },
+  "home": {
+    "categories": "Shop by category",
+    "featured": "Featured products"
+  },
+  "listing": {
+    "count": "Products: {count}",
+    "shown": "Showing {shown} of {total}",
+    "showMore": "Show more",
+    "products": "Products"
+  },
+  "searchPage": {
+    "title": "Results for “{query}”",
+    "empty": "Search",
+    "emptyText": "Type a product’s name in the search box at the top of the page.",
+    "noResults": "No matching products. Try another word, or write what you need in the cart under “Items not on the list”."
+  },
+  "productPage": {
+    "share": "Share",
+    "copied": "Product link copied.",
+    "failed": "We couldn’t copy the link.",
+    "similar": "Similar products",
+    "vat": "Price includes VAT.",
+    "inCart": "In your cart: {count}",
+    "toCart": "Go to cart"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "text": "The link may have changed, or the product is no longer on our list.",
+    "home": "Back to the home page"
   },
   "photos": {
     "storefront": "The storefront and sign of Aswaq Bayariq Al Khair in Al Mahamid",
@@ -47,35 +135,21 @@
   "dateLocale": "en-GB",
   "products": {
     "title": "Our products",
-    "searchLabel": "Search for a product",
-    "searchPlaceholder": "Search for a product, e.g. milk",
-    "clearSearch": "Clear search",
-    "categoriesLabel": "Categories",
-    "all": "All",
-    "results": "Results:",
-    "searching": "Searching every category…",
     "loading": "Loading products…",
     "loadFailed": "The products could not be loaded. Check your internet connection and try again.",
     "tryAgain": "Try again",
-    "showMore": "Show more",
-    "noResults": "No matching products. Try another word or category.",
     "priceOnRequest": "Price on request",
-    "featured": "Featured",
     "category": "Category",
     "unit": "Unit",
     "units": {
       "piece": "piece",
       "kg": "kg"
     },
-    "price": "Price",
-    "close": "Close",
-    "showAll": "Show all products"
+    "price": "Price"
   },
   "currency": "SAR",
   "cart": {
-    "open": "Cart, items:",
     "title": "Your cart",
-    "close": "Close cart",
     "add": "Add to cart",
     "inCart": "In cart:",
     "empty": "Your cart is empty. Add products from the list, or write what you need below.",
@@ -89,7 +163,16 @@
     "quantityChanged": "Quantity changed:",
     "removed": "Removed from cart:",
     "cleared": "Cart emptied.",
-    "browse": "Browse products"
+    "browse": "Browse products",
+    "items": "Items in your cart",
+    "itemCount": "Items: {count}",
+    "subtotal": "Subtotal",
+    "deliveryFee": "Delivery fee",
+    "totalBeforeDelivery": "Total before delivery",
+    "feeByDistance": "{fees} by distance",
+    "untilFree": "{missing} more for free delivery",
+    "freeDelivery": "Your delivery is free",
+    "freeDeliveryProgress": "Progress toward free delivery"
   },
   "order": {
     "extraItems": "Items not on the list",
@@ -149,7 +232,10 @@
       "location": "My location on the map:",
       "time": "Preferred time:",
       "notes": "Notes:"
-    }
+    },
+    "belowMinimumHint": "Your order is below the delivery minimum. Add products, or choose pickup at the branch.",
+    "noBranch": "No branch chosen yet",
+    "chooseBranchButton": "Choose a branch"
   },
   "contact": {
     "title": "Our branches",
@@ -163,6 +249,90 @@
     "call": "Call us",
     "whatsapp": "Message us on WhatsApp",
     "branch": "{district} branch"
+  },
+  "info": {
+    "draft": "Draft: we wrote this page from our store’s rules. It is waiting for the store management’s approval and may change.",
+    "delivery": {
+      "title": "Delivery policy",
+      "intro": "We deliver your order from the branch you choose to your home in Jeddah.",
+      "feesTitle": "Delivery fees",
+      "zone": "Up to {km} km from the branch: {fee}",
+      "nextZone": "{from} to {km} km: {fee}",
+      "beyond": "Farther than {km} km: we don’t deliver there yet, but you can pick up your order at the branch.",
+      "distance": "We measure the distance in a straight line from the branch to your location, if you share it, and the branch confirms the fee on WhatsApp.",
+      "minimumTitle": "Minimum order and free delivery",
+      "minimum": "Minimum order for delivery: {amount}",
+      "free": "Free delivery for orders of {amount} or more",
+      "hoursTitle": "Delivery hours",
+      "branchesTitle": "Branches that deliver",
+      "paymentTitle": "Paying on delivery"
+    },
+    "returns": {
+      "title": "Returns and exchange policy",
+      "intro": "We want your order to arrive just the way you like it. If something isn’t right, tell us and we’ll help.",
+      "sections": [
+        {
+          "title": "Check your order when it arrives",
+          "text": [
+            "Look over your products when you receive them. If something is damaged or isn’t what you ordered, tell us right away and we’ll replace it or refund it."
+          ]
+        },
+        {
+          "title": "Conditions",
+          "list": [
+            "The product is in its original package, unopened and unused.",
+            "You bring the receipt.",
+            "Fresh, chilled and frozen products can only be exchanged after you receive them if they are faulty, to keep food safe."
+          ]
+        },
+        {
+          "title": "How to ask for an exchange",
+          "text": [
+            "Contact the branch you ordered from on WhatsApp or by phone with your name, the product and the reason, or bring the product to the branch."
+          ]
+        }
+      ],
+      "periodTitle": "Time limit",
+      "period": "Within {days} days of receiving your order.",
+      "contact": "Our branches’ phone numbers"
+    },
+    "privacy": {
+      "title": "Privacy policy",
+      "intro": "You don’t need an account, and we don’t collect your data on a server.",
+      "sections": [
+        {
+          "title": "What stays in your browser",
+          "text": [
+            "Your cart, favorites, last order, chosen branch and delivery or pickup, language and dark mode are saved only in your browser and never reach us. You can delete them by clearing this site’s data in your browser settings."
+          ]
+        },
+        {
+          "title": "Your location",
+          "text": [
+            "We only ask for your location when you press “Use my location”, and that is optional. The distance to our branches is worked out in your browser; your location is never saved or sent anywhere.",
+            "If you choose delivery and share your location, a link to it is added to your WhatsApp order message, which you send to the branch yourself."
+          ]
+        },
+        {
+          "title": "Your order on WhatsApp",
+          "text": [
+            "“Send order via WhatsApp” opens WhatsApp with a message listing your products, name, district and notes. Nothing is sent until you press send in WhatsApp, and it only goes to the number of the branch you chose."
+          ]
+        },
+        {
+          "title": "Other services",
+          "text": [
+            "The maps on our branches page are Google Maps and load from Google when you open the page. The site is hosted on GitHub Pages."
+          ]
+        }
+      ]
+    },
+    "contact": {
+      "title": "Contact us",
+      "intro": "Reach your nearest branch directly on WhatsApp or by phone.",
+      "socialTitle": "Our social media accounts",
+      "branches": "Our branches’ locations and opening hours"
+    }
   },
   "chat": {
     "open": "Ask the Bayariq helper",
@@ -213,7 +383,7 @@
     "orderIntro": "Ordering is easy:",
     "orderSteps": [
       "Add the products you want to the cart.",
-      "Open the cart, choose your branch, and fill in your name and order type.",
+      "Open the cart, choose delivery or pickup and your branch, and fill in your name.",
       "Press “{send}” to send your order to the branch."
     ],
     "openCart": "Open the cart",
@@ -223,8 +393,8 @@
     "social": "Our social accounts: coming soon.",
     "products": "Here's what I found on our list:",
     "featured": "Here are some of our featured products:",
-    "moreProducts": "There are more results in the product list.",
-    "moreFeatured": "The other featured products are first in the products section.",
+    "moreProducts": "The search page shows the other results.",
+    "moreFeatured": "You’ll find the other featured products on the home page.",
     "noProducts": "I couldn't find that product on our list. You can write it in the cart under “{extraItems}” when you send your order."
   },
   "tour": {
@@ -234,31 +404,26 @@
     "back": "Back",
     "skip": "Skip the tour",
     "done": "Start shopping",
-    "again": "Take the tour again",
     "steps": {
-      "menu": {
-        "title": "The menu",
-        "text": "Jump to our offers, products and branches."
+      "search": {
+        "title": "Search for anything",
+        "text": "Type a product’s name and suggestions with photos and prices appear."
       },
-      "settings": {
-        "title": "Language and dark mode",
-        "text": "Switch between Arabic and English, and turn on dark mode if you like."
+      "categories": {
+        "title": "Categories",
+        "text": "Every aisle of the store in one place: pick one to browse its products."
       },
-      "browse": {
-        "title": "Search and browse",
-        "text": "Pick a category, or type a product's name in the search box."
+      "branch": {
+        "title": "Delivery or pickup",
+        "text": "Choose how you get your order and the branch you order from, and change them any time."
       },
       "add": {
         "title": "Add to cart",
-        "text": "Press “Add to cart” on a product, and press it again for more."
+        "text": "Press + on a product, then change the quantity with − and +."
       },
       "cart": {
         "title": "Your cart and order",
-        "text": "Open the cart, choose your branch, then send your order to it on WhatsApp."
-      },
-      "branches": {
-        "title": "Our branches",
-        "text": "Each branch has a card with its opening hours, address, map and ways to reach it."
+        "text": "Check your cart, then send your order to the branch on WhatsApp."
       },
       "chat": {
         "title": "Ask our helper",

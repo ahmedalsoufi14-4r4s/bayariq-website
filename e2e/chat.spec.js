@@ -1,6 +1,7 @@
 import { expect, test } from './test.js'
 import { buildAnswer } from '../src/lib/chatAnswers.js'
 import { BRANCH_TOPICS, TOPICS } from '../src/lib/chatQuestions.js'
+import { formatPrice } from '../src/lib/price.js'
 import { fillIn } from '../src/lib/text.js'
 import {
   categories,
@@ -114,10 +115,9 @@ test('the red chat button opens the panel with a greeting and one chip per topic
   ).toBeFocused()
   await expect(chatLog(page)).toHaveAttribute('aria-relevant', 'additions')
   await expect(answerText(page, t.chat.greeting)).toBeVisible()
-  await expect(newestChips(page)).toHaveText([
-    ...TOPICS.map((topic) => t.chat.topics[topic]),
-    t.tour.again,
-  ])
+  await expect(newestChips(page)).toHaveText(
+    TOPICS.map((topic) => t.chat.topics[topic]),
+  )
 })
 
 test('the panel closes with its close button, with Escape and with the chat button, and focus goes back to the chat button', async ({
@@ -162,7 +162,7 @@ test('each topic chip shows the visitor’s choice and its answer', async ({
     }
     if (answer.showCart) {
       await expect(
-        chatLog(page).getByRole('button', { name: t.chat.openCart }).last(),
+        chatLog(page).getByRole('link', { name: t.chat.openCart }).last(),
       ).toBeVisible()
     }
     // A branch topic asks which branch; the others end with "other questions".
@@ -175,7 +175,7 @@ test('each topic chip shows the visitor’s choice and its answer', async ({
   // "Other questions" brings the topic chips back.
   await chip(page, t.chat.moreQuestions).click()
   await expect(answerText(page, t.chat.menu)).toBeVisible()
-  await expect(newestChips(page)).toHaveCount(TOPICS.length + 1)
+  await expect(newestChips(page)).toHaveCount(TOPICS.length)
 })
 
 for (const topic of BRANCH_TOPICS) {
@@ -233,7 +233,7 @@ test('typed questions are answered in Arabic, and in English after the language 
   // Nothing matches: a kind reply and the topic chips again.
   await askTyped(page, 'qwerty')
   await expect(answerText(page, t.chat.unknown)).toBeVisible()
-  await expect(newestChips(page)).toHaveCount(TOPICS.length + 1)
+  await expect(newestChips(page)).toHaveCount(TOPICS.length)
 
   // In Arabic the panel sits on the left (the end side), in English on the right.
   const arabicBox = await chatPanel(page).boundingBox()
@@ -276,15 +276,20 @@ test('"do you have X?" shows the product, and its Add to cart button fills the c
     .click()
 
   await expect(
-    page.getByRole('button', { name: t.cart.open }),
-  ).toHaveAccessibleName(`${t.cart.open} 1`)
-  await expect(page.getByRole('status')).toHaveText(
-    `${t.cart.added} ${product.name} (1)`,
-  )
+    page.locator('header').getByRole('link', {
+      name: fillIn(t.header.cartLabel, {
+        count: 1,
+        total: formatPrice(product.price, t.currency),
+      }),
+    }),
+  ).toBeVisible()
+  await expect(
+    page.getByRole('status').filter({ hasText: t.cart.added }),
+  ).toHaveText(`${t.cart.added} ${product.name} (1)`)
   await expect(chatLog(page).getByText(`${t.cart.inCart} 1`)).toBeVisible()
 
   // A product that is not on the list points to the cart's box for other items,
-  // and the cart opens from the chat with the product already in it.
+  // and the cart page opens from the chat with the product already in it.
   await askTyped(page, 'هل عندكم zzzz؟')
   await expect(
     answerText(
@@ -293,12 +298,11 @@ test('"do you have X?" shows the product, and its Add to cart button fills the c
     ),
   ).toBeVisible()
   await chatLog(page)
-    .getByRole('button', { name: t.chat.openCart })
+    .getByRole('link', { name: t.chat.openCart })
     .last()
     .click()
-  const drawer = page.getByRole('dialog', { name: t.cart.title })
-  await expect(drawer).toBeVisible()
-  await expect(drawer.getByText(product.name, { exact: true })).toBeVisible()
+  await expect(page.locator('main h1')).toHaveText(t.cart.title)
+  await expect(page.locator('main')).toContainText(product.name)
 })
 
 test('the branch picker offers the three branches, and each answer has a button to message that branch', async ({
@@ -412,7 +416,7 @@ test('only questions about products load the categories', async ({ page }) => {
 })
 
 for (const width of [360, 1280]) {
-  test(`at ${width}px the panel fits, never covers the header’s cart button, and the cart and product dialogs open above the chat`, async ({
+  test(`at ${width}px the panel fits, never covers the cart button, and dialogs open above the chat`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
@@ -423,14 +427,21 @@ for (const width of [360, 1280]) {
     const panelBox = await chatPanel(page).boundingBox()
     const buttonBox = await chatButton(page).boundingBox()
     const headerBox = await page.locator('header').boundingBox()
-    const cartButton = page.getByRole('button', { name: t.cart.open })
+    // The cart is in the header from md up, and in the bottom bar on phones.
+    const isPhone = width < 768
+    const bar = page.getByRole('navigation', { name: t.bottomNav.label })
+    const cartLink = isPhone
+      ? bar.getByRole('link', { name: /السلة/ })
+      : page.locator('header').getByRole('link', { name: /السلة/ })
 
     // Inside the screen, under the header, and above its own button without touching it.
     expect(panelBox.x).toBeGreaterThanOrEqual(0)
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(width)
     expect(panelBox.y).toBeGreaterThan(headerBox.y + headerBox.height)
     expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(buttonBox.y)
-    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(800)
+    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(
+      isPhone ? (await bar.boundingBox()).y : 800,
+    )
     const hasSidewaysScroll = await page.evaluate(
       () =>
         document.documentElement.scrollWidth >
@@ -438,24 +449,32 @@ for (const width of [360, 1280]) {
     )
     expect(hasSidewaysScroll).toBe(false)
 
-    // The header's cart button is still on top and works while the chat is open.
+    // The cart link is still on top while the chat is open.
     expect(
-      await drawnOnTop(page, await cartButton.boundingBox(), 'header'),
+      await drawnOnTop(
+        page,
+        await cartLink.boundingBox(),
+        isPhone ? 'nav' : 'header',
+      ),
     ).toBe(true)
-    await cartButton.click()
-    await expect(page.getByRole('dialog', { name: t.cart.title })).toBeVisible()
-    expect(await drawnOnTop(page, buttonBox, 'dialog:modal')).toBe(true)
-    expect(await drawnOnTop(page, panelBox, 'dialog:modal')).toBe(true)
-    await page.keyboard.press('Escape')
 
-    // The page behind the chat still scrolls, and the product details open above the chat.
-    const product = products[0]
-    await page
-      .locator('#products')
-      .getByRole('button', { name: product.name, exact: true })
-      .click()
-    await expect(page.getByRole('dialog', { name: product.name })).toBeVisible()
+    // The categories panel and the branch chooser open above the chat.
+    const opener = isPhone
+      ? bar.getByRole('button', { name: t.bottomNav.categories })
+      : page
+          .locator('header')
+          .getByRole('button', { name: t.categories.button })
+    await opener.click()
+    await expect(
+      page.getByRole('dialog', { name: t.categories.title }),
+    ).toBeVisible()
     expect(await drawnOnTop(page, buttonBox, 'dialog:modal')).toBe(true)
+    await page.keyboard.press('Escape')
+    await page.locator('header + div').getByRole('button').first().click()
+    await expect(
+      page.getByRole('dialog', { name: t.chooser.title }),
+    ).toBeVisible()
+    expect(await drawnOnTop(page, panelBox, 'dialog:modal')).toBe(true)
   })
 }
 

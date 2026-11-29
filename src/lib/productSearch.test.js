@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import searchWords from '../data/searchWords.json'
+import categories from '../data/categories.json'
 import {
+  filterCategories,
   filterProducts,
   joinProducts,
   normalizeText,
@@ -99,5 +101,20 @@ describe('joinProducts', () => {
     expect(
       joinProducts([milk], { cleaning: [soap], dairy: [milk, laban] }),
     ).toEqual([milk, soap, laban])
+  })
+})
+
+describe('filterCategories', () => {
+  const ids = (list) => list.map((category) => category.id)
+
+  it('finds a category by a word of its Arabic or English name', () => {
+    expect(ids(filterCategories(categories, 'عطاره'))).toEqual(['spices'])
+    expect(ids(filterCategories(categories, 'Spices'))).toEqual(['spices'])
+    expect(ids(filterCategories(categories, 'مجمدات'))).toEqual(['frozen'])
+  })
+
+  it('needs every word, and finds nothing for an empty search', () => {
+    expect(ids(filterCategories(categories, 'مجمدات عطارة'))).toEqual([])
+    expect(filterCategories(categories, '  ')).toEqual([])
   })
 })
