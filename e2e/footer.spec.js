@@ -112,13 +112,34 @@ test('the footer and every info page give the company, its commercial registrati
   }
 })
 
-test('the delivery page gives the fees, the minimum, free delivery and the hours from store.json, and says it is a draft', async ({
+test('every info page is approved by the family: none says it is a draft', async ({
+  page,
+}) => {
+  for (const [language, word] of [
+    ['ar', 'مسودة'],
+    ['en', 'Draft'],
+  ]) {
+    await page.goto('about:blank')
+    await openSite(page, language)
+    for (const address of [
+      './#/delivery',
+      './#/returns',
+      './#/privacy',
+      './#/contact',
+    ]) {
+      await page.goto(address)
+      await page.locator('main h1').waitFor()
+      await expect(page.locator('main'), address).not.toContainText(word)
+    }
+  }
+})
+
+test('the delivery page gives the fees, the minimum, free delivery and the hours from store.json', async ({
   page,
 }) => {
   const { delivery } = store
   await openSite(page, 'ar', './#/delivery')
   const main = page.locator('main')
-  await expect(main.getByText(t.info.draft)).toBeVisible()
   await expect(
     main.getByText(
       fillIn(t.info.delivery.zone, {
@@ -190,8 +211,6 @@ test('the returns page gives the approved rules: 3 days at most from the purchas
     await page.goto('about:blank')
     await openSite(page, language, './#/returns')
     const text = texts[language]
-    // Approved by the family: no longer a draft.
-    await expect(page.getByText(text.info.draft)).toHaveCount(0)
     const section = page
       .getByRole('heading', { name: text.info.returns.rulesTitle })
       .locator('..')
@@ -199,18 +218,14 @@ test('the returns page gives the approved rules: 3 days at most from the purchas
   }
 })
 
-test('the privacy page is a short draft that explains the location; contact is not a draft', async ({
+test('the privacy page explains the location; the contact page lists every branch', async ({
   page,
 }) => {
   await openSite(page, 'ar', './#/privacy')
-
-  await expect(page.getByText(t.info.draft)).toBeVisible()
   await expect(page.getByRole('heading', { name: 'موقعك' })).toBeVisible()
   await expect(page.locator('main')).toContainText('لا نحفظ موقعك')
 
-  // The contact page is not a policy, so it is not a draft.
   await page.goto('./#/contact')
-  await expect(page.getByText(t.info.draft)).toHaveCount(0)
   for (const branch of store.branches) {
     await expect(
       page.getByRole('heading', { name: branchLabel(branch) }),
