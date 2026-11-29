@@ -80,8 +80,16 @@ test('the banner pictures are never an empty frame: the photos load, and Attara 
   await openSite(page, 'ar')
   await waitForProducts(page)
   const photos = banner(page).locator('img')
-  // The storefront and three featured products.
-  await expect(photos).toHaveCount(4)
+  // The storefront, and the featured products of the branch with a photo (Al Mahamid's have
+  // none yet).
+  const featuredWithPhoto = products.filter((product) => product.image).length
+  await expect(photos).toHaveCount(1 + Math.min(featuredWithPhoto, 3))
+  // The featured slide always shows three products: photos first, then drawings.
+  await dot(page, 3).click()
+  await expect(
+    activeSlide(page).locator('img, svg[viewBox="0 0 64 64"]'),
+  ).toHaveCount(3)
+  await dot(page, 1).click()
   // The storefront loads first; the featured photos sit in the same place on the screen (in the
   // hidden slide), so they load too before their slide shows.
   await expect(photos.first()).toHaveAttribute('fetchpriority', 'high')

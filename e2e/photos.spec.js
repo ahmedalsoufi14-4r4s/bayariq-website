@@ -1,15 +1,18 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { nameKey } from '../scripts/lib/branchItems.js'
+import { categoryHash } from '../src/lib/routes.js'
 import {
   categories,
-  categoryProducts,
   findLowContrastText,
   openSite,
   photoCredits,
   products,
+  rawCategoryProducts,
   store,
   texts,
   tokenColor,
+  withPhoto,
 } from './helpers.js'
 import { expect, test } from './test.js'
 
@@ -43,10 +46,10 @@ const OPEN_SOURCES = [
 // computer (git-ignored); only the finished WebP file is committed.
 const OWN_PHOTO = 'Bayariq Al Khair (own photo)'
 
+// Every product in every branch.
 const allProducts = categories.flatMap((category) =>
-  categoryProducts(category.id),
+  rawCategoryProducts(category.id),
 )
-const withPhoto = products.find((product) => product.image)
 const withoutPhoto = products.find((product) => !product.image)
 
 // The first card of a product: on the home page it can be in two rows (featured and its category).
@@ -60,12 +63,15 @@ function productCard(page, product) {
     .first()
 }
 
-test('every photo used on the site is in photo-credits.json, and nothing else is', () => {
+test('every photo used on the site is in photo-credits.json, and every credited photo is kept', () => {
   const credited = photoCredits.map((photo) => photo.productId).sort()
   const used = allProducts.filter((product) => product.image)
   expect(credited.length).toBeGreaterThan(200)
   expect(new Set(credited).size).toBe(credited.length)
-  expect(used.map((product) => product.id).sort()).toEqual(credited)
+  expect(used.length).toBeGreaterThan(300)
+  for (const product of used) expect(credited).toContain(product.id)
+  // A few photos are of products no branch sells any more: their files stay.
+  expect(credited.length - used.length).toBeLessThan(40)
   expect(
     readdirSync(PHOTO_FOLDER)
       .map((file) => file.replace('.webp', ''))
@@ -77,11 +83,19 @@ test('every photo used on the site is in photo-credits.json, and nothing else is
 })
 
 test('every credit names the product, the source and (for open databases) the license, and no source is another store', () => {
+  // The products that show a photo.
   const nameOf = Object.fromEntries(
-    allProducts.map((product) => [product.id, product.name]),
+    allProducts
+      .filter((product) => product.image)
+      .map((product) => [product.id, product.name]),
   )
   for (const photo of photoCredits) {
-    expect(photo.productName, photo.productId).toBe(nameOf[photo.productId])
+    // A photo shows only on the product it was taken of: the same name, without the carton count.
+    if (nameOf[photo.productId]) {
+      expect(nameKey(photo.productName), photo.productId).toBe(
+        nameKey(nameOf[photo.productId]),
+      )
+    }
     if (photo.sourceName === OWN_PHOTO) {
       // The store's own photo: no website and no license, only where the original is.
       expect(photo.originalUrl, photo.productId).toMatch(
@@ -135,7 +149,7 @@ test('every product photo is a 400 × 400 WebP under 40 KB with no metadata, and
 test('a product with a photo shows it, lazy-loaded and with the product name as alt text', async ({
   page,
 }) => {
-  await page.goto('./')
+  await page.goto(`./${categoryHash(withPhoto.category)}`)
   const photo = productCard(page, withPhoto).locator('img')
 
   await expect(photo).toHaveAttribute('alt', withPhoto.name)
@@ -158,7 +172,7 @@ test.describe('with motion allowed', () => {
       await photoHeld
       await route.continue()
     })
-    await page.goto('./')
+    await page.goto(`./${categoryHash(withPhoto.category)}`)
     const photo = productCard(page, withPhoto).locator('img')
     await photo.scrollIntoViewIfNeeded()
 
@@ -172,7 +186,7 @@ test('a product photo that fails to load is replaced by a drawing, never an empt
   page,
 }) => {
   await page.route('**/images/products/*.webp', (route) => route.abort())
-  await page.goto('./')
+  await page.goto(`./${categoryHash(withPhoto.category)}`)
   const card = productCard(page, withPhoto).first()
   await card.scrollIntoViewIfNeeded()
 

@@ -88,7 +88,14 @@ function SumLine({ label, children, isTotal = false }) {
 function OrderForm() {
   const { t, language } = useLanguage()
   const branchLabel = useBranchLabel()
-  const { lines, extraItems, total, saveLastOrder } = useCart()
+  // Only the products the chosen branch sells go into the sums and the order.
+  const {
+    availableLines: lines,
+    extraItems,
+    total,
+    hasUnavailable,
+    saveLastOrder,
+  } = useCart()
   const { choice, branch, saveChoice, openChooser, customerLocation } =
     useBranchChoice()
   const [customer, setCustomer] = useState({
@@ -132,6 +139,7 @@ function OrderForm() {
     branch,
     hasOrder,
     isPickupOnly,
+    hasUnavailable,
     isBelowMinimum,
     isOutsideArea,
   })

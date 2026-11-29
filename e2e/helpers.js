@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { forBranch } from '../src/lib/branchProducts.js'
 import { getBranchLabel, withActiveBranches } from '../src/lib/branches.js'
 
 function readJson(relativePath) {
@@ -15,9 +16,13 @@ export const hiddenBranches = allBranches.branches.filter(
   (branch) => !branch.active,
 )
 export const categories = readJson('../src/data/categories.json')
-// The catalog the site loads first, and the featured products in it, which the page starts with.
+// Every test starts with delivery from Al Mahamid (playwright.config.js), so the pages show
+// what that branch sells, at its prices.
+export const TEST_BRANCH = 'al-mahamid'
+// The catalog the site loads first, and the featured products in it, which the page starts with:
+// as the test branch sells them (each with its price as "price").
 export const catalog = readJson('../public/data/catalog.json')
-export const products = catalog.featured
+export const products = forBranch(catalog.featured, TEST_BRANCH)
 // The photos on the site, with their sources and licenses.
 export const photoCredits = readJson('../public/data/photo-credits.json')
 export const offers = readJson('../src/data/offers.json')
@@ -30,10 +35,22 @@ export const texts = {
 // Same key as in src/i18n/LanguageProvider.jsx.
 const LANGUAGE_KEY = 'bayariq-language'
 
-// The products of one category, as the site loads them.
-export function categoryProducts(id) {
+// The products of one category as a branch sells them (the test branch unless another is given).
+export function categoryProducts(id, branchId = TEST_BRANCH) {
+  return forBranch(rawCategoryProducts(id), branchId)
+}
+
+// The products of one category in every branch, as the file holds them (prices per branch).
+export function rawCategoryProducts(id) {
   return readJson(`../public/data/products/${id}.json`)
 }
+
+// A product with a photo that the test branch sells (most featured products have no photo yet).
+// The sixth one of its category, so its card is not among the first four, whose photos load at
+// once (ProductGrid.jsx): the products with a photo come right after the featured ones.
+export const withPhoto = categoryProducts('dairy').filter(
+  (product) => product.image,
+)[5]
 
 // Waits until the first product cards are on the page: they are loaded after the page itself.
 // A product card is an article whose title is a product name (in Arabic, see ProductName.jsx).

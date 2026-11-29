@@ -195,12 +195,15 @@ test('payment is asked for: cash or card, and for cash only the notes above the 
   await context.route('https://wa.me/**', (route) =>
     route.fulfill({ body: 'WhatsApp' }),
   )
-  // 5 × 14.50 = 72.50 SAR, picked up: change from 100, 200 or 500, not from 50.
+  // Between 50 and 100 SAR, picked up: change from 100, 200 or 500, not from 50.
+  const quantity = Math.ceil(51 / first.price)
+  const total = first.price * quantity
+  expect(total).toBeGreaterThan(50)
+  expect(total).toBeLessThan(100)
   await chooseBranch(page, 'pickup', store.branches[0].id)
-  await fillCart(page, [{ product: first, quantity: 5 }])
+  await fillCart(page, [{ product: first, quantity }])
   await openSite(page, 'ar', './#/cart')
   const form = orderForm(page)
-  expect(first.price * 5).toBe(72.5)
   await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
 
   // Without a payment method the order is not sent.
@@ -249,12 +252,14 @@ test('a cash order of the exact amount says so in the message, and card needs no
     route.fulfill({ body: 'WhatsApp' }),
   )
   await chooseBranch(page, 'pickup', store.branches[0].id)
-  await fillCart(page, [{ product: first, quantity: 40 }])
+  // Over 500 SAR: no note is larger, so only "exact amount" is offered.
+  await fillCart(page, [
+    { product: first, quantity: Math.ceil(501 / first.price) },
+  ])
   await openSite(page, 'en', './#/cart')
   const en = texts.en
   const form = orderForm(page, 'en')
   await form.getByLabel(en.order.name, { exact: true }).fill('Ahmed')
-  // 40 × 14.50 = 580 SAR: no note is larger, so only "exact amount" is offered.
   await form.getByRole('radio', { name: en.payment.cash }).check()
   const change = form.getByRole('group', { name: en.payment.change })
   await expect(change.getByRole('radio')).toHaveCount(1)

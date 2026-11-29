@@ -1,7 +1,9 @@
 import { useEffect, useState } from 'react'
+import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
   addItem,
+  getAvailableLines,
   getCartLines,
   getEstimatedTotal,
   getItemCount,
@@ -45,7 +47,8 @@ function getLastOrder() {
 
 function CartProvider({ children }) {
   const { t } = useLanguage()
-  const { byCategory } = useProducts()
+  const { rawByCategory } = useProducts()
+  const { choice } = useBranchChoice()
   const [cart, setCart] = useState(getSavedCart)
   const [lastOrder, setLastOrder] = useState(getLastOrder)
   // Read out by screen readers after each change (see CartAnnouncer.jsx).
@@ -59,7 +62,9 @@ function CartProvider({ children }) {
     }
   }, [cart])
 
-  const lines = getCartLines(cart.items, byCategory)
+  // Every line, flagged when the chosen branch does not sell it, and the lines it can sell.
+  const lines = getCartLines(cart.items, rawByCategory, choice?.branchId)
+  const availableLines = getAvailableLines(lines)
 
   function add(product, amount = 1) {
     setCart((current) => ({
@@ -88,6 +93,18 @@ function CartProvider({ children }) {
       items: removeItem(current.items, product.id),
     }))
     setAnnouncement(`${t.cart.removed} ${product.name}`)
+  }
+
+  // Takes out every product the chosen branch does not sell.
+  function removeUnavailable() {
+    const unavailable = new Set(
+      lines.filter((line) => !line.isAvailable).map((line) => line.product.id),
+    )
+    setCart((current) => ({
+      ...current,
+      items: current.items.filter((item) => !unavailable.has(item.product.id)),
+    }))
+    setAnnouncement(t.cart.unavailable.removeAll)
   }
 
   function setExtraItems(text) {
@@ -127,13 +144,17 @@ function CartProvider({ children }) {
 
   const value = {
     lines,
+    availableLines,
+    hasUnavailable: availableLines.length < lines.length,
     count: getItemCount(lines),
-    total: getEstimatedTotal(lines),
+    // Only what the chosen branch sells counts in the total (prices include 15% VAT).
+    total: getEstimatedTotal(availableLines),
     extraItems: cart.extraItems,
     getQuantity: (productId) => getQuantity(cart.items, productId),
     add,
     changeQuantity,
     remove,
+    removeUnavailable,
     setExtraItems,
     clear,
     lastOrder,

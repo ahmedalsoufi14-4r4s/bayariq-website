@@ -8,8 +8,10 @@ import {
   categoryProducts,
   openSite,
   products,
+  rawCategoryProducts,
   texts,
   waitForProducts,
+  withPhoto,
 } from './helpers.js'
 import { expect, test } from './test.js'
 
@@ -96,7 +98,7 @@ test('the Attara category holds the spices, nuts, dates and herbs moved into it,
   const attara = categories.find((category) => category.id === 'spices')
   expect(attara.name_ar).toBe('عطارة: بهارات ومكسرات وأعشاب')
   expect(attara.name_en).toBe('Attara: Spices, Nuts & Herbs')
-  const names = categoryProducts('spices').map((product) => product.name)
+  const names = rawCategoryProducts('spices').map((product) => product.name)
   // A date, a nut, a spice and a herb that came from other categories.
   for (const word of ['تمر سكري القصيم', 'كاجو', 'كمون', 'اكليل الجبل']) {
     expect(names.some((name) => name.includes(word))).toBe(true)
@@ -210,7 +212,7 @@ test("a card's round + adds the product and turns into − 1 +, which goes back 
 })
 
 test.describe('the product page', () => {
-  const product = products.find((item) => item.image)
+  const product = withPhoto
 
   test('shows the big picture, the name, the unit, the price with VAT, and adds the chosen quantity', async ({
     page,

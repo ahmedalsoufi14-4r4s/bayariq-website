@@ -154,11 +154,16 @@ function SlideVisual({ slide }) {
       </Frame>
     )
   }
-  // Three featured products with a photo.
-  const withPhotos = featured.filter((product) => product.image).slice(0, 3)
+  // Three featured products of the chosen branch: the ones with a photo first, then the drawings
+  // of the others, so the slide is never three empty frames (most featured products have no
+  // photo yet, NEEDS_FROM_AHMED.md).
+  const shown = [
+    ...featured.filter((product) => product.image),
+    ...featured.filter((product) => !product.image),
+  ].slice(0, 3)
   return (
     <div className="grid grid-cols-3 gap-3">
-      {withPhotos.map((product, index) => (
+      {shown.map((product, index) => (
         <Frame key={product.id} delay={index * -0.8}>
           <ProductImage product={product} small />
         </Frame>

@@ -32,6 +32,10 @@ dist-ssr
 # on this computer. The ids the site needs from it are in data/hidden-products.json.
 data/*.xlsx
 
+# The POS stock reports (PDF) hold cost prices and stock values, so they never go into the
+# repository either. Only the cleaned branch files made from them are committed.
+data-source/**/*.pdf
+
 # The phone photos of the featured products are originals with metadata (camera, GPS location),
 # so they stay on this computer. Only the finished 400 × 400 WebP files are committed.
 photos/featured/

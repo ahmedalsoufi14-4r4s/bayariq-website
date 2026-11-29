@@ -432,9 +432,10 @@ test('the featured products are the chat’s product examples', async ({
   expect(t.chat.greeting).toContain('هل عندكم حليب المراعي؟')
   await askTyped(page, 'هل عندكم حليب المراعي؟')
   await expect(answerText(page, t.chat.products)).toBeVisible()
-  await expect(chatLog(page).getByRole('listitem').nth(5)).toContainText(
-    products[0].name,
-  )
+  // Al Mahamid has no 2.85 L Almarai milk: the first answer is another Almarai milk.
+  const firstFound = chatLog(page).getByRole('listitem').nth(5)
+  await expect(firstFound).toContainText('حليب')
+  await expect(firstFound).toContainText('مراعي')
   await page.getByRole('button', { name: t.switchLanguage }).click()
   expect(texts.en.chat.greeting).toContain('Do you have Almarai milk?')
   await askTyped(page, 'Do you have Almarai milk?', 'en')

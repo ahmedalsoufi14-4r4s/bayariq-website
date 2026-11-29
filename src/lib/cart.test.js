@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   addItem,
+  copyProduct,
+  getAvailableLines,
   getCartLines,
   getEstimatedTotal,
   getItemCount,
@@ -109,8 +111,8 @@ describe('getCartLines', () => {
 
   it('shows the saved products while their categories have not loaded', () => {
     expect(getCartLines(items, {})).toEqual([
-      { product: rice, quantity: 1 },
-      { product: milk, quantity: 1 },
+      { product: rice, quantity: 1, isAvailable: true },
+      { product: milk, quantity: 1, isAvailable: true },
     ])
   })
 
@@ -122,8 +124,57 @@ describe('getCartLines', () => {
 
   it('leaves out a product that is no longer in its category', () => {
     expect(getCartLines(items, { dairy: [] })).toEqual([
-      { product: rice, quantity: 1 },
+      { product: rice, quantity: 1, isAvailable: true },
     ])
+  })
+})
+
+describe('getCartLines when the branch changes', () => {
+  // Almarai milk 2.85 L and Nido: their prices in the branch files of 29 Nov (VAT included).
+  const almarai = {
+    id: '1030757',
+    name: 'حليب المراعي طازج 2.85 لتر',
+    category: 'dairy',
+    unit: 'piece',
+    prices: { 'kilo-14': 16.5, 'al-hamdaniyah': 16.5, 'al-harazat': 16.5 },
+  }
+  const nido = {
+    id: '1030021',
+    name: 'حليب نيدو بودرة 1800 جم',
+    category: 'dairy',
+    unit: 'piece',
+    prices: {
+      'kilo-14': 69,
+      'al-hamdaniyah': 69,
+      'al-mahamid': 69,
+      'al-harazat': 72,
+    },
+  }
+  // Added in Kilo 14: the cart keeps a copy with every branch's price.
+  const items = [
+    { product: copyProduct({ ...almarai, price: 16.5 }), quantity: 2 },
+    { product: copyProduct({ ...nido, price: 69 }), quantity: 1 },
+  ]
+
+  it('keeps the prices of every branch in the saved copy', () => {
+    expect(items[1].product.prices['al-harazat']).toBe(72)
+  })
+
+  it('takes the price of the new branch, without loading anything', () => {
+    const lines = getCartLines(items, {}, 'al-harazat')
+    expect(lines.map((line) => line.product.price)).toEqual([16.5, 72])
+    expect(getEstimatedTotal(lines)).toBe(105)
+  })
+
+  it('flags what the new branch does not sell, and leaves it out of the total', () => {
+    const lines = getCartLines(items, { dairy: [almarai, nido] }, 'al-mahamid')
+    expect(lines.map((line) => [line.product.id, line.isAvailable])).toEqual([
+      ['1030757', false],
+      ['1030021', true],
+    ])
+    const available = getAvailableLines(lines)
+    expect(available).toHaveLength(1)
+    expect(getEstimatedTotal(available)).toBe(69)
   })
 })
 

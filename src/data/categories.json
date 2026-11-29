@@ -124,5 +124,12 @@
     "name_en": "Gifts & Party",
     "icon": "gift",
     "tint": "mist"
+  },
+  {
+    "id": "other",
+    "name_ar": "منتجات متنوعة",
+    "name_en": "More products",
+    "icon": "grid",
+    "tint": "mist"
   }
 ]

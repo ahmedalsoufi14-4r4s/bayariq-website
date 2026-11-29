@@ -15,9 +15,10 @@ import TourProvider from './tour/TourProvider.jsx'
 // Cards react to a tap on phones, like they do to the mouse (see tapReaction.js).
 listenForCardTaps()
 
-// RouterProvider says which page is on screen. ProductsProvider loads the products; the cart,
-// the pages and the chat use them. BranchChoiceProvider keeps delivery or pickup and the branch,
-// and FavoritesProvider the products marked with the heart.
+// RouterProvider says which page is on screen. BranchChoiceProvider keeps delivery or pickup and
+// the branch; ProductsProvider sits inside it, because the pages only show what that branch sells.
+// ProductsProvider loads the products; the cart, the pages and the chat use them.
+// FavoritesProvider keeps the products marked with the heart.
 // CartProvider sits inside LanguageProvider because its messages use the current language.
 // ErrorBoundary sits inside LanguageProvider too, so its error message can use the current language.
 // TourProvider starts the tour of the site when the visitor asks for help.
@@ -26,8 +27,8 @@ createRoot(document.getElementById('root')).render(
     <LanguageProvider>
       <ErrorBoundary>
         <RouterProvider>
-          <ProductsProvider>
-            <BranchChoiceProvider>
+          <BranchChoiceProvider>
+            <ProductsProvider>
               <CartProvider>
                 <FavoritesProvider>
                   <TourProvider>
@@ -35,8 +36,8 @@ createRoot(document.getElementById('root')).render(
                   </TourProvider>
                 </FavoritesProvider>
               </CartProvider>
-            </BranchChoiceProvider>
-          </ProductsProvider>
+            </ProductsProvider>
+          </BranchChoiceProvider>
         </RouterProvider>
       </ErrorBoundary>
     </LanguageProvider>
