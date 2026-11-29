@@ -98,11 +98,12 @@ for (const width of WIDTHS) {
   }) => {
     // A short window lets even the last row of cards scroll up under the header.
     await page.setViewportSize({ width, height: 400 })
-    await page.goto('./')
+    await page.goto(`./${categoryHash('dairy')}`)
     await waitForProducts(page)
 
-    // The first and the last card of the featured products.
-    for (const product of [products[0], products.at(-1)]) {
+    // The first card and one further down the list.
+    const dairy = products.filter((product) => product.category === 'dairy')
+    for (const product of [dairy[0], dairy.at(-1)]) {
       const addButton = page.locator('main').getByRole('button', {
         name: `${texts.ar.cart.add}: ${product.name}`,
       })

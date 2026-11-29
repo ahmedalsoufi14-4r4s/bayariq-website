@@ -10,7 +10,6 @@ import {
   store,
   texts,
   tokenColor,
-  waitForProducts,
 } from './helpers.js'
 import { expect, test } from './test.js'
 
@@ -50,6 +49,7 @@ const allProducts = categories.flatMap((category) =>
 const withPhoto = products.find((product) => product.image)
 const withoutPhoto = products.find((product) => !product.image)
 
+// The first card of a product: on the home page it can be in two rows (featured and its category).
 function productCard(page, product) {
   return page
     .locator('main')
@@ -57,6 +57,7 @@ function productCard(page, product) {
     .filter({
       has: page.getByRole('heading', { name: product.name, exact: true }),
     })
+    .first()
 }
 
 test('every photo used on the site is in photo-credits.json, and nothing else is', () => {
@@ -167,12 +168,12 @@ test.describe('with motion allowed', () => {
   })
 })
 
-test('a product photo that fails to load is replaced by the picture of its category', async ({
+test('a product photo that fails to load is replaced by a drawing, never an empty box', async ({
   page,
 }) => {
   await page.route('**/images/products/*.webp', (route) => route.abort())
   await page.goto('./')
-  const card = productCard(page, withPhoto)
+  const card = productCard(page, withPhoto).first()
   await card.scrollIntoViewIfNeeded()
 
   await expect(card.locator('img')).toHaveCount(0)
@@ -183,48 +184,55 @@ for (const theme of ['light', 'dark']) {
   test.describe(`${theme} mode`, () => {
     test.use({ colorScheme: theme })
 
-    test('a product without a photo shows a large picture of its category on the category’s tint', async ({
+    test('a product without a photo shows a light grey drawing on a neutral tile', async ({
       page,
     }) => {
       await page.goto('./')
-      const card = productCard(page, withoutPhoto)
+      const card = productCard(page, withoutPhoto).first()
       await card.scrollIntoViewIfNeeded()
       const picture = card.locator('svg[viewBox="0 0 64 64"]')
       const tile = picture.locator('..')
-      const { tint } = categories.find(
-        (category) => category.id === withoutPhoto.category,
-      )
 
       await expect(card.locator('img')).toHaveCount(0)
       await expect(picture).toBeVisible()
       await expect(tile).toHaveCSS(
         'background-color',
-        await tokenColor(page, `tint-${tint}`),
+        await tokenColor(page, 'placeholder'),
       )
-      const [pictureBox, tileBox] = [
-        await picture.boundingBox(),
-        await tile.boundingBox(),
-      ]
-      expect(pictureBox.width / tileBox.width).toBeGreaterThan(0.6)
+      // Grey, not green: the drawing takes the muted text color, and is see-through.
+      await expect(tile).toHaveCSS('color', await tokenColor(page, 'muted'))
+      await expect(picture).toHaveCSS('opacity', '0.7')
     })
   })
 }
 
-test('every category has its own picture and one of the three tints', async ({
+test('the drawing follows what the name says: rice and sugar get a sack, tea a mug, and a vague name a plain box', async ({
   page,
 }) => {
-  const drawings = new Set()
-  for (const category of categories) {
-    expect(['leaf', 'mint', 'mist'], category.id).toContain(category.tint)
-    await page.goto(`./#/category/${category.id}`)
-    await waitForProducts(page)
-    // The first product of the category that has no photo.
-    const picture = page
-      .locator('main article svg[viewBox="0 0 64 64"]')
-      .first()
-    drawings.add(await picture.innerHTML())
+  // The same drawing for the same kind of product, and a different one for another kind.
+  const drawingOf = async (product) => {
+    await page.goto(`./#/product/${product.id}?category=${product.category}`)
+    return page.locator('main svg[viewBox="0 0 64 64"]').first().innerHTML()
   }
-  expect(drawings.size).toBe(categories.length)
+  const grains = allProducts.filter((product) => !product.image)
+  const rice = grains.find(
+    (product) =>
+      product.name.startsWith('رز ') && product.category === 'tea-coffee',
+  )
+  const sugar = grains.find((product) => product.name.startsWith('سكر '))
+  const tea = grains.find(
+    (product) =>
+      product.name.startsWith('شاي ') && product.category === 'tea-coffee',
+  )
+  const plate = grains.find((product) => product.name.startsWith('صحون '))
+  const vague = grains.find((product) => product.name.startsWith('طقم '))
+
+  const sack = await drawingOf(rice)
+  expect(await drawingOf(sugar)).toBe(sack)
+  expect(await drawingOf(tea)).not.toBe(sack)
+  // Rice and tea share a category, but never a drawing.
+  expect(rice.category).toBe(tea.category)
+  expect(await drawingOf(plate)).toBe(await drawingOf(vague))
 })
 
 test('the footer links to the photo credits page, and the page links back', async ({

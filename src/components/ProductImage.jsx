@@ -1,30 +1,24 @@
-import categories from '../data/categories.json'
-import CategoryIllustration from './CategoryIllustration.jsx'
+import { getPlaceholderArt } from '../lib/placeholderArt.js'
 import Photo from './Photo.jsx'
+import ProductDrawing from './ProductDrawing.jsx'
 
 // On a product card (a "group"), the picture grows a little while the pointer is over the card.
 const HOVER_ZOOM =
   'transition duration-300 ease-out motion-safe:group-hover:scale-105'
 
-// The tile of each "tint" in categories.json (the tint-* colors in index.css).
-const TINTS = {
-  leaf: 'bg-tint-leaf',
-  mint: 'bg-tint-mint',
-  mist: 'bg-tint-mist',
-}
-
 // Shows the product photo, on white. In dark mode it is a little dimmer, so a white tile does
-// not glare on the dark page. A product without one, or whose photo fails to load, shows the
-// picture of its category on a soft tile instead.
-// small (the search suggestions) leaves out the zoom; eager (the product page) loads the photo
-// right away instead of when it scrolls near.
+// not glare on the dark page. A product without one, or whose photo fails to load, shows a
+// light grey drawing of what its name says it is (a sack for rice, a plain box when the name
+// says nothing): quiet and neutral, so it never looks like a photo of something else.
+// small (the search suggestions, the chat) leaves out the zoom; eager (the product page and the
+// banner) loads the photo right away instead of when it scrolls near.
 function ProductImage({
   product,
   className = '',
   small = false,
   eager = false,
 }) {
-  const category = categories.find((item) => item.id === product.category)
+  const zoom = small ? '' : HOVER_ZOOM
 
   return (
     <div className={`aspect-square overflow-hidden ${className}`}>
@@ -34,14 +28,12 @@ function ProductImage({
         width={400}
         height={400}
         loading={eager ? 'eager' : 'lazy'}
-        className={`size-full object-contain dark:brightness-90 ${small ? '' : HOVER_ZOOM}`}
+        className={`size-full bg-photo-paper object-contain dark:brightness-90 ${zoom}`}
         fallback={
-          <div
-            className={`flex size-full items-center justify-center text-main-ink ${TINTS[category?.tint] ?? TINTS.leaf}`}
-          >
-            <CategoryIllustration
-              name={category?.icon}
-              className={`size-2/3 ${small ? '' : HOVER_ZOOM}`}
+          <div className="flex size-full items-center justify-center bg-placeholder text-muted">
+            <ProductDrawing
+              name={getPlaceholderArt(product.name)}
+              className={`${small ? 'size-3/4' : 'size-1/2'} opacity-70 ${zoom}`}
             />
           </div>
         }

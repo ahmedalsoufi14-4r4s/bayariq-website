@@ -5,6 +5,7 @@ import {
   getEstimatedTotal,
   getItemCount,
   getQuantity,
+  mergeItems,
   removeItem,
   setQuantity,
 } from './cart.js'
@@ -62,6 +63,21 @@ describe('addItem', () => {
     const items = addItem([], milk)
     addItem(items, milk)
     expect(items).toEqual([{ product: milk, quantity: 1 }])
+  })
+})
+
+describe('mergeItems', () => {
+  it('adds the quantities of the last order and puts new products at the end', () => {
+    const cart = [{ product: milk, quantity: 1 }]
+    const lastOrder = [
+      { product: rice, quantity: 2 },
+      { product: milk, quantity: 3 },
+    ]
+    expect(mergeItems(cart, lastOrder)).toEqual([
+      { product: milk, quantity: 4 },
+      { product: rice, quantity: 2 },
+    ])
+    expect(cart).toEqual([{ product: milk, quantity: 1 }])
   })
 })
 

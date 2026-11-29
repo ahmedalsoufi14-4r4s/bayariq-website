@@ -6,14 +6,16 @@ import {
   getEstimatedTotal,
   getItemCount,
   getQuantity,
+  mergeItems,
   removeItem,
   setQuantity,
 } from '../lib/cart.js'
 import { useProducts } from '../products/ProductsContext.js'
 import { CartContext } from './CartContext.js'
 
-// GitHub Pages sites of the same user share one localStorage, so the key has a unique prefix.
+// GitHub Pages sites of the same user share one localStorage, so the keys have a unique prefix.
 const STORAGE_KEY = 'bayariq-cart'
+const LAST_ORDER_KEY = 'bayariq-last-order'
 const EMPTY_CART = { items: [], extraItems: '' }
 
 // The saved cart looks like { items: [{ product, quantity }], extraItems: 'toothpaste' }.
@@ -31,10 +33,21 @@ function getSavedCart() {
   }
 }
 
+// The last order sent on WhatsApp: { items, extraItems, sentOn: 'YYYY-MM-DD' }, or null.
+function getLastOrder() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(LAST_ORDER_KEY))
+    return Array.isArray(saved?.items) && saved.items.length > 0 ? saved : null
+  } catch {
+    return null
+  }
+}
+
 function CartProvider({ children }) {
   const { t } = useLanguage()
   const { byCategory } = useProducts()
   const [cart, setCart] = useState(getSavedCart)
+  const [lastOrder, setLastOrder] = useState(getLastOrder)
   // Read out by screen readers after each change (see CartAnnouncer.jsx).
   const [announcement, setAnnouncement] = useState('')
 
@@ -86,6 +99,32 @@ function CartProvider({ children }) {
     setAnnouncement(t.cart.cleared)
   }
 
+  // Called when an order is sent: it becomes "your last order", so it can be ordered again.
+  // It stays in this browser only, like the cart.
+  function saveLastOrder() {
+    // The en-CA way of writing a date is YYYY-MM-DD, in the visitor's own time zone.
+    const order = { ...cart, sentOn: new Date().toLocaleDateString('en-CA') }
+    setLastOrder(order)
+    try {
+      localStorage.setItem(LAST_ORDER_KEY, JSON.stringify(order))
+    } catch {
+      // Storage is blocked: the order just cannot be repeated next time.
+    }
+  }
+
+  // "Order your last order again": its products join the cart (quantities add up), and its
+  // note for unlisted items comes back when the cart has none.
+  function reorder() {
+    if (!lastOrder) return
+    setCart((current) => ({
+      items: mergeItems(current.items, lastOrder.items),
+      extraItems: current.extraItems.trim()
+        ? current.extraItems
+        : lastOrder.extraItems,
+    }))
+    setAnnouncement(t.reorder.added)
+  }
+
   const value = {
     lines,
     count: getItemCount(lines),
@@ -97,6 +136,9 @@ function CartProvider({ children }) {
     remove,
     setExtraItems,
     clear,
+    lastOrder,
+    saveLastOrder,
+    reorder,
     announcement,
   }
 

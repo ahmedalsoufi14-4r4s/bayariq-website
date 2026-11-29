@@ -163,8 +163,13 @@ test('every photo on the page is lazy-loaded and has alt text', async ({
 }) => {
   await page.goto('./')
 
+  // The banner is on screen at once, so its photos load right away (eager); every other photo
+  // waits until it scrolls near.
   for (const photo of await page.locator('img').all()) {
-    await expect(photo).toHaveAttribute('loading', 'lazy')
+    const inBanner = await photo.evaluate((image) =>
+      Boolean(image.closest('#home')),
+    )
+    await expect(photo).toHaveAttribute('loading', inBanner ? 'eager' : 'lazy')
     await expect(photo).toHaveAttribute('alt', /\S/)
   }
 })

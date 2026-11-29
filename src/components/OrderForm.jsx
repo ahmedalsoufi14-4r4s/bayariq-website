@@ -53,7 +53,7 @@ function SumLine({ label, children, isTotal = false }) {
 // "Send order", which opens WhatsApp with the whole order for the chosen branch.
 function OrderForm() {
   const { t, language, localize } = useLanguage()
-  const { lines, extraItems, total } = useCart()
+  const { lines, extraItems, total, saveLastOrder } = useCart()
   const { choice, branch, saveChoice, openChooser, customerLocation } =
     useBranchChoice()
   const [customer, setCustomer] = useState({
@@ -140,6 +140,8 @@ function OrderForm() {
       '_blank',
       'noopener,noreferrer',
     )
+    // Remembered as "your last order", so it can be ordered again next time.
+    saveLastOrder()
   }
 
   let feeText = t.order.message.freeDelivery

@@ -101,7 +101,9 @@ for (const theme of ['light', 'dark']) {
 
       await addButton(page, firstProduct).click()
       const redOnGreen = [
-        page.locator('#home').getByRole('link', { name: t.hero.browse }),
+        page
+          .locator('#home')
+          .getByRole('link', { name: t.banner.delivery.cta }),
         page.locator('header').getByText('1', { exact: true }),
         page.getByRole('button', { name: t.chat.open }),
       ]
@@ -113,17 +115,11 @@ for (const theme of ['light', 'dark']) {
         await expect(element).toHaveCSS('box-shadow', whiteRing)
       }
 
-      // The bar under a section title: red on the white page, white in the green offers band.
-      const bar = (id) =>
-        page
-          .locator(`#${id}`)
-          .evaluate(
-            (title) => getComputedStyle(title, '::after').backgroundColor,
-          )
-      expect(await bar('featured-heading')).toBe(
-        await tokenColor(page, 'accent'),
-      )
-      expect(await bar('offers-title')).toBe(onMain)
+      // The bar under a section title: red on the white page.
+      const bar = await page
+        .locator('#featured-heading')
+        .evaluate((title) => getComputedStyle(title, '::after').backgroundColor)
+      expect(bar).toBe(await tokenColor(page, 'accent'))
     })
   })
 }

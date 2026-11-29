@@ -1,8 +1,1 @@
-[
-  { "id": "search", "target": "[data-tour='search']", "icon": "search" },
-  { "id": "categories", "target": "[data-tour='categories']", "icon": "grid" },
-  { "id": "branch", "target": "[data-tour='branch']", "icon": "truck" },
-  { "id": "add", "target": "[data-tour='add']", "icon": "plus" },
-  { "id": "cart", "target": "[data-tour='cart']", "icon": "cart" },
-  { "id": "chat", "target": "[data-tour='chat']", "icon": "chat" }
-]
+[{"id": "search", "target": "[data-tour='search']", "icon": "search"}, {"id": "categories", "target": "[data-tour='categories']", "icon": "grid"}, {"id": "branch", "target": "[data-tour='branch']", "icon": "truck"}, {"id": "add", "target": "[data-tour='add']", "icon": "plus"}, {"id": "cart", "target": "[data-tour='cart']", "icon": "cart"}, {"id": "favorites", "target": "[data-tour='favorites']", "icon": "heart"}, {"id": "chat", "target": "[data-tour='chat']", "icon": "chat"}]

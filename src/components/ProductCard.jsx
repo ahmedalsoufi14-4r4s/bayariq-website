@@ -1,17 +1,20 @@
 import { useCart } from '../cart/CartContext.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
+import { getSize } from '../lib/catalog.js'
 import { formatPrice } from '../lib/price.js'
 import { productHash } from '../lib/routes.js'
 import Link from '../router/Link.jsx'
+import FavoriteButton from './FavoriteButton.jsx'
 import { PlusIcon } from './Icons.jsx'
 import ProductImage from './ProductImage.jsx'
 import ProductName from './ProductName.jsx'
 import QuantityStepper from './QuantityStepper.jsx'
 import { CARD } from './styles.js'
 
-// A clean white product card: the picture, the name, the unit and the price, and a small round
-// green "+" that adds the product. Once it is in the cart, the "+" becomes "− 2 +". Red stays for
-// the few key actions of the site (10%), so the cards use the green.
+// A clean white product card: the picture with a heart for the favorites, the name, the size
+// printed in the name (or the unit), the price, and a small round green "+" that adds the
+// product. Once it is in the cart, the "+" becomes "− 2 +". Red stays for the few key actions of
+// the site (10%), so the cards use the green.
 // The name is a link that covers the whole card (after:absolute after:inset-0), so a tap anywhere
 // opens the product page; the buttons sit above it (relative z-10).
 function ProductCard({ product }) {
@@ -26,6 +29,10 @@ function ProductCard({ product }) {
       <div className="overflow-hidden rounded-t-2xl">
         <ProductImage product={product} />
       </div>
+      <FavoriteButton
+        product={product}
+        className="absolute end-1 top-1 z-10 bg-surface/90 shadow-sm hover:bg-surface"
+      />
 
       <div className="flex flex-1 flex-col gap-1 p-3">
         {/* min-h keeps two lines for the name, so the prices line up across a row. */}
@@ -37,13 +44,16 @@ function ProductCard({ product }) {
             <ProductName product={product} />
           </Link>
         </h3>
-        <p className="text-sm text-muted">{t.products.units[product.unit]}</p>
+        <p className="text-sm text-muted">
+          {getSize(product.name) ?? t.products.units[product.unit]}
+        </p>
         <p className="mt-auto pt-1 font-bold text-main-ink">
           {product.price === null
             ? t.products.priceOnRequest
             : formatPrice(product.price, t.currency)}
         </p>
-        {/* The row keeps its 44px height, so the card does not grow when the stepper shows. */}
+        {/* The row keeps its 44px height, so the card does not grow when the stepper shows.
+            group/add is a named group: the plus turns only when the button itself is hovered. */}
         <div className="relative z-10 mt-1 flex h-11 justify-end">
           {quantity === 0 ? (
             <button

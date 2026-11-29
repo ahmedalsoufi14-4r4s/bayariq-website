@@ -4,9 +4,10 @@
 // Every function returns a new list instead of changing the old one,
 // because React only notices a change when it gets a new list.
 
-// The parts of a product that the cart and the order message need.
-function copyProduct({ id, name, category, price, unit }) {
-  return { id, name, category, price, unit }
+// The parts of a product that the cart, the favorites and the order message need. The photo's
+// path comes along when there is one, so the saved list shows it before its category loads.
+export function copyProduct({ id, name, category, price, unit, image }) {
+  return { id, name, category, price, unit, ...(image && { image }) }
 }
 
 export function getQuantity(items, productId) {
@@ -19,6 +20,15 @@ export function addItem(items, product, amount = 1) {
   return quantity > 0
     ? setQuantity(items, product.id, quantity + amount)
     : [...items, { product: copyProduct(product), quantity: amount }]
+}
+
+// Adds the items of another list (the last order sent) to the cart: their quantities are added
+// to the ones already in it, and new products go at the end.
+export function mergeItems(items, moreItems) {
+  return moreItems.reduce(
+    (merged, { product, quantity }) => addItem(merged, product, quantity),
+    items,
+  )
 }
 
 // A quantity of 0 or less removes the product.

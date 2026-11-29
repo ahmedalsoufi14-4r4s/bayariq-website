@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useCart } from '../cart/CartContext.js'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
+import FavoriteButton from '../components/FavoriteButton.jsx'
 import {
   CartIcon,
   CheckIcon,
@@ -21,6 +22,7 @@ import {
 } from '../components/styles.js'
 import categories from '../data/categories.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
+import { findSimilar, getBrand, getSize } from '../lib/catalog.js'
 import { formatPrice } from '../lib/price.js'
 import { categoryHash } from '../lib/routes.js'
 import { fillIn } from '../lib/text.js'
@@ -82,14 +84,13 @@ function ShareButton({ product }) {
   )
 }
 
-// Other products of the same category, for the row under the product.
+// Products like this one, for the row under it: the same brand first, then the rest of its
+// category (findSimilar in src/lib/catalog.js).
 function SimilarProducts({ product }) {
   const { t } = useLanguage()
   const { products } = useCategoryProducts(product.category)
   if (!products) return null
-  const similar = products
-    .filter((item) => item.id !== product.id)
-    .slice(0, SIMILAR_COUNT)
+  const similar = findSimilar(product, products, SIMILAR_COUNT)
   if (similar.length === 0) return null
 
   return (
@@ -110,6 +111,8 @@ function ProductDetails({ product }) {
   const [amount, setAmount] = useState(1)
   const inCart = getQuantity(product.id)
   const category = categories.find(({ id }) => id === product.category)
+  const size = getSize(product.name)
+  const brand = getBrand(product.name)
   usePageTitle(product.name)
 
   function addToCart() {
@@ -144,6 +147,22 @@ function ProductDetails({ product }) {
           </PageTitle>
 
           <dl className="space-y-2 text-sm">
+            {size && (
+              <div className="flex gap-2">
+                <dt className="text-muted">{t.productPage.size}:</dt>
+                <dd>
+                  <bdi>{size}</bdi>
+                </dd>
+              </div>
+            )}
+            {brand && (
+              <div className="flex gap-2">
+                <dt className="text-muted">{t.productPage.brand}:</dt>
+                <dd>
+                  <bdi lang="ar">{brand.label}</bdi>
+                </dd>
+              </div>
+            )}
             <div className="flex gap-2">
               <dt className="text-muted">{t.products.unit}:</dt>
               <dd>{t.products.units[product.unit]}</dd>
@@ -208,7 +227,14 @@ function ProductDetails({ product }) {
             </p>
           )}
 
-          <ShareButton product={product} />
+          <div className="flex flex-wrap items-center gap-2">
+            <FavoriteButton
+              product={product}
+              withText
+              className="border border-line px-4 text-sm hover:border-main-ink hover:bg-main-soft"
+            />
+            <ShareButton product={product} />
+          </div>
         </div>
       </div>
 
