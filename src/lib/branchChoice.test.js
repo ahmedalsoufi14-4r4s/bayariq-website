@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   getBranchesFor,
+  getDeliveryAlternative,
   readChoice,
   sortByDistance,
   suggestBranch,
@@ -108,5 +109,50 @@ describe('suggestBranch', () => {
         delivery,
       }),
     ).toBeNull()
+  })
+})
+
+describe('getDeliveryAlternative', () => {
+  const [west, middle, east] = branches
+
+  it('without a location, offers the delivering branch nearest to the chosen one', () => {
+    const nearWest = {
+      ...west,
+      id: 'near-west',
+      delivers: false,
+      longitude: 39.11,
+    }
+    expect(
+      getDeliveryAlternative({
+        branch: nearWest,
+        place: null,
+        branches: [...branches, nearWest],
+        delivery,
+      }),
+    ).toBe(west)
+  })
+
+  it('with a location, offers the nearest branch that delivers that far', () => {
+    const nearEast = { latitude: 21.5, longitude: 39.17 }
+    expect(
+      getDeliveryAlternative({
+        branch: middle,
+        place: nearEast,
+        branches,
+        delivery,
+      }),
+    ).toBe(east)
+  })
+
+  it('offers none when no branch delivers that far', () => {
+    const farAway = { latitude: 22.5, longitude: 39.14 }
+    expect(
+      getDeliveryAlternative({
+        branch: middle,
+        place: farAway,
+        branches,
+        delivery,
+      }),
+    ).toBe(null)
   })
 })

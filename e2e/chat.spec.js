@@ -1,11 +1,11 @@
 import { expect, test } from './test.js'
+import { getBranchLabel } from '../src/lib/branches.js'
 import { buildAnswer } from '../src/lib/chatAnswers.js'
 import { BRANCH_TOPICS, TOPICS } from '../src/lib/chatQuestions.js'
 import { formatPrice } from '../src/lib/price.js'
 import { fillIn } from '../src/lib/text.js'
 import {
   categories,
-  hiddenBranches,
   offers,
   openSite,
   products,
@@ -31,8 +31,11 @@ function expectedAnswer(question, language = 'ar') {
 }
 
 function branchLabel(branch, language = 'ar') {
-  return fillIn(texts[language].contact.branch, {
-    district: branch[`district_${language}`],
+  return getBranchLabel({
+    branch,
+    store,
+    template: texts[language].contact.branch,
+    language,
   })
 }
 
@@ -305,16 +308,16 @@ test('"do you have X?" shows the product, and its Add to cart button fills the c
   await expect(page.locator('main')).toContainText(product.name)
 })
 
-test('the branch picker offers the three branches, and each answer has a button to message that branch', async ({
+test('the branch picker offers the four branches, and each answer has a button to message that branch', async ({
   page,
 }) => {
   await page.goto('./')
   await openChat(page)
-  expect(store.branches).toHaveLength(3)
+  expect(store.branches).toHaveLength(4)
 
   for (const branch of store.branches) {
     await chip(page, t.chat.topics.contact).click()
-    await expect(newestChips(page)).toHaveCount(3)
+    await expect(newestChips(page)).toHaveCount(4)
     await chip(page, branchLabel(branch)).click()
     await expect(
       chatLog(page)
@@ -326,9 +329,25 @@ test('the branch picker offers the three branches, and each answer has a button 
     await chip(page, t.chat.moreQuestions).click()
   }
 
-  // The hidden branch is not a branch here: its name is not understood.
-  await askTyped(page, hiddenBranches[0].district_ar)
-  await expect(answerText(page, t.chat.unknown)).toBeVisible()
+  // Al Harazat is understood by its name, and its delivery answer is the store's message.
+  const harazat = store.branches.find((branch) => branch.id === 'al-harazat')
+  await askTyped(page, 'هل فرع الحرازات يوصل؟')
+  await expect(
+    answerText(
+      page,
+      fillIn(t.chat.noDelivery, { branch: branchLabel(harazat) }),
+    ),
+  ).toBeVisible()
+  await expect(chatLog(page)).toContainText(
+    'أسواق بيارق التوفيق التجارية - فرع الحرازات: التوصيل غير متاح من هذا الفرع حاليًا، وسيتوفر قريبًا. يمكنك الاستلام من الفرع أو اختيار فرع آخر للتوصيل.',
+  )
+  await expect(
+    chatLog(page)
+      .getByRole('link', {
+        name: fillIn(t.chat.messageBranch, { branch: branchLabel(harazat) }),
+      })
+      .last(),
+  ).toHaveAttribute('href', 'https://wa.me/966536642990')
 })
 
 test('delivery answers give the zones, the minimum, free delivery and the hours', async ({
@@ -339,15 +358,41 @@ test('delivery answers give the zones, the minimum, free delivery and the hours'
   await askTyped(page, `هل فرع ${store.branches[0].district_ar} يوصّل؟`)
 
   for (const line of [
-    'حتى 3 كم من الفرع: 5 ر.س',
-    'من 3 إلى 5 كم: 10 ر.س',
-    'أقل طلب للتوصيل: 50 ر.س',
+    'حتى 3 كم من الفرع: 5 ر.س، ويصل خلال 5 إلى 10 دقائق تقريبًا',
+    'من 3 إلى 5 كم: 10 ر.س، ويصل خلال 15 دقيقة تقريبًا',
+    'أقل طلب للتوصيل: 20 ر.س',
     'توصيل مجاني للطلبات من 200 ر.س فأكثر',
+    'الدفع عند الاستلام: كاش أو شبكة',
   ]) {
     await expect(chatLog(page).getByText(line, { exact: true })).toBeVisible()
   }
   await expect(
     chatLog(page).getByText(fillIn(t.chat.deliveryTooFar, { km: 5 })),
+  ).toBeVisible()
+})
+
+test('payment and returns are answered from store.json: cash or card with change, 3 days with the invoice', async ({
+  page,
+}) => {
+  await page.goto('./')
+  await openChat(page)
+  await chip(page, t.chat.topics.payment).click()
+  await expect(
+    answerText(page, 'الدفع عند الاستلام أو التوصيل: كاش أو شبكة.'),
+  ).toBeVisible()
+  await expect(chatLog(page)).toContainText(
+    'إذا دفعت كاش، اختر في السلة هل تحتاج صرفًا من 50 أو 100 أو 200 أو 500 ريال.',
+  )
+  await askTyped(page, 'هل يمكن استرجاع منتج؟')
+  await expect(
+    answerText(
+      page,
+      'نقبل الاسترجاع أو الاستبدال خلال 3 أيام كحد أقصى من تاريخ الشراء، وبوجود الفاتورة فقط.',
+    ),
+  ).toBeVisible()
+  await askTyped(page, 'تقبلون شبكة؟')
+  await expect(
+    answerText(page, 'الدفع عند الاستلام أو التوصيل: كاش أو شبكة.'),
   ).toBeVisible()
 })
 

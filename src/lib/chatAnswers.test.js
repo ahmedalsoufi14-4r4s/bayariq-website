@@ -11,6 +11,8 @@ import { fillIn } from './text.js'
 // A branch whose details are all still NEEDS-AHMED.
 const comingSoonBranch = {
   id: 'north',
+  name_ar: 'السوق',
+  name_en: 'The store',
   district_ar: 'الشمال',
   district_en: 'North',
   phone: 'NEEDS-AHMED',
@@ -25,6 +27,8 @@ const comingSoonBranch = {
 // A branch with every detail filled in. The numbers are made up for this test only.
 const filledBranch = {
   id: 'south',
+  name_ar: 'السوق',
+  name_en: 'The store',
   district_ar: 'الجنوب',
   district_en: 'South',
   phone: '+966 12 000 0000',
@@ -45,10 +49,10 @@ const filledBranch = {
 
 const delivery = {
   zones: [
-    { maxKm: 3, fee: 5 },
-    { maxKm: 5, fee: 10 },
+    { maxKm: 3, fee: 5, time_ar: '10 دقائق', time_en: '10 minutes' },
+    { maxKm: 5, fee: 10, time_ar: '15 دقيقة', time_en: '15 minutes' },
   ],
-  minimumOrder: 50,
+  minimumOrder: 20,
   freeFrom: 200,
   hours: [
     {
@@ -60,7 +64,16 @@ const delivery = {
   ],
 }
 
-const store = { delivery, branches: [comingSoonBranch, filledBranch] }
+const payment = { methods: ['cash', 'card'], changeNotes: [50, 100, 200, 500] }
+
+const store = {
+  name_ar: 'السوق',
+  name_en: 'The store',
+  delivery,
+  payment,
+  returnDays: 3,
+  branches: [comingSoonBranch, filledBranch],
+}
 
 // Two featured products, and more juices than one answer shows.
 const products = prepareProducts([
@@ -243,11 +256,12 @@ describe('buildAnswer: details that are filled in', () => {
     expect(answer({ topic: 'delivery', branchId: 'south' })).toEqual({
       text: fillIn(ar.chat.delivers, { branch: south }),
       list: [
-        'حتى 3 كم من الفرع: 5 ر.س',
-        'من 3 إلى 5 كم: 10 ر.س',
-        'أقل طلب للتوصيل: 50 ر.س',
+        'حتى 3 كم من الفرع: 5 ر.س، ويصل خلال 10 دقائق',
+        'من 3 إلى 5 كم: 10 ر.س، ويصل خلال 15 دقيقة',
+        'أقل طلب للتوصيل: 20 ر.س',
         'توصيل مجاني للطلبات من 200 ر.س فأكثر',
         'أوقات التوصيل، الجمعة: 1:30 – 12',
+        'الدفع عند الاستلام: كاش أو شبكة',
       ],
       note: fillIn(ar.chat.deliveryTooFar, { km: 5 }),
       links: [whatsApp],
@@ -260,11 +274,25 @@ describe('buildAnswer: details that are filled in', () => {
 
   it('says when a branch does not deliver, and that pickup works', () => {
     const changes = {
-      store: { delivery, branches: [{ ...filledBranch, delivers: false }] },
+      store: { ...store, branches: [{ ...filledBranch, delivers: false }] },
     }
     expect(
       answer({ topic: 'delivery', branchId: 'south' }, 'ar', changes).text,
     ).toBe(fillIn(ar.chat.noDelivery, { branch: south }))
+    expect(ar.chat.noDelivery).toContain(
+      'التوصيل غير متاح من هذا الفرع حاليًا، وسيتوفر قريبًا. يمكنك الاستلام من الفرع أو اختيار فرع آخر للتوصيل.',
+    )
+  })
+
+  it('puts the name on its sign in front of a branch with another name', () => {
+    const other = { ...filledBranch, name_ar: 'سوق آخر', name_en: 'Other' }
+    const changes = { store: { ...store, branches: [other] } }
+    expect(
+      getQuestionLabel(
+        { topic: 'hours', branchId: 'south' },
+        context('ar', changes),
+      ),
+    ).toBe('سوق آخر - فرع الجنوب')
   })
 
   it('gives the phone number, kept left to right, and buttons to message and call', () => {
@@ -327,6 +355,36 @@ describe('buildAnswer: questions about the whole store', () => {
       text: ar.chat.noOffers,
       chips: MORE_QUESTIONS,
     })
+  })
+
+  it('says how to pay, and asks cash payers about change', () => {
+    expect(answer({ topic: 'payment' })).toEqual({
+      text: 'الدفع عند الاستلام أو التوصيل: كاش أو شبكة.',
+      note: 'إذا دفعت كاش، اختر في السلة هل تحتاج صرفًا من 50 أو 100 أو 200 أو 500 ريال.',
+      chips: MORE_QUESTIONS,
+    })
+    expect(answer({ topic: 'payment' }, 'en').text).toBe(
+      'You pay on delivery or pickup: Cash or Card.',
+    )
+  })
+
+  it('gives the returns rules: within 3 days of the purchase, with the invoice', () => {
+    expect(answer({ topic: 'returns' })).toEqual({
+      text: 'نقبل الاسترجاع أو الاستبدال خلال 3 أيام كحد أقصى من تاريخ الشراء، وبوجود الفاتورة فقط.',
+      chips: MORE_QUESTIONS,
+    })
+  })
+
+  it('says payment and returns are coming soon while they are not in store.json', () => {
+    const changes = {
+      store: { ...store, payment: undefined, returnDays: 'NEEDS-AHMED' },
+    }
+    expect(answer({ topic: 'payment' }, 'ar', changes).text).toBe(
+      ar.chat.paymentComingSoon,
+    )
+    expect(answer({ topic: 'returns' }, 'ar', changes).text).toBe(
+      ar.chat.returnsComingSoon,
+    )
   })
 
   it('says the social accounts are coming soon', () => {

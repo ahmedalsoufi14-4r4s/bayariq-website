@@ -40,3 +40,12 @@ export function suggestBranch({ method, place, branches, delivery }) {
   }
   return sortByDistance(place, branches)[0]?.branch ?? null
 }
+
+// The branch to offer for delivery instead of one that does not deliver: with the customer's
+// place, the nearest branch that delivers that far (or null when none does); without it, the
+// delivering branch nearest to the chosen one, as most of its customers live near it.
+export function getDeliveryAlternative({ branch, place, branches, delivery }) {
+  if (place) return findNearestDeliveringBranch(place, branches, delivery)
+  const delivering = getBranchesFor('delivery', branches)
+  return sortByDistance(branch, delivering)[0]?.branch ?? null
+}

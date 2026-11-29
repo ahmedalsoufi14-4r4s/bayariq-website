@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import realStore from '../data/store.json'
 import { buildStoreJsonLd } from './structuredData.js'
 
 const placeholderBranch = {
@@ -93,5 +94,24 @@ describe('buildStoreJsonLd', () => {
     expect(south.openingHours).toEqual(['Sa-Th 07:00-23:00', 'Fr 16:00-23:00'])
     expect(south.address.streetAddress).toBe('شارع تجريبي')
     expect(south.hasMap).toBe('https://maps.app.goo.gl/example')
+  })
+})
+
+describe('buildStoreJsonLd with the real store', () => {
+  const [organization, ...branches] = buildStoreJsonLd(realStore)['@graph']
+
+  it('names the company behind the store and its VAT number', () => {
+    expect(organization.legalName).toBe('شركة بيارق التوفيق التجارية')
+    expect(organization.vatID).toBe('311062246800003')
+  })
+
+  it('has the four branches, Al Harazat under the name on its sign', () => {
+    expect(branches.map((branch) => branch.name)).toEqual([
+      'أسواق بيارق الخير الاقتصادية - فرع المحاميد',
+      'أسواق بيارق الخير الاقتصادية - فرع كيلو 14',
+      'أسواق بيارق الخير الاقتصادية - فرع الحمدانية',
+      'أسواق بيارق التوفيق التجارية - فرع الحرازات',
+    ])
+    expect(branches.at(-1).telephone).toBe('+966 53 664 2990')
   })
 })

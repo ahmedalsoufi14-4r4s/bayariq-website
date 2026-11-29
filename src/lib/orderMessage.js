@@ -35,11 +35,23 @@ function deliveryLines({ delivery, total, language, labels, currency }) {
   return lines
 }
 
+// How the customer pays at the door: "الدفع: شبكة", "الدفع: كاش، المبلغ مضبوط" or
+// "الدفع: كاش، يحتاج صرف من 500 ريال". change is 'exact' or the note to give change for.
+function paymentLine({ payment, change }, labels) {
+  if (payment === 'card') return `${labels.payment} ${labels.card}`
+  const cash =
+    change === 'exact'
+      ? labels.cashExact
+      : fillIn(labels.cashChange, { note: change })
+  return `${labels.payment} ${cash}`
+}
+
 // Builds the WhatsApp order text in the current language.
 // labels are the "order.message" texts from ar.json or en.json, and units the "products.units".
 // branch is the chosen branch as text, like "فرع الحمدانية", in case branches share a number.
 // delivery is null for pickup (see deliveryLines above).
-// Empty optional fields (district, time, notes) are left out.
+// customer.payment is 'cash' or 'card', and for cash customer.change says about change (see
+// paymentLine above). Empty optional fields (district, time, notes) are left out.
 export function buildOrderMessage({
   lines,
   extraItems,
@@ -89,6 +101,7 @@ export function buildOrderMessage({
       ...deliveryLines({ delivery, total, language, labels, currency }),
     )
   }
+  if (customer.payment) message.push(paymentLine(customer, labels))
   if (customer.time.trim() !== '') {
     message.push(`${labels.time} ${customer.time.trim()}`)
   }

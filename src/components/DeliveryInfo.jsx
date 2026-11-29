@@ -48,19 +48,25 @@ function DeliveryInfo({
   const distance =
     distanceKm === null ? '' : formatDistance(distanceKm, language)
 
-  // The fee in words: not known yet, free, or by distance.
+  // The fee in words: not known yet, free, or by distance, with how long the order takes to
+  // arrive in that zone ("time_ar" and "time_en" of the zone in store.json).
   function feeText() {
     if (isFree && distanceKm === null) {
       return fillIn(texts.freeWithinArea, { km })
     }
-    if (isFree) return texts.free
     if (distanceKm === null) {
       return fillIn(texts.feeUnknown, {
         fees: formatFees(delivery, language, t.currency),
       })
     }
+    const time = getZone(distanceKm, delivery)[`time_${language}`]
+    if (isFree) return fillIn(texts.freeArrives, { time })
     const fee = getDeliveryFee({ total, distanceKm, delivery })
-    return fillIn(texts.fee, { distance, fee: formatPrice(fee, t.currency) })
+    return fillIn(texts.fee, {
+      distance,
+      fee: formatPrice(fee, t.currency),
+      time,
+    })
   }
 
   const nearest =

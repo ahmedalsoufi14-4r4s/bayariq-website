@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import ar from '../i18n/ar.json'
 import { buildOrderMessage, buildWhatsAppUrl } from './orderMessage.js'
 
 const labels = {
@@ -21,6 +22,10 @@ const labels = {
   location: 'My location on the map:',
   time: 'Preferred time:',
   notes: 'Notes:',
+  payment: 'Payment:',
+  card: 'card',
+  cashExact: 'cash, exact amount',
+  cashChange: 'cash, needs change for {note} SAR',
 }
 
 const units = { piece: 'piece', kg: 'kg' }
@@ -34,6 +39,8 @@ const fullCustomer = {
   name: ' Sara ',
   district: 'Al Hamdaniyah',
   method: 'delivery',
+  payment: 'cash',
+  change: 500,
   time: 'After 5 pm',
   notes: 'Ring the bell',
 }
@@ -41,6 +48,7 @@ const shortCustomer = {
   name: 'Sara',
   district: '',
   method: 'pickup',
+  payment: 'card',
   time: ' ',
   notes: '',
 }
@@ -79,6 +87,7 @@ describe('buildOrderMessage', () => {
         'Name: Sara',
         'District: Al Hamdaniyah',
         'Order type: Delivery',
+        'Payment: cash, needs change for 500 SAR',
         'Preferred time: After 5 pm',
         'Notes: Ring the bell',
       ].join('\n'),
@@ -124,6 +133,7 @@ describe('buildOrderMessage', () => {
         'Branch: Al Hamdaniyah branch',
         'Name: Sara',
         'Order type: Pickup from the store',
+        'Payment: card',
       ].join('\n'),
     )
   })
@@ -143,6 +153,49 @@ describe('buildOrderMessage', () => {
 
     expect(message).not.toContain('Items:')
     expect(message).toContain('Other items not on the list:\nToothpaste')
+  })
+})
+
+describe('buildOrderMessage: payment', () => {
+  function paymentLines(payment) {
+    return buildOrderMessage({
+      lines: [{ product: milk, quantity: 2 }],
+      extraItems: '',
+      customer: { ...shortCustomer, ...payment },
+      branch: 'Kilo 14 branch',
+      delivery: null,
+      language: 'en',
+      labels,
+      units,
+      currency: 'SAR',
+    })
+      .split('\n')
+      .filter((line) => line.startsWith('Payment:'))
+  }
+
+  it('says card, cash with the exact amount, or cash with the note to change', () => {
+    expect(paymentLines({ payment: 'card' })).toEqual(['Payment: card'])
+    expect(paymentLines({ payment: 'cash', change: 'exact' })).toEqual([
+      'Payment: cash, exact amount',
+    ])
+    expect(paymentLines({ payment: 'cash', change: 100 })).toEqual([
+      'Payment: cash, needs change for 100 SAR',
+    ])
+  })
+
+  it('writes the Arabic line the way the store asked for', () => {
+    const message = buildOrderMessage({
+      lines: [{ product: milk, quantity: 2 }],
+      extraItems: '',
+      customer: { ...shortCustomer, payment: 'cash', change: 500 },
+      branch: 'فرع المحاميد',
+      delivery: null,
+      language: 'ar',
+      labels: ar.order.message,
+      units: ar.products.units,
+      currency: ar.currency,
+    })
+    expect(message.split('\n')).toContain('الدفع: كاش، يحتاج صرف من 500 ريال')
   })
 })
 

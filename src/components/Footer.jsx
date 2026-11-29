@@ -1,12 +1,13 @@
+import { useBranchLabel } from '../branch/useBranchLabel.js'
 import categories from '../data/categories.json'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { isPlaceholder } from '../lib/placeholder.js'
 import { categoryHash, INFO_PAGES } from '../lib/routes.js'
-import { fillIn } from '../lib/text.js'
 import Link from '../router/Link.jsx'
 import { useTour } from '../tour/TourContext.js'
-import { CashIcon, DocumentIcon, ShareIcon } from './Icons.jsx'
+import { ShareIcon } from './Icons.jsx'
+import LegalDetails from './LegalDetails.jsx'
 import WaveDivider from './WaveDivider.jsx'
 
 // How many departments the footer lists; the rest are behind "All departments".
@@ -28,17 +29,12 @@ function FooterColumn({ title, children }) {
   )
 }
 
-// A store detail, or "coming soon" while it is still NEEDS-AHMED.
-function detail(value, t) {
-  return isPlaceholder(value) ? t.comingSoon : value
-}
-
 // The store's footer on a green band: the logo and the social accounts, the departments, the
-// branches, customer service (the policies, contact and Help), and the legal details: payment on
-// delivery, the commercial registration and the VAT number (NEEDS-AHMED until the family sends
-// them, so "coming soon" for now).
+// branches, customer service (the policies, contact and Help), and the legal details: the
+// company, its commercial registration and VAT number, and how to pay (LegalDetails.jsx).
 function Footer({ onOpenCategories }) {
   const { t, localize } = useLanguage()
+  const branchLabel = useBranchLabel()
   const { startTour } = useTour()
   const year = new Date().getFullYear()
 
@@ -99,9 +95,7 @@ function Footer({ onOpenCategories }) {
             {store.branches.map((branch) => (
               <li key={branch.id}>
                 <Link to="#/branches" className={FOOTER_LINK}>
-                  {fillIn(t.contact.branch, {
-                    district: localize(branch, 'district'),
-                  })}
+                  {branchLabel(branch)}
                 </Link>
                 {!isPlaceholder(branch.phone) && (
                   <p className="-mt-2 mb-1">
@@ -145,24 +139,10 @@ function Footer({ onOpenCategories }) {
 
         <div className="mx-auto mt-8 max-w-6xl px-4">
           <div className="border-t border-on-main/30 pt-4 pb-24">
-            <ul className="flex flex-wrap gap-x-6 gap-y-2">
-              <li className="flex items-center gap-1.5">
-                <CashIcon className="size-5 shrink-0" />
-                {fillIn(t.footer.payment, {
-                  value: detail(localize(store, 'paymentOnDelivery'), t),
-                })}
-              </li>
-              <li className="flex items-center gap-1.5">
-                <DocumentIcon className="size-5 shrink-0" />
-                {fillIn(t.footer.registration, {
-                  value: detail(store.commercialRegistration, t),
-                })}
-              </li>
-              <li className="flex items-center gap-1.5">
-                <DocumentIcon className="size-5 shrink-0" />
-                {fillIn(t.footer.vat, { value: detail(store.vatNumber, t) })}
-              </li>
-            </ul>
+            <LegalDetails
+              withPayment
+              className="flex flex-wrap gap-x-6 gap-y-2"
+            />
             <p className="mt-4">
               © {year} {localize(store, 'name')}. {t.footer.rights}
             </p>

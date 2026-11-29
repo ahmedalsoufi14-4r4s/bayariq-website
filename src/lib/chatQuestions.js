@@ -21,6 +21,8 @@ export const TOPICS = [
   'offers',
   'featured',
   'contact',
+  'payment',
+  'returns',
 ]
 
 // Topics about one branch. The helper asks which branch first, unless the question names one.
@@ -39,8 +41,13 @@ function wordList(text) {
 // Words that point to each topic, in Arabic and English. They match the start of a word, also
 // after a short Arabic prefix: "توصيل" matches "التوصيل" and "للتوصيل". When a question has words
 // of several topics, the topic with the most matching words wins, and on a tie the one higher in
-// this list: "متى يوصل الطلب؟" has a delivery, an hours and an order word, and is about delivery.
+// this list: "متى يوصل الطلب؟" has a delivery, an hours and an order word, and is about delivery,
+// and "هل الدفع عند التوصيل؟" is about paying.
 const TOPIC_WORDS = {
+  payment: wordList('دفع ادفع تدفع ندفع payment paying'),
+  returns: wordList(
+    'استرجع استرجاع ارجع ارجاع ترجيع استبدل استبدال return refund exchange',
+  ),
   delivery: wordList(
     'توصيل توصل توصلون يوصل دليفري ديليفري شحن deliver shipping',
   ),
@@ -66,10 +73,13 @@ const TOPIC_WORDS = {
 }
 
 // Short question words that only count as whole words: "اين" (where) is also inside "فاين"
-// (Fine, the tissues).
+// (Fine, the tissues), and "cash" and "card" are the start of "cashew" and "cardamom".
 const WHOLE_WORDS = {
   branches: wordList('وين أين'),
   hours: wordList('متى'),
+  payment: wordList(
+    'كاش بالكاش نقدا نقدي شبكة بالشبكة مدى فيزا صرف فكة pay cash card visa mada',
+  ),
 }
 
 // Whole words that ask whether the store has something, like "عندكم" in "هل عندكم حليب؟".

@@ -1,11 +1,12 @@
 import { getCallUrl, getMapEmbedUrl } from '../src/lib/branches.js'
 import { isPlaceholder } from '../src/lib/placeholder.js'
 import { fillIn } from '../src/lib/text.js'
-import { hiddenBranches, openSite, store, texts } from './helpers.js'
+import { branchLabel as fullLabel, openSite, store, texts } from './helpers.js'
 import { expect, test } from './test.js'
 
 const t = texts.ar
 
+// The title of a branch card: "فرع الحرازات". The name on its sign is the line above it.
 function branchLabel(branch) {
   return fillIn(t.contact.branch, { district: branch.district_ar })
 }
@@ -15,12 +16,12 @@ function hasLoaded(photo) {
   return photo.evaluate((image) => image.complete && image.naturalWidth > 0)
 }
 
-test('the branches page shows the three branches with their hours, address, phone, buttons and map', async ({
+test('the branches page shows the four branches with their hours, address, phone, buttons and map', async ({
   page,
 }) => {
   await page.goto('./#/branches')
   const section = page.locator('main')
-  await expect(section.getByRole('article')).toHaveCount(3)
+  await expect(section.getByRole('article')).toHaveCount(4)
 
   for (const branch of store.branches) {
     const label = branchLabel(branch)
@@ -96,65 +97,43 @@ for (const language of ['ar', 'en']) {
   })
 }
 
-test('the hidden branch is nowhere: not on the page, in the order form, in the chat or in the code of the site', async ({
+test('Al Harazat is back as Bayariq Al Tawfiq: pickup only, open 24 hours, with WhatsApp, a call button, the map and a photo to come', async ({
   page,
 }) => {
-  expect(hiddenBranches.map((branch) => branch.id)).toEqual(['al-harazat'])
-  const [hidden] = hiddenBranches
-  // Every word that would give it away. Its English name shares words with the others.
-  const traces = [
-    hidden.district_ar,
-    hidden.district_en,
-    'التوفيق التجارية',
-    'Tawfiq',
-    hidden.whatsapp,
-    hidden.phone,
-  ]
+  const harazat = store.branches.find((branch) => branch.id === 'al-harazat')
+  expect(harazat).toMatchObject({ whatsapp: '966536642990', delivers: false })
 
-  // Everything the browser downloads for the page, except photos and fonts.
-  const files = []
-  page.on('response', async (response) => {
-    if (/html|javascript|json/.test(response.headers()['content-type'] ?? '')) {
-      files.push(response.text().catch(() => ''))
-    }
-  })
+  await page.goto('./#/branches')
+  const card = page
+    .locator('main')
+    .getByRole('article', { name: branchLabel(harazat), exact: true })
+  await expect(
+    card.getByText('أسواق بيارق التوفيق التجارية', { exact: true }),
+  ).toBeVisible()
+  await expect(card.getByText(texts.ar.pickupOnly.card)).toBeVisible()
+  await expect(card.locator('dd')).toHaveText(['24 ساعة'])
+  await expect(card.getByText(t.contact.photoComingSoon)).toBeVisible()
+  await expect(
+    card.getByRole('link', {
+      name: `${t.contact.whatsapp} – ${branchLabel(harazat)}`,
+    }),
+  ).toHaveAttribute('href', 'https://wa.me/966536642990')
+  await expect(
+    card.getByRole('link', {
+      name: `${t.contact.call} – ${branchLabel(harazat)}`,
+    }),
+  ).toHaveAttribute('href', 'tel:+966536642990')
+  await card.scrollIntoViewIfNeeded()
+  await expect(
+    card.getByTitle(
+      fillIn(t.contact.mapTitle, { branch: branchLabel(harazat) }),
+    ),
+  ).toHaveAttribute('src', getMapEmbedUrl(harazat, 'ar'))
 
-  for (const language of ['ar', 'en']) {
-    // From a blank page, so the second language loads the site again (a new # alone would not).
-    await page.goto('about:blank')
-    await openSite(page, language, './#/branches')
-    await expect(page.locator('main article')).toHaveCount(3)
-    const { chat, chooser } = texts[language]
-    await page.getByRole('button', { name: chat.open }).click()
-    const chatPanel = page.getByRole('dialog', { name: chat.title })
-    await chatPanel
-      .getByRole('button', { name: chat.topics.branches, exact: true })
-      .click()
-    await expect(
-      chatPanel
-        .getByRole('group', { name: chat.suggestions })
-        .last()
-        .getByRole('button'),
-    ).toHaveCount(3)
-    await page.keyboard.press('Escape')
-    // The branch chooser, opened from the bar under the header.
-    await page.locator('header + div').getByRole('button').first().click()
-    await expect(
-      page
-        .getByRole('dialog', { name: chooser.title })
-        .locator('input[name="branch"]'),
-    ).toHaveCount(3)
-    await page.keyboard.press('Escape')
-    await page.goto('./#/cart')
-    await page.goto('./#/contact')
-    await expect(page.locator('main h2')).toHaveCount(4)
-
-    // The whole document, with the closed dialogs and the JSON-LD.
-    const html = await page.content()
-    for (const trace of traces) expect(html).not.toContain(trace)
-  }
-
-  const downloaded = (await Promise.all(files)).join('\n')
-  expect(downloaded.length).toBeGreaterThan(100_000)
-  for (const trace of traces) expect(downloaded).not.toContain(trace)
+  // The other pages name it with the store name on its sign.
+  expect(fullLabel(harazat)).toBe('أسواق بيارق التوفيق التجارية - فرع الحرازات')
+  await page.goto('./#/contact')
+  await expect(
+    page.getByRole('heading', { name: fullLabel(harazat) }),
+  ).toBeVisible()
 })

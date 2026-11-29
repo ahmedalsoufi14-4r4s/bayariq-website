@@ -8,6 +8,7 @@ Everything else is on the site. Until an item below is filled in, the site hides
 
 - **Photo of the Kilo 14 branch** (Family): the storefront with its sign, taken by the family. Put the original in `photos/kilo-14/`, add it to the list in `scripts/make-photos.js`, run `npm run images`, then set the branch's `photo` in `src/data/store.json`. Its card says "صورة الفرع: قريبًا" until then.
 - **Photo of the Al Hamdaniyah branch** (Family): the same, in `photos/al-hamdaniyah/`.
+- **Photo of the Al Harazat branch** (Family): the storefront of أسواق بيارق التوفيق التجارية, the same way, in `photos/al-harazat/`.
 - **Original logo file** (Family) → `photos/logo.png`. The logo on the site is the real one, but from a small, blurry copy. The original from whoever designed it is best as SVG, PDF or AI, otherwise a PNG at least 2000 px wide. Then run `npm run images`.
 
 ## Product photos
@@ -19,14 +20,11 @@ Everything else is on the site. Until an item below is filled in, the site hides
 
 ## Store details
 
-- **Commercial registration number** (Family) → `commercialRegistration` in `src/data/store.json`. The footer says "قريبًا / Coming soon" until then.
-- **VAT number** (Family) → `vatNumber` in `src/data/store.json`. The footer says "coming soon" until then.
-- **Payment on delivery** (Family) → `paymentOnDelivery_ar` and `paymentOnDelivery_en` in `src/data/store.json`: cash, card, or both (for example "نقدًا أو بالبطاقة عند الاستلام"). The delivery page says "coming soon" until then.
-- **How many days customers have to return or exchange** (Family) → `returnDays` in `src/data/store.json` (a number). The returns page says "coming soon" until then.
+- **The company's English name** (Family): exactly as on the commercial registration, if it has one → `company_en` in `src/data/store.json`. The English footer shows "Bayariq Al Tawfiq Trading Company" for now, a translation of شركة بيارق التوفيق التجارية.
 
 ## Decisions
 
-- **Approve the three policy pages** (Family): delivery (`#/delivery`), returns and exchange (`#/returns`) and privacy (`#/privacy`). They are short drafts written from the site's own rules, and each page says it is a draft. The texts are under `info` in `src/i18n/ar.json` and `en.json`; the delivery fees, minimum and hours come from `store.json`. Once approved, Ahmed removes the page from `DRAFT_PAGES` in `src/pages/InfoPage.jsx`. Points to check in the returns draft: the receipt, and that fresh, chilled and frozen food is only exchanged when faulty.
+- **Approve the two remaining policy pages** (Family): delivery (`#/delivery`) and privacy (`#/privacy`). They are short drafts written from the site's own rules, and each page says it is a draft. The texts are under `info` in `src/i18n/ar.json` and `en.json`; the delivery fees, times, minimum, hours and payment come from `store.json`. Once approved, Ahmed removes the page from `DRAFT_PAGES` in `src/pages/InfoPage.jsx`. (The returns page is approved and no longer a draft.)
 
 ## Content
 
@@ -42,4 +40,4 @@ Everything else is on the site. Until an item below is filled in, the site hides
 
 ## Later
 
-- **Turn the Al Harazat branch (بيارق التوفيق) back on** (Family, then Ahmed): the family decides on delivery and sends a photo of the storefront. Ahmed then sets `"active": true`, `delivers` and `photo` for `al-harazat` in `src/data/store.json`, and adds the branch to the two descriptions in `index.html`. Everything else (card, order form, chat, search engines) follows on its own.
+- **Delivery from Al Harazat** (Family, then Ahmed): the branch is pickup only for now, and the site says delivery from it is coming soon. When it starts, Ahmed sets `"delivers": true` for `al-harazat` in `src/data/store.json`. The branch dialog, the cart, the delivery page and the chat follow on their own.

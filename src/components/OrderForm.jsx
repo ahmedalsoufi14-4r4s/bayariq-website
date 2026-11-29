@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
+import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useCart } from '../cart/CartContext.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
+import { getDeliveryAlternative } from '../lib/branchChoice.js'
 import { getSendHintKey } from '../lib/branches.js'
 import {
   formatFees,
@@ -14,14 +16,23 @@ import {
   reachesMinimum,
 } from '../lib/delivery.js'
 import { buildOrderMessage, buildWhatsAppUrl } from '../lib/orderMessage.js'
+import { getChangeNotes, getMostToPay } from '../lib/payment.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import DeliveryInfo from './DeliveryInfo.jsx'
 import FreeDeliveryProgress from './FreeDeliveryProgress.jsx'
-import { AlertIcon, ChatIcon, StoreIcon, TruckIcon } from './Icons.jsx'
+import {
+  AlertIcon,
+  CardIcon,
+  CashIcon,
+  ChatIcon,
+  StoreIcon,
+  TruckIcon,
+} from './Icons.jsx'
+import PickupOnlyNotice from './PickupOnlyNotice.jsx'
 import { BUTTON_ACCENT, BUTTON_OUTLINE, TEXT_BUTTON } from './styles.js'
 
-const { delivery } = store
+const { delivery, payment } = store
 
 // The border darkens on hover; on focus it turns green and a soft ring fades in around it.
 // py-2.5 makes the one-line fields 46px tall, easy to tap.
@@ -35,6 +46,28 @@ const RADIO_LABEL =
   'group flex min-h-11 cursor-pointer items-center gap-2 -mx-2 rounded-lg px-2 transition duration-150 ease-out hover:bg-main-soft active:bg-main-soft motion-safe:active:scale-98 has-disabled:cursor-not-allowed has-disabled:text-muted'
 
 const METHOD_ICONS = { delivery: TruckIcon, pickup: StoreIcon }
+const PAYMENT_ICONS = { cash: CashIcon, card: CardIcon }
+
+// One radio row of the form: the label, and an icon that hops under the pointer when there is one.
+function RadioRow({ name, value, checked, onChange, Icon, children }) {
+  return (
+    <label className={RADIO_LABEL}>
+      <input
+        type="radio"
+        name={name}
+        value={value}
+        checked={checked}
+        onChange={onChange}
+        required
+        className="size-4 accent-main-ink"
+      />
+      {Icon && (
+        <Icon className="size-5 text-main-ink motion-safe:group-hover:animate-hop" />
+      )}
+      {children}
+    </label>
+  )
+}
 
 // One line of the order's sums: a label and an amount.
 function SumLine({ label, children, isTotal = false }) {
@@ -49,24 +82,33 @@ function SumLine({ label, children, isTotal = false }) {
 }
 
 // The order part of the cart page: delivery or pickup and the branch (the visitor's choice, see
-// BranchChoiceProvider.jsx), the sums with the delivery fee, the customer's details, and
-// "Send order", which opens WhatsApp with the whole order for the chosen branch.
+// BranchChoiceProvider.jsx), the sums with the delivery fee, how the customer pays (cash, with
+// the change they need, or card), their details, and "Send order", which opens WhatsApp with the
+// whole order for the chosen branch.
 function OrderForm() {
-  const { t, language, localize } = useLanguage()
+  const { t, language } = useLanguage()
+  const branchLabel = useBranchLabel()
   const { lines, extraItems, total, saveLastOrder } = useCart()
   const { choice, branch, saveChoice, openChooser, customerLocation } =
     useBranchChoice()
   const [customer, setCustomer] = useState({
     name: '',
     district: '',
+    payment: '',
+    change: '',
     time: '',
     notes: '',
   })
+  // The choice for which the customer asked for delivery from a branch that only offers pickup.
+  // While it is still the current choice, the form shows why (PickupOnlyNotice.jsx); a new choice
+  // (pickup, or another branch) is a new object, so the notice goes by itself.
+  const [askedDeliveryFor, setAskedDeliveryFor] = useState(null)
 
   // Delivery only from a branch that delivers ("delivers": true in store.json).
   const branchDelivers = branch?.delivers === true
   const method =
     choice?.method === 'delivery' && branchDelivers ? 'delivery' : 'pickup'
+  const isPickupOnly = askedDeliveryFor !== null && askedDeliveryFor === choice
   const isBelowMinimum =
     method === 'delivery' && !reachesMinimum(total, delivery)
 
@@ -89,19 +131,32 @@ function OrderForm() {
     branches: store.branches,
     branch,
     hasOrder,
+    isPickupOnly,
     isBelowMinimum,
     isOutsideArea,
   })
 
-  function branchLabel(item) {
-    return fillIn(t.contact.branch, { district: localize(item, 'district') })
-  }
+  // Change is offered only for notes larger than what the customer pays at the door
+  // (src/lib/payment.js). A note chosen before the cart grew past it counts as not chosen yet.
+  const changeNotes = getChangeNotes(
+    getMostToPay({ total, fee, delivery }),
+    payment.changeNotes,
+  )
+  const change =
+    customer.change === 'exact' || changeNotes.includes(Number(customer.change))
+      ? customer.change
+      : ''
 
   // Pickup or delivery changes the visitor's choice everywhere (the header shows it too).
-  // Without a branch, or for delivery from a branch that does not deliver, the chooser opens.
+  // Without a branch the chooser opens. Delivery from a branch that only offers pickup shows the
+  // notice, with one tap to pickup or to the nearest branch that delivers.
   function chooseMethod(next) {
-    if (!branch || (next === 'delivery' && !branchDelivers)) {
+    if (!branch) {
       openChooser()
+      return
+    }
+    if (next === 'delivery' && !branchDelivers) {
+      setAskedDeliveryFor(choice)
       return
     }
     saveChoice({ method: next, branchId: branch.id })
@@ -118,7 +173,7 @@ function OrderForm() {
     const message = buildOrderMessage({
       lines,
       extraItems,
-      customer: { ...customer, method },
+      customer: { ...customer, method, change },
       branch: branchLabel(branch),
       // Only for delivery. The location goes into the message and nowhere else.
       delivery:
@@ -164,23 +219,18 @@ function OrderForm() {
       <fieldset>
         <legend className="font-bold">{t.order.method}</legend>
         <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
-          {['delivery', 'pickup'].map((option) => {
-            const Icon = METHOD_ICONS[option]
-            return (
-              <label key={option} className={RADIO_LABEL}>
-                <input
-                  type="radio"
-                  name="method"
-                  value={option}
-                  checked={method === option}
-                  onChange={() => chooseMethod(option)}
-                  className="size-4 accent-main-ink"
-                />
-                <Icon className="size-5 text-main-ink motion-safe:group-hover:animate-hop" />
-                {t.order.message[option]}
-              </label>
-            )
-          })}
+          {['delivery', 'pickup'].map((option) => (
+            <RadioRow
+              key={option}
+              name="method"
+              value={option}
+              checked={(isPickupOnly ? 'delivery' : method) === option}
+              onChange={() => chooseMethod(option)}
+              Icon={METHOD_ICONS[option]}
+            >
+              {t.order.message[option]}
+            </RadioRow>
+          ))}
         </div>
       </fieldset>
 
@@ -199,6 +249,24 @@ function OrderForm() {
         >
           {branch ? t.branchBar.change : t.order.chooseBranchButton}
         </button>
+      </div>
+
+      {/* aria-live reads the notice as soon as it shows. */}
+      <div aria-live="polite">
+        {isPickupOnly && (
+          <PickupOnlyNotice
+            alternative={getDeliveryAlternative({
+              branch,
+              place,
+              branches: store.branches,
+              delivery,
+            })}
+            onPickup={() => chooseMethod('pickup')}
+            onChooseBranch={(item) =>
+              saveChoice({ method: 'delivery', branchId: item.id })
+            }
+          />
+        )}
       </div>
 
       {method === 'delivery' && (
@@ -260,8 +328,63 @@ function OrderForm() {
           </SumLine>
         </dl>
       )}
-      {lines.some((line) => line.product.price === null) && (
-        <p className="text-sm text-muted">{t.cart.unpricedNote}</p>
+      {(hasPricedItems ||
+        lines.some((line) => line.product.price === null)) && (
+        <div className="-mt-3 space-y-1 text-sm text-muted">
+          {hasPricedItems && <p>{t.cart.vatIncluded}</p>}
+          {lines.some((line) => line.product.price === null) && (
+            <p>{t.cart.unpricedNote}</p>
+          )}
+        </div>
+      )}
+
+      {/* Paid at the door. For cash the branch needs to know whether to bring change: only the
+          notes larger than the order are offered. Both questions must be answered (required). */}
+      <fieldset>
+        <legend className="font-bold">{t.payment.title}</legend>
+        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+          {payment.methods.map((option) => (
+            <RadioRow
+              key={option}
+              name="payment"
+              value={option}
+              checked={customer.payment === option}
+              onChange={handleChange}
+              Icon={PAYMENT_ICONS[option]}
+            >
+              {t.payment[option]}
+            </RadioRow>
+          ))}
+        </div>
+      </fieldset>
+      {customer.payment === 'cash' && (
+        <fieldset aria-describedby="change-note">
+          <legend className="font-bold">{t.payment.change}</legend>
+          <div className="mt-2 grid gap-x-6 gap-y-1 sm:grid-cols-2">
+            <RadioRow
+              name="change"
+              value="exact"
+              checked={change === 'exact'}
+              onChange={handleChange}
+            >
+              {t.payment.exact}
+            </RadioRow>
+            {changeNotes.map((note) => (
+              <RadioRow
+                key={note}
+                name="change"
+                value={String(note)}
+                checked={change === String(note)}
+                onChange={handleChange}
+              >
+                {fillIn(t.payment.changeFrom, { note })}
+              </RadioRow>
+            ))}
+          </div>
+          <p id="change-note" className="mt-1 text-sm text-muted">
+            {t.payment.notesNote}
+          </p>
+        </fieldset>
       )}
 
       <div>

@@ -81,8 +81,9 @@ test.describe('without JavaScript', () => {
       expect(description).not.toContain(branch.district_ar)
       expect(shareText).not.toContain(branch.district_ar)
     }
-    expect(description).toContain('ثلاثة فروع')
-    expect(shareText).toContain('ثلاثة فروع')
+    expect(store.branches).toHaveLength(4)
+    expect(description).toContain('أربعة فروع')
+    expect(shareText).toContain('أربعة فروع')
   })
 
   test('JSON-LD describes the store and each branch as a GroceryStore, without placeholders', async ({
@@ -98,6 +99,11 @@ test.describe('without JavaScript', () => {
 
     expect(organization.name).toBe(store.name_ar)
     expect(organization.url).toBe(store.website)
+    expect(organization.legalName).toBe('شركة بيارق التوفيق التجارية')
+    expect(organization.vatID).toBe('311062246800003')
+    expect(branches.at(-1).name).toBe(
+      'أسواق بيارق التوفيق التجارية - فرع الحرازات',
+    )
     expect(branches.map((branch) => branch.name)).toEqual(
       store.branches.map(
         (branch) => `${branch.name_ar} - فرع ${branch.district_ar}`,

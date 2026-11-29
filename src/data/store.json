@@ -3,17 +3,39 @@
   "name_en": "Aswaq Bayariq Al Khair",
   "website": "https://ahmedalsoufi14-4r4s.github.io/bayariq-website/",
   "social": "NEEDS-AHMED",
-  "commercialRegistration": "NEEDS-AHMED",
-  "vatNumber": "NEEDS-AHMED",
-  "paymentOnDelivery_ar": "NEEDS-AHMED",
-  "paymentOnDelivery_en": "NEEDS-AHMED",
-  "returnDays": "NEEDS-AHMED",
+  "company_ar": "شركة بيارق التوفيق التجارية",
+  "company_en": "Bayariq Al Tawfiq Trading Company",
+  "commercialRegistration": "7008534708",
+  "vatNumber": "311062246800003",
+  "payment": {
+    "methods": [
+      "cash",
+      "card"
+    ],
+    "changeNotes": [
+      50,
+      100,
+      200,
+      500
+    ]
+  },
+  "returnDays": 3,
   "delivery": {
     "zones": [
-      { "maxKm": 3, "fee": 5 },
-      { "maxKm": 5, "fee": 10 }
+      {
+        "maxKm": 3,
+        "fee": 5,
+        "time_ar": "5 إلى 10 دقائق تقريبًا",
+        "time_en": "about 5 to 10 minutes"
+      },
+      {
+        "maxKm": 5,
+        "fee": 10,
+        "time_ar": "15 دقيقة تقريبًا",
+        "time_en": "about 15 minutes"
+      }
     ],
-    "minimumOrder": 50,
+    "minimumOrder": 20,
     "freeFrom": 200,
     "hours": [
       {
@@ -48,7 +70,9 @@
           "time_en": "24 hours"
         }
       ],
-      "openingHours": ["Mo-Su 00:00-23:59"],
+      "openingHours": [
+        "Mo-Su 00:00-23:59"
+      ],
       "address_ar": "طريق المحاميد، أمام عيادة ابتسامة العائلة، جدة 22624",
       "address_en": "Al Mahamid Road, in front of Family Smile Clinic, Jeddah 22624",
       "mapsUrl": "https://maps.app.goo.gl/Nx1yPExnFx49q86i8",
@@ -80,7 +104,11 @@
           "time_en": "1:30 PM – 2 AM"
         }
       ],
-      "openingHours": ["Sa-Su 05:30-02:00", "Mo-Th 05:30-02:00", "Fr 13:30-02:00"],
+      "openingHours": [
+        "Sa-Su 05:30-02:00",
+        "Mo-Th 05:30-02:00",
+        "Fr 13:30-02:00"
+      ],
       "address_ar": "كيلو 14، العين العزيزية، جدة 22375",
       "address_en": "Kilo 14, Al Ain Al Aziziyah, Jeddah 22375",
       "mapsUrl": "https://maps.app.goo.gl/6kNngoRJ6NRgvMdf7",
@@ -106,7 +134,9 @@
           "time_en": "24 hours"
         }
       ],
-      "openingHours": ["Mo-Su 00:00-23:59"],
+      "openingHours": [
+        "Mo-Su 00:00-23:59"
+      ],
       "address_ar": "حي الكوثر، جدة 22375",
       "address_en": "Al Kawthar District, Jeddah 22375",
       "mapsUrl": "https://maps.app.goo.gl/MKZ32QJumYYQQCve6",
@@ -117,7 +147,7 @@
     },
     {
       "id": "al-harazat",
-      "active": false,
+      "active": true,
       "name_ar": "أسواق بيارق التوفيق التجارية",
       "name_en": "Aswaq Bayariq Al Tawfiq",
       "district_ar": "الحرازات",
@@ -132,7 +162,9 @@
           "time_en": "24 hours"
         }
       ],
-      "openingHours": ["Mo-Su 00:00-23:59"],
+      "openingHours": [
+        "Mo-Su 00:00-23:59"
+      ],
       "address_ar": "الحرازات، مقابل قصر خزام، جدة 22394",
       "address_en": "Al Harazat, opposite Khuzam Palace, Jeddah 22394",
       "mapsUrl": "https://maps.app.goo.gl/Xwnk4RJBQj9dhRXC9",

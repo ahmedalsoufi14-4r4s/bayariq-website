@@ -1,15 +1,13 @@
+import { getDeliveryAlternative } from '../src/lib/branchChoice.js'
 import { fillIn } from '../src/lib/text.js'
-import {
-  branchLabel,
-  hiddenBranches,
-  openSite,
-  store,
-  texts,
-} from './helpers.js'
+import { branchLabel, chooseBranch, openSite, store, texts } from './helpers.js'
 import { expect, test } from './test.js'
 
 const t = texts.ar
-const [mahamid, kilo14, hamdaniyah] = store.branches
+const [mahamid, kilo14, hamdaniyah, harazat] = store.branches
+// The family's words when delivery is asked for from Al Harazat.
+const PICKUP_ONLY_MESSAGE =
+  'التوصيل غير متاح من هذا الفرع حاليًا، وسيتوفر قريبًا. يمكنك الاستلام من الفرع أو اختيار فرع آخر للتوصيل.'
 
 function chooser(page) {
   return page.getByRole('dialog', { name: t.chooser.title })
@@ -34,13 +32,15 @@ test.describe('on a first visit', () => {
     await expect(confirm).toBeDisabled()
     await expect(dialog.getByText(t.chooser.chooseHint)).toBeVisible()
 
-    // Every active branch, and never the hidden one.
-    await expect(dialog.locator('input[name="branch"]')).toHaveCount(
-      store.branches.length,
-    )
-    for (const hidden of hiddenBranches) {
-      await expect(dialog.getByText(hidden.district_ar)).toHaveCount(0)
-    }
+    // Every branch, for delivery too: Al Harazat says it is pickup only.
+    await expect(dialog.locator('input[name="branch"]')).toHaveCount(4)
+    await expect(
+      dialog
+        .locator('label')
+        .filter({ hasText: branchLabel(harazat) })
+        .getByText(t.pickupOnly.badge),
+    ).toBeVisible()
+    await expect(dialog.getByText(t.pickupOnly.badge)).toHaveCount(1)
 
     await dialog.getByRole('radio', { name: t.chooser.pickup }).check()
     await dialog
@@ -143,6 +143,98 @@ test('the bar shows the saved choice, and a new choice reaches the cart', async 
     form.getByRole('radio', { name: t.order.message.pickup }),
   ).toBeChecked()
   await expect(form).toContainText(branchLabel(hamdaniyah))
+})
+
+test('delivery from Al Harazat shows the store message, with one tap to pickup or to the nearest branch that delivers', async ({
+  page,
+}) => {
+  expect(harazat.id).toBe('al-harazat')
+  const alternative = getDeliveryAlternative({
+    branch: harazat,
+    place: null,
+    branches: store.branches,
+    delivery: store.delivery,
+  })
+  expect(alternative).toBe(mahamid)
+
+  await page.goto('./')
+  await branchBarButton(page).click()
+  const dialog = chooser(page)
+  const confirm = dialog.getByRole('button', { name: t.chooser.confirm })
+  const harazatRadio = dialog.getByRole('radio', {
+    name: new RegExp(branchLabel(harazat)),
+  })
+  await dialog.getByRole('radio', { name: t.chooser.delivery }).check()
+  await harazatRadio.check()
+  await expect(dialog.getByText(PICKUP_ONLY_MESSAGE)).toBeVisible()
+  await expect(confirm).toBeDisabled()
+  await expect(dialog.getByText(t.chooser.pickupOnlyHint)).toBeVisible()
+
+  // One tap: delivery from the nearest branch that delivers.
+  await dialog
+    .getByRole('button', {
+      name: fillIn(t.pickupOnly.deliverFrom, { branch: branchLabel(mahamid) }),
+    })
+    .click()
+  await expect(
+    dialog.getByRole('radio', { name: new RegExp(branchLabel(mahamid)) }),
+  ).toBeChecked()
+  await expect(dialog.getByText(PICKUP_ONLY_MESSAGE)).toHaveCount(0)
+  await expect(confirm).toBeEnabled()
+
+  // One tap: pickup from Al Harazat.
+  await harazatRadio.check()
+  await dialog.getByRole('button', { name: t.pickupOnly.pickup }).click()
+  await expect(
+    dialog.getByRole('radio', { name: t.chooser.pickup }),
+  ).toBeChecked()
+  await expect(harazatRadio).toBeChecked()
+  await confirm.click()
+  await expect(branchBarButton(page)).toContainText(
+    fillIn(t.branchBar.pickup, {
+      branch: fillIn(t.contact.branch, { district: harazat.district_ar }),
+    }),
+  )
+})
+
+test.describe('with pickup from Al Harazat chosen', () => {
+  test.beforeEach(async ({ page }) => {
+    await chooseBranch(page, 'pickup', 'al-harazat')
+  })
+
+  test('asking for delivery in the cart shows the message, and pickup or the nearest delivering branch is one tap away', async ({
+    page,
+  }) => {
+    await page.goto('./#/cart')
+    const form = page.getByRole('form', { name: t.order.title })
+    await expect(form).toContainText(branchLabel(harazat))
+    const delivery = form.getByRole('radio', {
+      name: t.order.message.delivery,
+    })
+    const pickup = form.getByRole('radio', { name: t.order.message.pickup })
+    await expect(pickup).toBeChecked()
+
+    await delivery.check()
+    await expect(form.getByText(PICKUP_ONLY_MESSAGE)).toBeVisible()
+    await form.getByRole('button', { name: t.pickupOnly.pickup }).click()
+    await expect(pickup).toBeChecked()
+    await expect(form.getByText(PICKUP_ONLY_MESSAGE)).toHaveCount(0)
+
+    await delivery.check()
+    await form
+      .getByRole('button', {
+        name: fillIn(t.pickupOnly.deliverFrom, {
+          branch: branchLabel(mahamid),
+        }),
+      })
+      .click()
+    await expect(delivery).toBeChecked()
+    await expect(form).toContainText(branchLabel(mahamid))
+    await expect(form.getByText(PICKUP_ONLY_MESSAGE)).toHaveCount(0)
+    await expect(branchBarButton(page)).toContainText(
+      fillIn(t.branchBar.delivery, { branch: branchLabel(mahamid) }),
+    )
+  })
 })
 
 test('a saved choice of a branch that no longer exists is asked again', async ({
