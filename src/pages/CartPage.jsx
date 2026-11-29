@@ -1,16 +1,22 @@
+import { useBranchChoice } from '../branch/BranchChoiceContext.js'
+import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useCart } from '../cart/CartContext.js'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import EmptyState from '../components/EmptyState.jsx'
-import { CartIcon } from '../components/Icons.jsx'
+import { AlertIcon, CartIcon } from '../components/Icons.jsx'
 import OrderForm from '../components/OrderForm.jsx'
 import PageTitle from '../components/PageTitle.jsx'
 import ProductImage from '../components/ProductImage.jsx'
 import ProductName from '../components/ProductName.jsx'
 import QuantityStepper from '../components/QuantityStepper.jsx'
 import ReorderCard from '../components/ReorderCard.jsx'
-import { BUTTON_MAIN, TEXT_BUTTON } from '../components/styles.js'
+import {
+  BUTTON_MAIN,
+  BUTTON_OUTLINE,
+  TEXT_BUTTON,
+} from '../components/styles.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
-import { formatPrice } from '../lib/price.js'
+import { formatPrice, formatProductPrice } from '../lib/price.js'
 import { productHash } from '../lib/routes.js'
 import { fillIn } from '../lib/text.js'
 import { useLoadCategories } from '../products/useLoadCategories.js'
@@ -22,8 +28,9 @@ const TEXTAREA =
   'mt-1 w-full rounded-xl border border-line bg-surface px-3 py-2.5 transition duration-200 ease-out hover:border-muted focus:border-main-ink focus:ring-4 focus:ring-main-ink/15'
 
 // One product in the cart: its picture and name (both lead to its page), the unit and the price
-// for this quantity, the − quantity + buttons, and Remove.
-function CartLine({ product, quantity }) {
+// for this quantity, the − quantity + buttons, and Remove. A product the chosen branch does not
+// sell says so instead of a price (an icon and text, never color alone), next to Remove.
+function CartLine({ product, quantity, isAvailable }) {
   const { t } = useLanguage()
   const { changeQuantity, remove } = useCart()
 
@@ -49,12 +56,18 @@ function CartLine({ product, quantity }) {
             <ProductName product={product} />
           </Link>
         </p>
-        <p className="text-sm text-muted">
-          {t.products.units[product.unit]} ·{' '}
-          {product.price === null
-            ? t.products.priceOnRequest
-            : formatPrice(product.price, t.currency)}
-        </p>
+        {isAvailable ? (
+          <p className="text-sm text-muted">
+            {/* A price per kilo already says "للكيلو": no unit before it. */}
+            {product.unit !== 'kg' && `${t.products.units[product.unit]} · `}
+            {formatProductPrice(product, t)}
+          </p>
+        ) : (
+          <p className="flex items-center gap-1.5 text-sm font-bold">
+            <AlertIcon className="size-4 shrink-0" />
+            {t.cart.unavailable.badge}
+          </p>
+        )}
         <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
           <QuantityStepper
             product={product}
@@ -62,7 +75,7 @@ function CartLine({ product, quantity }) {
             onChange={(next) => changeQuantity(product, next)}
             look="outline"
           />
-          {product.price !== null && (
+          {isAvailable && product.price !== null && (
             <p
               key={quantity}
               className="font-bold text-main-ink motion-safe:animate-roll"
@@ -89,7 +102,17 @@ function CartLine({ product, quantity }) {
 // the categories of the cart's products, so a cart saved days ago shows today's prices.
 function CartPage() {
   const { t } = useLanguage()
-  const { lines, count, extraItems, setExtraItems, clear } = useCart()
+  const {
+    lines,
+    count,
+    extraItems,
+    setExtraItems,
+    clear,
+    hasUnavailable,
+    removeUnavailable,
+  } = useCart()
+  const { branch } = useBranchChoice()
+  const branchLabel = useBranchLabel()
   useLoadCategories(lines.map((line) => line.product.category))
   usePageTitle(t.cart.title)
 
@@ -113,15 +136,36 @@ function CartPage() {
               </Link>
             </EmptyState>
           ) : (
-            <ul className="divide-y divide-line rounded-2xl bg-surface px-4 shadow-sm ring-1 ring-line">
-              {lines.map(({ product, quantity }) => (
-                <CartLine
-                  key={product.id}
-                  product={product}
-                  quantity={quantity}
-                />
-              ))}
-            </ul>
+            <>
+              {/* After a change of branch: what it does not sell, and one tap to take it out. */}
+              {hasUnavailable && branch && (
+                <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-4 text-sm">
+                  <p className="flex flex-1 items-start gap-2">
+                    <AlertIcon className="mt-0.5 size-5 shrink-0 text-main-ink" />
+                    {fillIn(t.cart.unavailable.note, {
+                      branch: branchLabel(branch),
+                    })}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={removeUnavailable}
+                    className={`${BUTTON_OUTLINE} min-h-11 px-4`}
+                  >
+                    {t.cart.unavailable.removeAll}
+                  </button>
+                </div>
+              )}
+              <ul className="divide-y divide-line rounded-2xl bg-surface px-4 shadow-sm ring-1 ring-line">
+                {lines.map(({ product, quantity, isAvailable }) => (
+                  <CartLine
+                    key={product.id}
+                    product={product}
+                    quantity={quantity}
+                    isAvailable={isAvailable}
+                  />
+                ))}
+              </ul>
+            </>
           )}
 
           <div>

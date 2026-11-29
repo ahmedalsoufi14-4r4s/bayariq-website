@@ -40,6 +40,7 @@ export function getMapEmbedUrl(branch, language) {
 // Says why "Send order" cannot be used yet, as a key of the "order" texts,
 // or null when the order is ready to go to the chosen branch.
 // isPickupOnly is true when delivery is asked for from a branch that does not deliver,
+// hasUnavailable when the cart holds products the chosen branch does not sell,
 // isBelowMinimum when delivery is chosen and the order is below the delivery minimum,
 // and isOutsideArea when delivery is chosen and the customer's location is too far away.
 export function getSendHintKey({
@@ -47,6 +48,7 @@ export function getSendHintKey({
   branch,
   hasOrder,
   isPickupOnly = false,
+  hasUnavailable = false,
   isBelowMinimum = false,
   isOutsideArea = false,
 }) {
@@ -55,6 +57,7 @@ export function getSendHintKey({
   if (!branch) return 'chooseBranch'
   if (!takesWhatsAppOrders(branch)) return 'branchWhatsappComingSoon'
   if (isPickupOnly) return 'pickupOnlyHint'
+  if (hasUnavailable) return 'unavailableHint'
   if (isBelowMinimum) return 'belowMinimumHint'
   if (isOutsideArea) return 'outsideAreaHint'
   return null

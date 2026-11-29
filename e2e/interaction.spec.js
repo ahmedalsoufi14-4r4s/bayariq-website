@@ -381,5 +381,7 @@ test('visitors who ask for less motion get still cards that only glow', async ({
 })
 
 test('the categories in the menu are the ones of categories.json', () => {
-  expect(categories.length).toBe(18)
+  // 18, and the catch-all "منتجات متنوعة" for products no rule could place.
+  expect(categories.length).toBe(19)
+  expect(categories.at(-1).id).toBe('other')
 })

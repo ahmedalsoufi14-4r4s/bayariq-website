@@ -51,7 +51,16 @@ describe('getFavoriteProducts', () => {
     const todaysMilk = { ...milk, price: 7 }
     const gone = { ...milk, id: 'gone' }
     expect(
-      getFavoriteProducts([milk, gone, rice], { dairy: [todaysMilk] }),
+      getFavoriteProducts([milk, gone, rice], { dairy: [todaysMilk] }).products,
     ).toEqual([todaysMilk, rice])
+  })
+
+  it('shows the price of the chosen branch, and sets apart what it does not sell', () => {
+    const milkInTwo = { ...milk, prices: { 'kilo-14': 7, 'al-harazat': 7.5 } }
+    const riceInOne = { ...rice, prices: { 'kilo-14': 30 } }
+    const loaded = { dairy: [milkInTwo], 'tea-coffee': [riceInOne] }
+    const inHarazat = getFavoriteProducts([milk, rice], loaded, 'al-harazat')
+    expect(inHarazat.products).toEqual([{ ...milkInTwo, price: 7.5 }])
+    expect(inHarazat.unavailable.map((product) => product.id)).toEqual(['2'])
   })
 })

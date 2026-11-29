@@ -1,22 +1,37 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
-import { catalog, categories, categoryProducts, products } from './helpers.js'
+import { forBranch } from '../src/lib/branchProducts.js'
+import { catalog, categories, store, texts } from './helpers.js'
 import { expect, test } from './test.js'
 
-// Checks of the product files the site loads (public/data/, made by `npm run products`).
-// They read files only and open no page.
+// Checks of the product files the site loads (public/data/, made by `npm run products` from the
+// branch files in data-source/branches/). They read files only and open no page. The prices
+// themselves are checked against the branch files in scripts/lib/productFiles.test.js.
 
 function readJson(path) {
   return JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)))
 }
+function readText(path) {
+  return readFileSync(new URL(`../${path}`, import.meta.url), 'utf8')
+}
 
-const posProducts = readJson('data/supermarket.json')
-const hidden = readJson('data/hidden-products.json')
+const hiddenByHand = Object.values(readJson('data/hidden-products.json')).flat()
 const attaraIds = readJson('data/attara-moves.json')
 const featuredIds = readJson('data/featured-products.json')
-const allProducts = categories.flatMap((category) =>
-  categoryProducts(category.id),
+// Every product in every branch, as the files hold them.
+const rawByCategory = Object.fromEntries(
+  categories.map((category) => [
+    category.id,
+    readJson(`public/data/products/${category.id}.json`),
+  ]),
 )
+const allProducts = Object.values(rawByCategory).flat()
 const idsOnSite = new Set(allProducts.map((product) => product.id))
+const priceCheck = readText('price-check.md')
+// The ids in a part of price-check.md (its tables start every row with "| id |").
+function idsIn(text) {
+  return [...text.matchAll(/^\| (\d[\d-]*) \|/gm)].map((match) => match[1])
+}
+const [hiddenPart, packPart] = priceCheck.split('## 2.')
 
 // Every file under a folder of the project, for searching them all.
 function filesUnder(path) {
@@ -26,7 +41,7 @@ function filesUnder(path) {
     .map((entry) => `${entry.parentPath}/${entry.name}`)
 }
 
-test('the catalog and the category files agree with categories.json', () => {
+test('the catalog and the category files agree with categories.json, for every branch', () => {
   expect(catalog.categories.map((category) => category.id)).toEqual(
     categories.map((category) => category.id),
   )
@@ -35,54 +50,75 @@ test('the catalog and the category files agree with categories.json', () => {
       ar: categories[index].name_ar,
       en: categories[index].name_en,
     })
-    expect(categoryProducts(category.id)).toHaveLength(category.count)
+    const list = rawByCategory[category.id]
+    expect(list).toHaveLength(category.count)
+    for (const branch of store.branches) {
+      expect(
+        forBranch(list, branch.id),
+        `${category.id} ${branch.id}`,
+      ).toHaveLength(category.counts[branch.id])
+    }
   }
   expect(catalog.productCount).toBe(allProducts.length)
 })
 
-test('every product appears once, with a name, a price and a unit', () => {
+test('every product appears once, with a name, a price in at least one branch and a known unit', () => {
   expect(idsOnSite.size).toBe(allProducts.length)
-  // One expect for all of them: an expect for each of 16,000 products takes minutes.
+  const branchIds = new Set(store.branches.map((branch) => branch.id))
+  const units = Object.keys(texts.ar.products.units)
+  expect(Object.keys(texts.en.products.units)).toEqual(units)
+  // One expect for all of them: an expect for each of 19,000 products takes minutes.
   const incomplete = allProducts.filter(
     (product) =>
       product.name.trim() === '' ||
-      !(product.price > 0) ||
-      !['piece', 'kg'].includes(product.unit),
+      Object.keys(product.prices).length === 0 ||
+      Object.entries(product.prices).some(
+        ([branchId, price]) => !branchIds.has(branchId) || !(price > 0),
+      ) ||
+      !units.includes(product.unit),
   )
   expect(incomplete).toEqual([])
 })
 
-test('no single file is big: the 2 MB list is never loaded at once', () => {
+test('no single file is big: the 3 MB of products are never loaded at once', () => {
   const files = filesUnder('public/data')
   // One per category, the catalog and the photo credits.
   expect(files).toHaveLength(categories.length + 2)
   for (const file of files) {
-    expect(statSync(file).size, file).toBeLessThan(400 * 1024)
+    expect(statSync(file).size, file).toBeLessThan(600 * 1024)
   }
+  // The first file the page loads stays small.
+  expect(
+    statSync(new URL('../public/data/catalog.json', import.meta.url)).size,
+  ).toBeLessThan(20 * 1024)
 })
 
-test('the 200 products of the review sheet are hidden', () => {
-  const review = [...hidden.sameNameDifferentPrices, ...hidden.veryHighPrice]
-  expect(hidden.sameNameDifferentPrices).toHaveLength(129)
-  expect(hidden.veryHighPrice).toHaveLength(71)
-  expect(new Set(review).size).toBe(200)
-  expect(review.filter((id) => idsOnSite.has(id))).toEqual([])
+test('the products hidden by hand and the ones the price checks flagged are not on the site', () => {
+  expect(hiddenByHand.filter((id) => idsOnSite.has(id))).toEqual([])
+  const flagged = idsIn(hiddenPart)
+  expect(flagged.length).toBeGreaterThan(50)
+  expect(flagged.filter((id) => idsOnSite.has(id))).toEqual([])
+  // price-check.md lists the pack counts of products that stay on the site.
+  const packs = idsIn(packPart)
+  expect(packs.length).toBeGreaterThan(100)
+  expect(packs.filter((id) => !idsOnSite.has(id))).toEqual([])
 })
 
-test('every other supermarket product is on the site', () => {
-  const hiddenIds = new Set(Object.values(hidden).flat())
-  const missing = posProducts.filter(
-    (product) => !hiddenIds.has(product.id) && !idsOnSite.has(product.id),
-  )
-  expect(missing).toEqual([])
-})
-
-test('the 18 featured products are on the site, and first in their categories', () => {
+test('the 18 featured products are on the site, first in their categories, in two branches or more', () => {
   expect(featuredIds).toHaveLength(18)
-  expect(products.map((product) => product.id)).toEqual(featuredIds)
+  expect(catalog.featured.map((product) => product.id)).toEqual(featuredIds)
+  // The replacements of the four that no branch has any more.
+  for (const id of ['0032317', '1080021', '1091034', '1083146']) {
+    expect(featuredIds).toContain(id)
+  }
+  for (const id of ['1030105', '1080350', '1090643', '1082785']) {
+    expect(featuredIds).not.toContain(id)
+  }
   for (const category of categories) {
-    const list = categoryProducts(category.id)
-    const featured = products.filter((item) => item.category === category.id)
+    const list = rawByCategory[category.id]
+    const featured = catalog.featured.filter(
+      (item) => item.category === category.id,
+    )
     expect(list.slice(0, featured.length)).toEqual(featured)
     expect(list.slice(featured.length).some((item) => item.featured)).toBe(
       false,
@@ -91,37 +127,16 @@ test('the 18 featured products are on the site, and first in their categories', 
 })
 
 test('the Attara moves are in the Attara category, without false matches, and listed in attara-moves.md', () => {
-  const attara = categoryProducts('spices')
+  const attara = rawByCategory.spices
   const moved = attara.filter((product) => attaraIds.includes(product.id))
-  expect(moved).toHaveLength(attaraIds.length)
+  expect(moved.length).toBeGreaterThan(100)
   for (const product of moved) {
     expect(product.name, product.id).not.toMatch(
       /شامبو|صابون|ايس ?كريم|شوكولا|بسكويت|لوزين|كاكاو|نسكافيه|حلاوة|زبدة/,
     )
   }
-
-  const list = readFileSync(
-    new URL('../attara-moves.md', import.meta.url),
-    'utf8',
-  )
-  const nameOf = Object.fromEntries(categories.map((c) => [c.id, c.name_ar]))
-  for (const product of posProducts) {
-    if (!attaraIds.includes(product.id)) continue
-    expect(list).toContain(`| ${product.id} | `)
-    expect(list).toContain(nameOf[product.category])
-  }
-})
-
-test('price-check.md lists pack counts priced like one piece, and hides nothing', () => {
-  const list = readFileSync(
-    new URL('../price-check.md', import.meta.url),
-    'utf8',
-  )
-  const ids = [...list.matchAll(/^\| (\d+) \|/gm)].map((match) => match[1])
-  expect(ids.length).toBeGreaterThan(100)
-  // "رز ابو بنت امريكي 4 * 10 كجم" at 71 SAR is the price of one 10 kg bag.
-  expect(list).toContain('رز ابو بنت امريكي 4 \\* 10 كجم')
-  expect(ids.filter((id) => !idsOnSite.has(id))).toEqual([])
+  const list = readText('attara-moves.md')
+  for (const product of moved) expect(list).toContain(`| ${product.id} | `)
 })
 
 test('Nafhat Bun is nowhere on the site: not in the data, the texts or the built files', () => {

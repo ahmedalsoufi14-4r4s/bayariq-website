@@ -1,7 +1,7 @@
 import { useCart } from '../cart/CartContext.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { getSize } from '../lib/catalog.js'
-import { formatPrice } from '../lib/price.js'
+import { formatProductPrice } from '../lib/price.js'
 import { productHash } from '../lib/routes.js'
 import Link from '../router/Link.jsx'
 import FavoriteButton from './FavoriteButton.jsx'
@@ -49,9 +49,7 @@ function ProductCard({ product, eager = false }) {
           {getSize(product.name) ?? t.products.units[product.unit]}
         </p>
         <p className="mt-auto pt-1 font-bold text-main-ink">
-          {product.price === null
-            ? t.products.priceOnRequest
-            : formatPrice(product.price, t.currency)}
+          {formatProductPrice(product, t)}
         </p>
         {/* The row keeps its 44px height, so the card does not grow when the stepper shows.
             group/add is a named group: the plus turns only when the button itself is hovered. */}

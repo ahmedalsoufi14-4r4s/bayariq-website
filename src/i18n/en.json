@@ -120,11 +120,18 @@
     "copied": "Product link copied.",
     "failed": "We couldn’t copy the link.",
     "similar": "Similar products",
-    "vat": "Price includes VAT.",
+    "vat": "Price includes 15% VAT.",
     "inCart": "In your cart: {count}",
     "toCart": "Go to cart",
     "size": "Size",
-    "brand": "Brand"
+    "brand": "Brand",
+    "unavailable": {
+      "title": "Not available in this branch",
+      "text": "This product is not available at {branch} right now. You can find it at:",
+      "none": "This product is not available in any branch right now.",
+      "change": "Change branch",
+      "pricesTitle": "Price in each branch"
+    }
   },
   "notFound": {
     "title": "Page not found",
@@ -135,7 +142,8 @@
     "title": "Favorites",
     "add": "Add to favorites",
     "remove": "Remove from favorites",
-    "empty": "No favorites yet. Tap the heart on any product to find it here."
+    "empty": "No favorites yet. Tap the heart on any product to find it here.",
+    "unavailable": "Not available in this branch: {count}"
   },
   "reorder": {
     "title": "Your last order",
@@ -182,9 +190,30 @@
     "unit": "Unit",
     "units": {
       "piece": "piece",
-      "kg": "kg"
+      "kg": "kg",
+      "bag": "bag",
+      "bundle": "bundle",
+      "box": "box",
+      "gallon": "gallon",
+      "roll": "roll",
+      "card": "card",
+      "pack": "pack",
+      "carton": "carton",
+      "packet": "packet",
+      "dozen": "dozen",
+      "set": "set",
+      "bale": "bale",
+      "tin": "tin",
+      "bucket": "bucket",
+      "tray": "tray",
+      "strip": "strip",
+      "halfTray": "half tray",
+      "sack": "sack",
+      "sachet": "sachet"
     },
-    "price": "Price"
+    "price": "Price",
+    "perKg": "per kg",
+    "priceFrom": "from {price}"
   },
   "currency": "SAR",
   "cart": {
@@ -212,7 +241,13 @@
     "untilFree": "{missing} more for free delivery",
     "freeDelivery": "Your delivery is free",
     "freeDeliveryProgress": "Progress toward free delivery",
-    "vatIncluded": "Prices include VAT"
+    "vatIncluded": "Prices include 15% VAT",
+    "unavailable": {
+      "badge": "Not available in this branch",
+      "note": "Some products in your cart are not available at {branch}, and are not in the total.",
+      "removeAll": "Remove the unavailable products",
+      "hint": "Remove the products this branch does not have to send the order, or choose another branch."
+    }
   },
   "order": {
     "extraItems": "Items not on the list",
@@ -276,12 +311,14 @@
       "payment": "Payment:",
       "card": "card",
       "cashExact": "cash, exact amount",
-      "cashChange": "cash, needs change for {note} SAR"
+      "cashChange": "cash, needs change for {note} SAR",
+      "vatIncluded": "(15% VAT included)"
     },
     "belowMinimumHint": "Your order is below the delivery minimum. Add products, or choose pickup at the branch.",
     "noBranch": "No branch chosen yet",
     "chooseBranchButton": "Choose a branch",
-    "pickupOnlyHint": "This branch is pickup only for now. Choose pickup, or another branch for delivery."
+    "pickupOnlyHint": "This branch is pickup only for now. Choose pickup, or another branch for delivery.",
+    "unavailableHint": "Remove the products this branch does not have to send the order, or choose another branch."
   },
   "payment": {
     "title": "Payment on delivery or pickup",

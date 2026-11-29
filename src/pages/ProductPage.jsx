@@ -1,8 +1,11 @@
 import { useState } from 'react'
+import { useBranchChoice } from '../branch/BranchChoiceContext.js'
+import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useCart } from '../cart/CartContext.js'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import FavoriteButton from '../components/FavoriteButton.jsx'
 import {
+  AlertIcon,
   CartIcon,
   CheckIcon,
   PlusIcon,
@@ -21,11 +24,14 @@ import {
   TEXT_BUTTON,
 } from '../components/styles.js'
 import categories from '../data/categories.json'
+import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
+import { getBranchesWith } from '../lib/branchProducts.js'
 import { findSimilar, getBrand, getSize } from '../lib/catalog.js'
-import { formatPrice } from '../lib/price.js'
+import { formatPrice, formatProductPrice } from '../lib/price.js'
 import { categoryHash } from '../lib/routes.js'
 import { fillIn } from '../lib/text.js'
+import { useProducts } from '../products/ProductsContext.js'
 import { useCategoryProducts } from '../products/useCategoryProducts.js'
 import { useProduct } from '../products/useProduct.js'
 import Link from '../router/Link.jsx'
@@ -105,7 +111,54 @@ function SimilarProducts({ product }) {
   )
 }
 
-function ProductDetails({ product }) {
+// The chosen branch does not sell this product: says so (an icon and text, never color alone),
+// lists the branches that do with their prices, and offers to change the branch.
+function NotInBranch({ product }) {
+  const { t } = useLanguage()
+  const { branch, openChooser } = useBranchChoice()
+  const branchLabel = useBranchLabel()
+  const texts = t.productPage.unavailable
+  const sellers = getBranchesWith(product, store.branches)
+
+  return (
+    <div className="space-y-3 rounded-2xl border border-line bg-surface p-4">
+      <p className="flex items-center gap-2 text-lg font-bold">
+        <AlertIcon className="size-6 shrink-0 text-main-ink" />
+        {texts.title}
+      </p>
+      {sellers.length === 0 ? (
+        <p>{texts.none}</p>
+      ) : (
+        <>
+          <p>{fillIn(texts.text, { branch: branchLabel(branch) })}</p>
+          <ul className="space-y-1">
+            {sellers.map(({ branch: seller, price }) => (
+              <li key={seller.id} className="flex justify-between gap-4">
+                <span>{branchLabel(seller)}</span>
+                <span className="font-bold text-main-ink">
+                  {formatPrice(price, t.currency)}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <button
+        type="button"
+        onClick={openChooser}
+        className={`${BUTTON_OUTLINE} min-h-11 px-4`}
+      >
+        {texts.change}
+      </button>
+    </div>
+  )
+}
+
+// product holds every branch's prices; the details show it as the chosen branch sells it.
+function ProductDetails({ product: anyBranch }) {
+  const { inBranch } = useProducts()
+  const inChosenBranch = inBranch(anyBranch)
+  const product = inChosenBranch ?? anyBranch
   const { t, localize } = useLanguage()
   const { add, getQuantity } = useCart()
   const [amount, setAmount] = useState(1)
@@ -165,7 +218,7 @@ function ProductDetails({ product }) {
             )}
             <div className="flex gap-2">
               <dt className="text-muted">{t.products.unit}:</dt>
-              <dd>{t.products.units[product.unit]}</dd>
+              <dd>{t.products.units[product.unit] ?? product.unit}</dd>
             </div>
             {category && (
               <div className="flex gap-2">
@@ -182,35 +235,39 @@ function ProductDetails({ product }) {
             )}
           </dl>
 
-          <div>
-            <p className="text-3xl font-bold text-main-ink">
-              {product.price === null
-                ? t.products.priceOnRequest
-                : formatPrice(product.price, t.currency)}
-            </p>
-            {product.price !== null && (
-              <p className="mt-1 text-sm text-muted">{t.productPage.vat}</p>
-            )}
-          </div>
+          {inChosenBranch ? (
+            <div>
+              <p className="text-3xl font-bold text-main-ink">
+                {formatProductPrice(product, t)}
+              </p>
+              {product.price !== null && (
+                <p className="mt-1 text-sm text-muted">{t.productPage.vat}</p>
+              )}
+            </div>
+          ) : (
+            <NotInBranch product={product} />
+          )}
 
           {/* How many to add, then the one red button of the page. */}
-          <div className="flex flex-wrap items-center gap-3">
-            <QuantityStepper
-              product={product}
-              quantity={amount}
-              onChange={setAmount}
-              look="outline"
-              min={1}
-            />
-            <button
-              type="button"
-              onClick={addToCart}
-              className={`${BUTTON_ACCENT} min-h-12 flex-1 px-6 py-3`}
-            >
-              <PlusIcon className="size-5" />
-              {t.cart.add}
-            </button>
-          </div>
+          {inChosenBranch && (
+            <div className="flex flex-wrap items-center gap-3">
+              <QuantityStepper
+                product={product}
+                quantity={amount}
+                onChange={setAmount}
+                look="outline"
+                min={1}
+              />
+              <button
+                type="button"
+                onClick={addToCart}
+                className={`${BUTTON_ACCENT} min-h-12 flex-1 px-6 py-3`}
+              >
+                <PlusIcon className="size-5" />
+                {t.cart.add}
+              </button>
+            </div>
+          )}
           {/* A small confirmation that slides in again after each Add to cart (a new key). */}
           {inCart > 0 && (
             <p

@@ -22,6 +22,7 @@ const labels = {
   location: 'My location on the map:',
   time: 'Preferred time:',
   notes: 'Notes:',
+  vatIncluded: '(15% VAT included)',
   payment: 'Payment:',
   card: 'card',
   cashExact: 'cash, exact amount',
@@ -81,7 +82,7 @@ describe('buildOrderMessage', () => {
         'Other items not on the list:',
         'Toothpaste',
         '',
-        'Estimated total: 9 SAR (priced items only)',
+        'Estimated total: 9 SAR (15% VAT included) (priced items only)',
         '',
         'Branch: Kilo 14 branch',
         'Name: Sara',
@@ -153,6 +154,25 @@ describe('buildOrderMessage', () => {
 
     expect(message).not.toContain('Items:')
     expect(message).toContain('Other items not on the list:\nToothpaste')
+  })
+})
+
+describe('buildOrderMessage: VAT', () => {
+  it('says next to the total, in Arabic, that the prices include 15% VAT', () => {
+    const message = buildOrderMessage({
+      lines: [{ product: { ...milk, price: 16.5 }, quantity: 2 }],
+      extraItems: '',
+      customer: shortCustomer,
+      branch: 'فرع كيلو 14',
+      delivery: null,
+      language: 'ar',
+      labels: ar.order.message,
+      units: ar.products.units,
+      currency: ar.currency,
+    })
+    expect(message.split('\n')).toContain(
+      'الإجمالي التقريبي: 33 ر.س (شامل ضريبة القيمة المضافة 15%)',
+    )
   })
 })
 

@@ -2,8 +2,10 @@ dist
 package-lock.json
 CLAUDE.md
 
-# Data files and the lists that scripts write (npm run products, npm run price-check).
+# Data files, the branch files from the POS (kept exactly as they came), and the lists that
+# npm run products writes.
 data
+data-source
 extras
 public/data
 attara-moves.md

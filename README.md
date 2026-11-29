@@ -1,6 +1,6 @@
 # أسواق بيارق الخير الاقتصادية · Aswaq Bayariq Al Khair
 
-The online supermarket of a neighborhood store with four branches in Jeddah: Al Mahamid, Kilo 14, Al Hamdaniyah and Al Harazat (Bayariq Al Tawfiq, pickup only for now). Customers browse categories, search and filter about 16,000 products, keep favorites, choose delivery or pickup and their branch, and send their order to that branch on WhatsApp.
+The online supermarket of a neighborhood store with four branches in Jeddah: Al Mahamid, Kilo 14, Al Hamdaniyah and Al Harazat (Bayariq Al Tawfiq, pickup only for now). Customers browse categories, search and filter about 19,000 products (each branch shows its own items and prices), keep favorites, choose delivery or pickup and their branch, and send their order to that branch on WhatsApp.
 
 **Live site: [ahmedalsoufi14-4r4s.github.io/bayariq-website](https://ahmedalsoufi14-4r4s.github.io/bayariq-website/)**
 
@@ -16,7 +16,7 @@ The online supermarket of a neighborhood store with four branches in Jeddah: Al 
 - A real store layout with its own pages (hash addresses, so the back button works): home, categories, search results, product pages, the cart, favorites, the branches, and pages for delivery, returns and exchange, privacy and contact. Each page has its own title.
 - A supermarket header: a delivery strip on top, a big search bar with live suggestions (photo, name and price, keyboard friendly), a Categories panel, favorites, and the cart with its count and total. On phones a bottom bar holds Home, Categories, Search and the cart.
 - On the first visit a dialog asks for delivery or pickup and the branch; "use my location" (optional) suggests the nearest branch that delivers. The choice shows under the header and can be changed at any time.
-- About 16,000 products in 18 categories, from the shop's POS system, loaded one category at a time. The search ignores Arabic letter variants (أ إ آ, ة, ى) and diacritics, and understands common English words.
+- About 19,000 products in 19 categories, from the POS stock report of each branch (Al Mahamid about 6,500, Kilo 14 11,500, Al Hamdaniyah 8,800, Al Harazat 8,600), loaded one category at a time. Each branch shows only what it has in stock, at its own price; prices include 15% VAT. A product the chosen branch does not sell says so and lists the branches that have it, and the cart follows a change of branch. The search ignores Arabic letter variants (أ إ آ, ة, ى) and diacritics, and understands common English words.
 - Category pages with a brand filter (brands read from the start of the product names), price ranges, sorting (featured and photos first, price both ways, name), the count and "show more". Product pages with a big picture, the size and brand read from the name, a quantity stepper, Add to cart, a heart, a share button and similar products.
 - Product cards with a small round "+" that becomes a "− qty +" stepper. Products without a photo show a light grey drawing of what their name says (a sack for rice, a mug for tea), never something misleading.
 - Favorites, and "order your last order again".
@@ -53,8 +53,7 @@ npm run dev        # http://localhost:5173/bayariq-website/
 | `npm test`             | Runs the unit tests (routes, cart, WhatsApp message, payment, branch choice, delivery, Arabic search, brands and sorting, favorites, JSON-LD, chat).                        |
 | `npm run check`        | Builds the site and runs the Playwright checks in Arabic and English at 360 px and 1280 px.                                                                                 |
 | `npm run images`       | Remakes the logo files (from `photos/logo.png`), the photos (from `photos/`), the share image, the iPhone icon and the README screenshots (`-- --screenshots`: only those). |
-| `npm run products`     | Remakes the product files in `public/data/` and `attara-moves.md` from the POS data in `data/`.                                                                             |
-| `npm run price-check`  | Remakes `price-check.md`: names with a pack count and a price that looks like one piece.                                                                                    |
+| `npm run products`     | Remakes the product files in `public/data/`, `attara-moves.md` and `price-check.md` from the branch files in `data-source/branches/`.                                       |
 
 The first `npm run check` needs Chromium: `npx playwright install chromium`.
 
@@ -65,7 +64,7 @@ All content lives in `src/data/`, `src/i18n/` and, for the products, `data/`. No
 | File                             | Holds                                                                                                                                                                                                                                                                                                                                             |
 | -------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `src/data/store.json`            | Store name, website, social links, the company with its commercial registration and VAT number, payment (cash or card, change notes), return period, the delivery rules, and the branches: name, district, phone, WhatsApp number, opening hours, address, map link and coordinates, photo. A branch with `"active": false` is hidden everywhere. |
-| `data/`                          | The products from the POS system, and which are featured, hidden or moved into Attara ([data/README.md](data/README.md)). Run `npm run products` after a change.                                                                                                                                                                                  |
+| `data-source/branches/`, `data/` | The products of each branch from the POS stock reports (prices with 15% VAT), and which are featured, hidden, checked, moved into Attara or placed by keyword rules ([data/README.md](data/README.md)). Run `npm run products` after a change.                                                                                                    |
 | `src/data/searchWords.json`      | Words people type and the word the product names use for them, like "milk" and "حليب".                                                                                                                                                                                                                                                            |
 | `public/data/photo-credits.json` | The product photos: product id and name, source, link and license. The store's own photos have the source "Bayariq Al Khair (own photo)" and no link or license. A product with a line here shows `public/images/products/<id>.webp`. Run `npm run products` after a change.                                                                      |
 | `src/data/categories.json`       | Categories, each with the name of its icon (`src/components/Icons.jsx`) and the tint behind it on the home page.                                                                                                                                                                                                                                  |
@@ -96,7 +95,8 @@ src/
   lib/         pure functions with unit tests
   data/        store details, categories, offers, tour steps, search words, brand and drawing rules
 e2e/           Playwright browser checks
-data/          the POS product data that `npm run products` reads
+data-source/   the branch item files from the POS that `npm run products` reads
+data/          the rules and lists for the products (featured, hidden, categories)
 extras/        kept, but not part of the site (the Nafhat Bun products)
 photos/        the original photos and logo
 scripts/       makes the images and the product files

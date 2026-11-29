@@ -3,7 +3,7 @@ import offers from '../data/offers.json'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { buildAnswer, getQuestionLabel } from '../lib/chatAnswers.js'
-import { formatPrice } from '../lib/price.js'
+import { formatProductPrice } from '../lib/price.js'
 import { productHash } from '../lib/routes.js'
 import { useProducts } from '../products/ProductsContext.js'
 import {
@@ -72,10 +72,9 @@ function ChatProduct({ product }) {
           </Link>
         </p>
         <p className="text-sm text-muted">
-          {t.products.units[product.unit]} ·{' '}
-          {product.price === null
-            ? t.products.priceOnRequest
-            : formatPrice(product.price, t.currency)}
+          {/* A price per kilo already says "للكيلو": no unit before it. */}
+          {product.unit !== 'kg' && `${t.products.units[product.unit]} · `}
+          {formatProductPrice(product, t)}
         </p>
         {/* A new key makes React draw a new line, so it slides in again on every change. */}
         {quantity > 0 && (

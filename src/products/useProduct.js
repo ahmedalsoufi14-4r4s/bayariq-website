@@ -2,12 +2,13 @@ import { useEffect, useState } from 'react'
 import categories from '../data/categories.json'
 import { useProducts } from './ProductsContext.js'
 
-// Finds one product for its page. It looks among the products loaded so far, then in the
-// category the address names (#/product/123?category=dairy), and then, for an address without
-// it, in every category one after another until it turns up.
+// Finds one product for its page, in every branch (the page says when the chosen branch does
+// not sell it). It looks among the products loaded so far, then in the category the address
+// names (#/product/123?category=dairy), and then, for an address without it, in every category
+// one after another until it turns up.
 // status is 'ready', 'loading', 'missing' (no such product) or 'failed' (a file did not load).
 export function useProduct(productId, categoryHint) {
-  const { products, isComplete, loadCategory } = useProducts()
+  const { rawProducts: products, isComplete, loadCategory } = useProducts()
   const [failedId, setFailedId] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const product = products.find((item) => item.id === productId) ?? null

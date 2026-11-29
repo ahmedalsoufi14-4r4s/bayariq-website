@@ -510,6 +510,7 @@ const CATEGORY_ICONS = {
   puzzle: PuzzleIcon,
   shirt: ShirtIcon,
   gift: GiftIcon,
+  grid: GridIcon,
 }
 
 // The icon a category names in categories.json. An unknown name (for example a typo)

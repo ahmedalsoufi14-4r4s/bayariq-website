@@ -1,7 +1,7 @@
 import { useMemo, useRef, useState } from 'react'
 import categories from '../data/categories.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
-import { formatPrice } from '../lib/price.js'
+import { formatProductPrice } from '../lib/price.js'
 import { filterCategories, filterProducts } from '../lib/productSearch.js'
 import { categoryHash, productHash, searchHash } from '../lib/routes.js'
 import { fillIn } from '../lib/text.js'
@@ -239,9 +239,7 @@ function SearchBox({ className = '' }) {
                     <ProductName product={option.product} />
                   </span>
                   <span className="shrink-0 text-sm font-bold text-main-ink">
-                    {option.product.price === null
-                      ? t.products.priceOnRequest
-                      : formatPrice(option.product.price, t.currency)}
+                    {formatProductPrice(option.product, t)}
                   </span>
                 </>
               )}

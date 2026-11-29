@@ -87,7 +87,11 @@ export function buildOrderMessage({
     const note = lines.some((line) => line.product.price === null)
       ? ` ${labels.pricedOnly}`
       : ''
-    message.push('', `${labels.total} ${formatPrice(total, currency)}${note}`)
+    // The prices already include 15% VAT, and the message says so next to the total.
+    message.push(
+      '',
+      `${labels.total} ${formatPrice(total, currency)} ${labels.vatIncluded}${note}`,
+    )
   }
 
   message.push('', `${labels.branch} ${branch}`)
