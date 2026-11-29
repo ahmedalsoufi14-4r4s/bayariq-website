@@ -1,3 +1,4 @@
+import { categoryHash, productHash } from '../src/lib/routes.js'
 import { expect, test } from './test.js'
 import {
   openSite,
@@ -58,6 +59,39 @@ for (const language of LANGUAGES) {
   }
 }
 
+// Every other kind of page: no console errors, no sideways scrolling, no placeholder text.
+for (const width of WIDTHS) {
+  test(`at ${width}px the category, search, product, cart, branches and info pages fit, without errors`, async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width, height: 800 })
+    const errors = await openSite(page, 'ar')
+    for (const address of [
+      categoryHash('dairy'),
+      '#/search?q=%D8%AD%D9%84%D9%8A%D8%A8',
+      productHash(products[0]),
+      '#/cart',
+      '#/branches',
+      '#/delivery',
+      '#/returns',
+      '#/privacy',
+      '#/contact',
+    ]) {
+      await page.goto(`./${address}`)
+      await page.locator('main h1').waitFor()
+      const hasSidewaysScroll = await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth >
+          document.documentElement.clientWidth,
+      )
+      expect(hasSidewaysScroll, address).toBe(false)
+      await expect(page.locator('body')).not.toContainText('NEEDS-AHMED')
+      await expect(page.locator('body')).not.toContainText('TODO')
+    }
+    expect(errors).toEqual([])
+  })
+}
+
 for (const width of WIDTHS) {
   test(`at ${width}px the sticky header stays on top of product cards scrolled under it`, async ({
     page,
@@ -65,10 +99,11 @@ for (const width of WIDTHS) {
     // A short window lets even the last row of cards scroll up under the header.
     await page.setViewportSize({ width, height: 400 })
     await page.goto('./')
+    await waitForProducts(page)
 
     // The first and the last card of the featured products.
     for (const product of [products[0], products.at(-1)]) {
-      const addButton = page.locator('#products').getByRole('button', {
+      const addButton = page.locator('main').getByRole('button', {
         name: `${texts.ar.cart.add}: ${product.name}`,
       })
 
@@ -108,31 +143,36 @@ function coversHeader(dialog) {
 }
 
 for (const width of WIDTHS) {
-  test(`at ${width}px the product dialog and the cart drawer open above the sticky header`, async ({
+  test(`at ${width}px the branch chooser and the categories panel open above the sticky header`, async ({
     page,
   }) => {
     await page.setViewportSize({ width, height: 800 })
     await page.goto('./')
     const t = texts.ar
-    const product = products[0]
 
-    await page
-      .locator('#products')
-      .getByRole('button', { name: product.name, exact: true })
-      .click()
-    const productDialog = page.getByRole('dialog', { name: product.name })
-    await expect(productDialog).toBeVisible()
-    expect(await coversHeader(productDialog)).toBe(true)
+    await page.locator('header + div').getByRole('button').first().click()
+    const chooser = page.getByRole('dialog', { name: t.chooser.title })
+    await expect(chooser).toBeVisible()
+    expect(await coversHeader(chooser)).toBe(true)
     await page.keyboard.press('Escape')
 
-    await page.getByRole('button', { name: t.cart.open }).click()
-    const cartDrawer = page.getByRole('dialog', { name: t.cart.title })
-    await expect(cartDrawer).toBeVisible()
-    expect(await coversHeader(cartDrawer)).toBe(true)
+    const opener =
+      width < 768
+        ? page
+            .getByRole('navigation', { name: t.bottomNav.label })
+            .getByRole('button', { name: t.bottomNav.categories })
+        : page
+            .locator('header')
+            .getByRole('button', { name: t.categories.button })
+    await opener.click()
+    const menu = page.getByRole('dialog', { name: t.categories.title })
+    await expect(menu).toBeVisible()
+    expect(await coversHeader(menu)).toBe(true)
   })
 }
 
-// 768px too: there the logo, menu and buttons share one row, which a wider font could break onto two.
+// 768px too: there the logo, the categories button and the other buttons share one row, which a
+// wider font could break onto two.
 for (const language of LANGUAGES) {
   for (const width of [360, 768, 1280]) {
     test(`${language} at ${width}px: nothing jumps when the web font arrives late`, async ({

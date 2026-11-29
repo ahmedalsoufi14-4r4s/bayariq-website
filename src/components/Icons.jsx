@@ -168,6 +168,149 @@ export function ShareIcon({ className }) {
   )
 }
 
+export function HomeIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="m2.25 12 8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25" />
+    </Icon>
+  )
+}
+
+// Four squares: the sign for "all categories".
+export function GridIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M3.75 6A2.25 2.25 0 0 1 6 3.75h2.25A2.25 2.25 0 0 1 10.5 6v2.25a2.25 2.25 0 0 1-2.25 2.25H6a2.25 2.25 0 0 1-2.25-2.25V6ZM3.75 15.75A2.25 2.25 0 0 1 6 13.5h2.25a2.25 2.25 0 0 1 2.25 2.25V18a2.25 2.25 0 0 1-2.25 2.25H6A2.25 2.25 0 0 1 3.75 18v-2.25ZM13.5 6a2.25 2.25 0 0 1 2.25-2.25H18A2.25 2.25 0 0 1 20.25 6v2.25A2.25 2.25 0 0 1 18 10.5h-2.25a2.25 2.25 0 0 1-2.25-2.25V6ZM13.5 15.75a2.25 2.25 0 0 1 2.25-2.25H18a2.25 2.25 0 0 1 2.25 2.25V18A2.25 2.25 0 0 1 18 20.25h-2.25A2.25 2.25 0 0 1 13.5 18v-2.25Z" />
+    </Icon>
+  )
+}
+
+// The heart of the favorites. filled colors it in (a favorite), with the color of its parent.
+export function HeartIcon({ className, filled = false }) {
+  return (
+    <Icon className={`${className} ${filled ? 'fill-current' : ''}`}>
+      <path d="M21 8.25c0-2.485-2.099-4.5-4.688-4.5-1.935 0-3.597 1.126-4.312 2.733-.715-1.607-2.377-2.733-4.313-2.733C5.1 3.75 3 5.765 3 8.25c0 7.22 9 12 9 12s9-4.78 9-12Z" />
+    </Icon>
+  )
+}
+
+// A shop front with an awning: picking up at the branch.
+export function StoreIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M13.5 21v-7.5a.75.75 0 0 1 .75-.75h3a.75.75 0 0 1 .75.75V21m-4.5 0H2.36m11.14 0H18m0 0h3.64m-1.39 0V9.349M3.75 21V9.349m0 0a3.001 3.001 0 0 0 3.75-.615A2.993 2.993 0 0 0 9.75 9.75c.896 0 1.7-.393 2.25-1.016a2.993 2.993 0 0 0 2.25 1.016c.896 0 1.7-.393 2.25-1.015a3.001 3.001 0 0 0 3.75.614m-16.5 0a3.004 3.004 0 0 1-.621-4.72l1.189-1.19A1.5 1.5 0 0 1 5.378 3h13.243a1.5 1.5 0 0 1 1.06.44l1.19 1.189a3 3 0 0 1-.621 4.72M6.75 18h3.75a.75.75 0 0 0 .75-.75V13.5a.75.75 0 0 0-.75-.75H6.75a.75.75 0 0 0-.75.75v3.75c0 .414.336.75.75.75Z" />
+    </Icon>
+  )
+}
+
+export function HelpIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M9.879 7.519c1.171-1.025 3.071-1.025 4.242 0 1.172 1.025 1.172 2.687 0 3.712-.203.179-.43.326-.67.442-.745.361-1.45.999-1.45 1.827v.75M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0Zm-9 5.25h.008v.008H12v-.008Z" />
+    </Icon>
+  )
+}
+
+// Points to the end side: right in English. rtl:-scale-x-100 turns it to the left in Arabic.
+export function ChevronIcon({ className }) {
+  return (
+    <Icon className={`rtl:-scale-x-100 ${className}`}>
+      <path d="m8.25 4.5 7.5 7.5-7.5 7.5" />
+    </Icon>
+  )
+}
+
+export function ChevronDownIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="m19.5 8.25-7.5 7.5-7.5-7.5" />
+    </Icon>
+  )
+}
+
+export function CheckIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="m4.5 12.75 6 6 9-13.5" />
+    </Icon>
+  )
+}
+
+// Three sliders: the sign for filters.
+export function FilterIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M10.5 6h9.75M10.5 6a1.5 1.5 0 1 1-3 0m3 0a1.5 1.5 0 1 0-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 0 1-3 0m3 0a1.5 1.5 0 0 0-3 0m-9.75 0h9.75" />
+    </Icon>
+  )
+}
+
+// Two arrows going round: ordering the last order again.
+export function RepeatIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0 3.181 3.183a8.25 8.25 0 0 0 13.803-3.7M4.031 9.865a8.25 8.25 0 0 1 13.803-3.7l3.181 3.182m0-4.991v4.99" />
+    </Icon>
+  )
+}
+
+export function LinkIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M13.19 8.688a4.5 4.5 0 0 1 1.242 7.244l-4.5 4.5a4.5 4.5 0 0 1-6.364-6.364l1.757-1.757m13.35-.622 1.757-1.757a4.5 4.5 0 0 0-6.364-6.364l-4.5 4.5a4.5 4.5 0 0 0 1.242 7.244" />
+    </Icon>
+  )
+}
+
+export function ShieldIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" />
+    </Icon>
+  )
+}
+
+// An arrow that turns back: returns and exchange. rtl: turns it around in Arabic.
+export function ReturnIcon({ className }) {
+  return (
+    <Icon className={`rtl:-scale-x-100 ${className}`}>
+      <path d="M9 15 3 9m0 0 6-6M3 9h12a6 6 0 0 1 0 12h-3" />
+    </Icon>
+  )
+}
+
+export function CashIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" />
+    </Icon>
+  )
+}
+
+export function DocumentIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M19.5 14.25v-2.625a3.375 3.375 0 0 0-3.375-3.375h-1.5A1.125 1.125 0 0 1 13.5 7.125v-1.5a3.375 3.375 0 0 0-3.375-3.375H8.25m0 12.75h7.5m-7.5 3H12M10.5 2.25H5.625c-.621 0-1.125.504-1.125 1.125v17.25c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 0 0-9-9Z" />
+    </Icon>
+  )
+}
+
+export function PauseIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M15.75 5.25v13.5m-7.5-13.5v13.5" />
+    </Icon>
+  )
+}
+
+export function PlayIcon({ className }) {
+  return (
+    <Icon className={className}>
+      <path d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 0 1 0 1.972l-11.54 6.347a1.125 1.125 0 0 1-1.667-.986V5.653Z" />
+    </Icon>
+  )
+}
+
 // Category icons: drawn for this site in the same outline style as the Heroicons above, except
 // the bulb, the mobile phone, the puzzle and the gift, which are Heroicons.
 // The "icon" field in categories.json names one of them.

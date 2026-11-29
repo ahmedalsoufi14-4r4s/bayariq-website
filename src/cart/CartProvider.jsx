@@ -3,6 +3,7 @@ import { useLanguage } from '../i18n/LanguageContext.js'
 import {
   addItem,
   getCartLines,
+  getEstimatedTotal,
   getItemCount,
   getQuantity,
   removeItem,
@@ -32,9 +33,8 @@ function getSavedCart() {
 
 function CartProvider({ children }) {
   const { t } = useLanguage()
-  const { byCategory, loadCategory } = useProducts()
+  const { byCategory } = useProducts()
   const [cart, setCart] = useState(getSavedCart)
-  const [isOpen, setIsOpen] = useState(false)
   // Read out by screen readers after each change (see CartAnnouncer.jsx).
   const [announcement, setAnnouncement] = useState('')
 
@@ -48,20 +48,12 @@ function CartProvider({ children }) {
 
   const lines = getCartLines(cart.items, byCategory)
 
-  // Opening the cart loads the categories of its products, so a cart saved days ago shows
-  // today's prices (see getCartLines). When loading fails, the saved prices stay.
-  function openCart() {
-    setIsOpen(true)
-    const categoryIds = new Set(cart.items.map((item) => item.product.category))
-    for (const id of categoryIds) loadCategory(id).catch(() => {})
-  }
-
-  function add(product) {
+  function add(product, amount = 1) {
     setCart((current) => ({
       ...current,
-      items: addItem(current.items, product),
+      items: addItem(current.items, product, amount),
     }))
-    const quantity = getQuantity(cart.items, product.id) + 1
+    const quantity = getQuantity(cart.items, product.id) + amount
     setAnnouncement(`${t.cart.added} ${product.name} (${quantity})`)
   }
 
@@ -97,6 +89,7 @@ function CartProvider({ children }) {
   const value = {
     lines,
     count: getItemCount(lines),
+    total: getEstimatedTotal(lines),
     extraItems: cart.extraItems,
     getQuantity: (productId) => getQuantity(cart.items, productId),
     add,
@@ -104,9 +97,6 @@ function CartProvider({ children }) {
     remove,
     setExtraItems,
     clear,
-    isOpen,
-    openCart,
-    closeCart: () => setIsOpen(false),
     announcement,
   }
 

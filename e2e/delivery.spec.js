@@ -2,6 +2,9 @@ import { formatFees, getLocationUrl, getMaxKm } from '../src/lib/delivery.js'
 import { formatPrice } from '../src/lib/price.js'
 import { fillIn } from '../src/lib/text.js'
 import {
+  branchLabel,
+  chooseBranch,
+  fillCart,
   findLowContrastText,
   openSite,
   products,
@@ -16,7 +19,7 @@ const { delivery } = store
 const [branch, otherBranch] = store.branches
 const price = (amount) => formatPrice(amount, t.currency)
 
-// A featured product with a whole price, and how many of it make an order of at least `amount`.
+// A featured product with a whole price, so any total is a whole number of it.
 const product = products.find((item) => item.price === 20)
 
 // About `km` north of a branch: one degree of latitude is about 111.2 km.
@@ -24,128 +27,128 @@ function kmNorthOf({ latitude, longitude }, km) {
   return { latitude: latitude + km / 111.195, longitude }
 }
 
-function label(item) {
-  return fillIn(t.contact.branch, { district: item.district_ar })
-}
-
-// Opens the cart with `total` SAR of products in it, with a branch chosen.
+// Opens the cart page with `total` SAR of products, and delivery from a branch chosen.
 async function openOrder(page, total, chosen = branch) {
-  await page.addInitScript(
-    (items) =>
-      localStorage.setItem(
-        'bayariq-cart',
-        JSON.stringify({ items, extraItems: '' }),
-      ),
-    [{ product, quantity: total / product.price }],
-  )
-  await openSite(page, 'ar')
-  await page.getByRole('button', { name: t.cart.open }).click()
-  const drawer = page.getByRole('dialog', { name: t.cart.title })
-  await drawer.getByRole('radio', { name: label(chosen), exact: true }).check()
-  return drawer
+  await fillCart(page, [{ product, quantity: total / product.price }])
+  await chooseBranch(page, 'delivery', chosen.id)
+  await openSite(page, 'ar', './#/cart')
+  return page.getByRole('form', { name: t.order.title })
 }
 
-function deliveryChoice(drawer) {
-  return drawer.getByRole('radio', { name: t.order.message.delivery })
+function radio(form, method) {
+  return form.getByRole('radio', { name: t.order.message[method] })
 }
 
-function locationButton(drawer) {
-  return drawer.getByRole('button', { name: d.useLocation })
+function locationButton(form) {
+  return form.getByRole('button', { name: d.useLocation })
 }
 
-function sendButton(drawer) {
-  return drawer.getByRole('button', { name: t.order.send })
+function sendButton(form) {
+  return form.getByRole('button', { name: t.order.send })
+}
+
+function sumLine(form, label) {
+  return form.locator('dt', { hasText: label }).locator('..')
 }
 
 // Fills in the name and the district, sends the order, and gives the WhatsApp address it opened.
-async function send(drawer, context) {
+async function send(form, context) {
   await context.route('https://wa.me/**', (route) =>
     route.fulfill({ body: 'WhatsApp' }),
   )
-  await drawer.getByLabel(t.order.name, { exact: true }).fill('أحمد')
-  await drawer.getByLabel(t.order.district, { exact: true }).fill('المحاميد')
+  await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
+  await form.getByLabel(t.order.district, { exact: true }).fill('المحاميد')
   const whatsAppPage = context.waitForEvent('page')
-  await sendButton(drawer).click()
+  await sendButton(form).click()
   const popup = await whatsAppPage
   await popup.waitForURL(/wa\.me/)
   return new URL(popup.url())
 }
 
-test('below 50 SAR delivery is off, with what is missing; from 50 SAR it can be chosen', async ({
+test('below 50 SAR a delivery cannot be sent: the cart says what is missing and offers pickup', async ({
   page,
 }) => {
-  const drawer = await openOrder(page, 40)
-  await expect(deliveryChoice(drawer)).toBeDisabled()
-  const hint = drawer.getByText(
-    fillIn(d.minimum, { minimum: price(50), missing: price(10) }),
-  )
-  await expect(hint).toBeVisible()
-  // The hint never relies on color alone, and belongs to the disabled choice.
-  await expect(hint.locator('svg')).toHaveCount(1)
-  await expect(deliveryChoice(drawer)).toHaveAccessibleDescription(/50/)
-
-  // One more product reaches 60 SAR.
-  await drawer
-    .getByRole('button', { name: `${t.cart.increase} ${product.name}` })
-    .click()
-  await expect(hint).toHaveCount(0)
-  await deliveryChoice(drawer).check()
-  await expect(deliveryChoice(drawer)).toBeChecked()
-
-  // Taking it out again turns the order back into a pickup.
-  await drawer
-    .getByRole('button', { name: `${t.cart.decrease} ${product.name}` })
-    .click()
-  await expect(deliveryChoice(drawer)).toBeDisabled()
+  const form = await openOrder(page, 40)
+  await expect(radio(form, 'delivery')).toBeChecked()
   await expect(
-    drawer.getByRole('radio', { name: t.order.message.pickup }),
-  ).toBeChecked()
+    form.getByText(
+      fillIn(d.minimum, {
+        minimum: price(delivery.minimumOrder),
+        missing: price(10),
+      }),
+    ),
+  ).toBeVisible()
+  await expect(sendButton(form)).toBeDisabled()
+  await expect(form.getByText(t.order.belowMinimumHint)).toBeVisible()
+
+  await form.getByRole('button', { name: d.choosePickup }).click()
+  await expect(radio(form, 'pickup')).toBeChecked()
+  await expect(sendButton(form)).toBeEnabled()
+  // The header shows the new choice too.
+  await expect(page.locator('header + div')).toContainText(
+    fillIn(t.branchBar.pickup, { branch: branchLabel(branch) }),
+  )
 })
 
-test('without a location the fee is "5 or 10 SAR", and the message leaves it to the branch', async ({
+test('without a location the fee is "5 or 10 SAR", the total is before delivery, and the message leaves the fee to the branch', async ({
   page,
   context,
 }) => {
-  const drawer = await openOrder(page, 60)
-  await deliveryChoice(drawer).check()
-
+  const form = await openOrder(page, 60)
   const fees = formatFees(delivery, 'ar', t.currency)
-  expect(fees).toBe('5 أو 10 ر.س')
-  await expect(drawer.getByText(fillIn(d.feeUnknown, { fees }))).toBeVisible()
-  await expect(
-    drawer.getByText(fillIn(d.addForFree, { missing: price(140) })),
-  ).toBeVisible()
-  for (const row of delivery.hours) {
-    await expect(
-      drawer.getByText(`${row.days_ar}: ${row.time_ar}`),
-    ).toBeVisible()
-  }
+  await expect(form.getByText(fillIn(d.feeUnknown, { fees }))).toBeVisible()
+  await expect(sumLine(form, t.cart.deliveryFee)).toContainText(
+    fillIn(t.cart.feeByDistance, { fees }),
+  )
+  await expect(sumLine(form, t.cart.totalBeforeDelivery)).toContainText(
+    price(60),
+  )
 
-  const url = await send(drawer, context)
-  const message = url.searchParams.get('text')
-  expect(url.pathname).toBe(`/${branch.whatsapp}`)
+  const message = (await send(form, context)).searchParams.get('text')
   expect(message).toContain(
     `${t.order.message.deliveryFee} ${fillIn(t.order.message.feeToConfirm, { fees })}`,
   )
-  expect(message).not.toContain('google.com')
-})
-
-test('from 200 SAR delivery is free', async ({ page, context }) => {
-  const drawer = await openOrder(page, 200)
-  await deliveryChoice(drawer).check()
-  await expect(
-    drawer.getByText(fillIn(d.freeWithinArea, { km: getMaxKm(delivery) })),
-  ).toBeVisible()
-
-  const message = (await send(drawer, context)).searchParams.get('text')
   expect(message).toContain(
-    `${t.order.message.deliveryFee} ${t.order.message.freeDelivery}`,
+    `${t.order.message.method} ${t.order.message.delivery}`,
   )
 })
 
-for (const [name, km, fee] of [
-  ['up to 3 km', 2, 5],
-  ['3 to 5 km', 4, 10],
+test('a bar shows what is still missing for free delivery, and from 200 SAR delivery is free', async ({
+  page,
+}) => {
+  const form = await openOrder(page, 60)
+  await expect(
+    form.getByText(fillIn(t.cart.untilFree, { missing: price(140) })),
+  ).toBeVisible()
+  const bar = form.getByRole('progressbar', {
+    name: t.cart.freeDeliveryProgress,
+  })
+  await expect(bar).toHaveAttribute('aria-valuenow', '60')
+  await expect(bar).toHaveAttribute('aria-valuemax', String(delivery.freeFrom))
+
+  // The same address again would not reload the page, so it reloads with the new cart.
+  await fillCart(page, [{ product, quantity: 200 / product.price }])
+  await page.reload()
+  await expect(form.getByText(t.cart.freeDelivery)).toBeVisible()
+  await expect(sumLine(form, t.cart.deliveryFee)).toContainText(
+    t.order.message.freeDelivery,
+  )
+  await expect(sumLine(form, t.cart.total)).toContainText(price(200))
+})
+
+test('the bar and the minimum only show for delivery', async ({ page }) => {
+  await fillCart(page, [{ product, quantity: 1 }])
+  await chooseBranch(page, 'pickup', branch.id)
+  await openSite(page, 'ar', './#/cart')
+  const form = page.getByRole('form', { name: t.order.title })
+  await expect(radio(form, 'pickup')).toBeChecked()
+  await expect(form.getByRole('progressbar')).toHaveCount(0)
+  await expect(sendButton(form)).toBeEnabled()
+})
+
+for (const [km, fee, name] of [
+  [2, 5, 'near'],
+  [4, 10, 'farther'],
 ]) {
   test.describe(`with a location ${name} from the branch`, () => {
     const place = kmNorthOf(branch, km)
@@ -159,14 +162,14 @@ for (const [name, km, fee] of [
       const requests = []
       context.on('request', (request) => requests.push(request))
 
-      const drawer = await openOrder(page, 60)
-      await deliveryChoice(drawer).check()
-      await locationButton(drawer).click()
+      const form = await openOrder(page, 60)
+      await locationButton(form).click()
       await expect(
-        drawer.getByText(fillIn(d.fee, { distance: km, fee: price(fee) })),
+        form.getByText(fillIn(d.fee, { distance: km, fee: price(fee) })),
       ).toBeVisible()
-      await expect(drawer.getByText(d.located)).toBeVisible()
-      await expect(drawer.getByText(d.privacy)).toBeVisible()
+      await expect(form.getByText(d.located)).toBeVisible()
+      await expect(sumLine(form, t.cart.deliveryFee)).toContainText(price(fee))
+      await expect(sumLine(form, t.cart.total)).toContainText(price(60 + fee))
 
       const coordinates = place.latitude.toFixed(4)
       expect(
@@ -180,7 +183,7 @@ for (const [name, km, fee] of [
         ),
       ).not.toContain(coordinates)
 
-      const message = (await send(drawer, context)).searchParams.get('text')
+      const message = (await send(form, context)).searchParams.get('text')
       expect(message).toContain(`${t.order.message.deliveryFee} ${price(fee)}`)
       expect(message).toContain(
         `${t.order.message.totalWithDelivery} ${price(60 + fee)}`,
@@ -193,34 +196,23 @@ for (const [name, km, fee] of [
 }
 
 test.describe('with a location near the branch', () => {
-  test.use({
-    geolocation: kmNorthOf(branch, 1),
-    permissions: ['geolocation'],
-  })
-
-  test('an order from 200 SAR is delivered for free', async ({ page }) => {
-    const drawer = await openOrder(page, 220)
-    await deliveryChoice(drawer).check()
-    await locationButton(drawer).click()
-    await expect(drawer.getByText(d.free, { exact: true })).toBeVisible()
-  })
+  test.use({ geolocation: kmNorthOf(branch, 1), permissions: ['geolocation'] })
 
   test('the location can be removed again, and is not sent for a pickup', async ({
     page,
     context,
   }) => {
-    const drawer = await openOrder(page, 60)
-    await deliveryChoice(drawer).check()
-    await locationButton(drawer).click()
-    await drawer.getByRole('button', { name: d.forgetLocation }).click()
-    await expect(locationButton(drawer)).toBeVisible()
-    await expect(drawer.getByText(d.located)).toHaveCount(0)
+    const form = await openOrder(page, 60)
+    await locationButton(form).click()
+    await expect(form.getByText(d.located)).toBeVisible()
+    await form.getByRole('button', { name: d.forgetLocation }).click()
+    await expect(locationButton(form)).toBeVisible()
 
-    await locationButton(drawer).click()
-    await expect(drawer.getByText(d.located)).toBeVisible()
-    await drawer.getByRole('radio', { name: t.order.message.pickup }).check()
-    const message = (await send(drawer, context)).searchParams.get('text')
-    expect(message).not.toContain('google.com')
+    await locationButton(form).click()
+    await radio(form, 'pickup').check()
+    const message = (await send(form, context)).searchParams.get('text')
+    expect(message).not.toContain(t.order.message.location)
+    expect(message).toContain(t.order.message.pickup)
   })
 })
 
@@ -230,34 +222,32 @@ test.describe('with a location near another branch', () => {
     permissions: ['geolocation'],
   })
 
-  test('the form says it is too far, suggests the nearest branch that delivers, and switches to it', async ({
+  test('the cart says it is too far, suggests the nearest branch that delivers, and switches to it', async ({
     page,
   }) => {
-    const drawer = await openOrder(page, 60)
-    await deliveryChoice(drawer).check()
-    await locationButton(drawer).click()
-
-    const outside = drawer.getByText(/خارج نطاق التوصيل \(5 كم\)/)
+    const form = await openOrder(page, 60)
+    await locationButton(form).click()
+    const outside = form.getByText(
+      new RegExp(`خارج نطاق التوصيل \\(${getMaxKm(delivery)} كم\\)`),
+    )
     await expect(outside).toBeVisible()
     await expect(
-      drawer.getByText(fillIn(d.nearest, { branch: label(otherBranch) })),
+      form.getByText(fillIn(d.nearest, { branch: branchLabel(otherBranch) })),
     ).toBeVisible()
-    await expect(sendButton(drawer)).toBeDisabled()
-    await expect(drawer.getByText(t.order.outsideAreaHint)).toBeVisible()
+    await expect(sendButton(form)).toBeDisabled()
+    await expect(form.getByText(t.order.outsideAreaHint)).toBeVisible()
 
-    await drawer
+    await form
       .getByRole('button', {
-        name: fillIn(d.chooseBranch, { branch: label(otherBranch) }),
+        name: fillIn(d.chooseBranch, { branch: branchLabel(otherBranch) }),
       })
       .click()
-    await expect(
-      drawer.getByRole('radio', { name: label(otherBranch), exact: true }),
-    ).toBeChecked()
+    await expect(form).toContainText(branchLabel(otherBranch))
     await expect(outside).toHaveCount(0)
     await expect(
-      drawer.getByText(fillIn(d.fee, { distance: 1, fee: price(5) })),
+      form.getByText(fillIn(d.fee, { distance: 1, fee: price(5) })),
     ).toBeVisible()
-    await expect(sendButton(drawer)).toBeEnabled()
+    await expect(sendButton(form)).toBeEnabled()
   })
 })
 
@@ -268,20 +258,17 @@ test.describe('with a location far from every branch', () => {
     permissions: ['geolocation'],
   })
 
-  test('the form says no branch delivers there, and offers pickup', async ({
+  test('the cart says no branch delivers there, and offers pickup', async ({
     page,
   }) => {
-    const drawer = await openOrder(page, 60)
-    await deliveryChoice(drawer).check()
-    await locationButton(drawer).click()
-    await expect(drawer.getByText(d.noneNearby)).toBeVisible()
-    await expect(sendButton(drawer)).toBeDisabled()
+    const form = await openOrder(page, 60)
+    await locationButton(form).click()
+    await expect(form.getByText(d.noneNearby)).toBeVisible()
+    await expect(sendButton(form)).toBeDisabled()
 
-    await drawer.getByRole('button', { name: d.choosePickup }).click()
-    await expect(
-      drawer.getByRole('radio', { name: t.order.message.pickup }),
-    ).toBeChecked()
-    await expect(sendButton(drawer)).toBeEnabled()
+    await form.getByRole('button', { name: d.choosePickup }).last().click()
+    await expect(radio(form, 'pickup')).toBeChecked()
+    await expect(sendButton(form)).toBeEnabled()
   })
 })
 
@@ -289,46 +276,42 @@ test('when the location is refused, the order can go on without it', async ({
   page,
 }) => {
   // No permission is given, so the browser refuses.
-  const drawer = await openOrder(page, 60)
-  await deliveryChoice(drawer).check()
-  await locationButton(drawer).click()
-  await expect(drawer.getByText(d.locationFailed)).toBeVisible()
-  await expect(sendButton(drawer)).toBeEnabled()
+  const form = await openOrder(page, 60)
+  await locationButton(form).click()
+  await expect(form.getByText(d.locationFailed)).toBeVisible()
+  await expect(sendButton(form)).toBeEnabled()
 })
 
 for (const theme of ['light', 'dark']) {
   test.describe(`${theme} mode`, () => {
     test.use({ colorScheme: theme })
 
-    test('the delivery box fits at 360px, passes AA contrast, and its buttons are 44px', async ({
+    test('the cart page fits at 360px, passes AA contrast, and its delivery buttons are 44px', async ({
       page,
     }) => {
       await page.setViewportSize({ width: 360, height: 800 })
-      const drawer = await openOrder(page, 60)
-      await deliveryChoice(drawer).check()
-      // Wait until the colors have stopped fading (the send button has just turned on).
+      const form = await openOrder(page, 60)
       await expect
         .poll(() =>
-          drawer.evaluate(
+          form.evaluate(
             (element) => element.getAnimations({ subtree: true }).length,
           ),
         )
         .toBe(0)
       expect(await findLowContrastText(page)).toEqual([])
-
-      const box = await locationButton(drawer).boundingBox()
+      const box = await locationButton(form).boundingBox()
       expect(box.height).toBeGreaterThanOrEqual(44)
       expect(
-        await drawer.evaluate(
-          (element) => element.scrollWidth <= element.clientWidth,
+        await page.evaluate(
+          () =>
+            document.documentElement.scrollWidth <=
+            document.documentElement.clientWidth,
         ),
       ).toBe(true)
-      await drawer
-        .getByText(d.privacy)
-        .evaluate((text) => text.scrollIntoView({ block: 'end' }))
-      await page.screenshot({
-        path: `screenshots/delivery-ar-360-${theme}.png`,
-      })
+      await form
+        .getByRole('progressbar')
+        .evaluate((bar) => bar.scrollIntoView({ block: 'start' }))
+      await page.screenshot({ path: `screenshots/cart-ar-360-${theme}.png` })
     })
   })
 }

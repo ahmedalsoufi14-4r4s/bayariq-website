@@ -103,6 +103,18 @@ describe('getSendHintKey', () => {
     ).toBe('branchWhatsappComingSoon')
   })
 
+  it('says when a delivery order is below the minimum, before the distance', () => {
+    expect(
+      getSendHintKey({
+        branches: [ready],
+        branch: ready,
+        hasOrder: true,
+        isBelowMinimum: true,
+        isOutsideArea: true,
+      }),
+    ).toBe('belowMinimumHint')
+  })
+
   it('says when delivery is chosen for a place that is too far away', () => {
     expect(
       getSendHintKey({

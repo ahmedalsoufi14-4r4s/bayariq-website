@@ -41,14 +41,14 @@ function Footer() {
                 {t.footer.social}
               </p>
             )}
-            {/* Starts the first-visit tour again. Focus comes back to this link afterwards.
+            {/* Help starts the tour of the site. Focus comes back to this button afterwards.
                 Its underline gets thicker on hover, and it shrinks a little while pressed. */}
             <button
               type="button"
               onClick={(event) => startTour(event.currentTarget)}
               className="min-h-11 underline underline-offset-4 transition duration-150 ease-out hover:decoration-2 motion-safe:active:scale-95"
             >
-              {t.tour.again}
+              {t.branchBar.help}
             </button>
             {/* The sources and licenses of the product photos, on their own page. */}
             <a

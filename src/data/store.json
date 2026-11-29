@@ -3,6 +3,11 @@
   "name_en": "Aswaq Bayariq Al Khair",
   "website": "https://ahmedalsoufi14-4r4s.github.io/bayariq-website/",
   "social": "NEEDS-AHMED",
+  "commercialRegistration": "NEEDS-AHMED",
+  "vatNumber": "NEEDS-AHMED",
+  "paymentOnDelivery_ar": "NEEDS-AHMED",
+  "paymentOnDelivery_en": "NEEDS-AHMED",
+  "returnDays": "NEEDS-AHMED",
   "delivery": {
     "zones": [
       { "maxKm": 3, "fee": 5 },

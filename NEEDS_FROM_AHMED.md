@@ -17,6 +17,17 @@ Everything else is on the site. Until an item below is filled in, the site hides
 - **Permission from Rabea Tea and Abu Kass** (Family, only if the store photos don't work out): their own photos of شاي ربيع إكسبرس (25 خيط, id 1090535, [page](https://rabea.com/product/rabea-express-tea/)) and رز ابو كاس مزة 5 كيلو (id 1090253, [page](https://www.abukass.com/en/product/20237/abu-kass-mazza)) are all rights reserved. No usable open photo of these exact products exists (see `photo-check.md`, "The last search").
 - **Permission from other suppliers** (Family): Almarai, Puck, Tide (P&G) and Fine forbid using their website photos without written permission, so none are used. Two Almarai packshots that someone had uploaded to Open Food Facts were taken out too.
 
+## Store details
+
+- **Commercial registration number** (Family) → `commercialRegistration` in `src/data/store.json`. The footer says "قريبًا / Coming soon" until then.
+- **VAT number** (Family) → `vatNumber` in `src/data/store.json`. The footer says "coming soon" until then.
+- **Payment on delivery** (Family) → `paymentOnDelivery_ar` and `paymentOnDelivery_en` in `src/data/store.json`: cash, card, or both (for example "نقدًا أو بالبطاقة عند الاستلام"). The delivery page says "coming soon" until then.
+- **How many days customers have to return or exchange** (Family) → `returnDays` in `src/data/store.json` (a number). The returns page says "coming soon" until then.
+
+## Decisions
+
+- **Approve the three policy pages** (Family): delivery (`#/delivery`), returns and exchange (`#/returns`) and privacy (`#/privacy`). They are short drafts written from the site's own rules, and each page says it is a draft. The texts are under `info` in `src/i18n/ar.json` and `en.json`; the delivery fees, minimum and hours come from `store.json`. Once approved, Ahmed removes the page from `DRAFT_PAGES` in `src/pages/InfoPage.jsx`. Points to check in the returns draft: the receipt, and that fresh, chilled and frozen food is only exchanged when faulty.
+
 ## Content
 
 - **Social media accounts** (Family) → `social` in `src/data/store.json`: which networks and their links. The footer and the chat helper say "coming soon" until then.

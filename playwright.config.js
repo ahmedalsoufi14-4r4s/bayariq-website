@@ -23,15 +23,24 @@ export default defineConfig({
     // Tests act like a visitor who asked for less motion, so they never wait for animations.
     // e2e/polish.spec.js turns motion back on to check the animations.
     reducedMotion: 'reduce',
-    // Tests start as a returning visitor who has already seen the first-visit tour, so it
-    // never covers the page. Same key as in src/tour/TourProvider.jsx.
-    // e2e/tour.spec.js starts with empty storage to test the tour itself.
+    // Tests start as a returning visitor who has already chosen delivery from the Al Mahamid
+    // branch, so the first-visit branch chooser never covers the page. Same key as in
+    // src/branch/BranchChoiceProvider.jsx. e2e/branch.spec.js starts with empty storage to test
+    // the chooser itself.
     storageState: {
       cookies: [],
       origins: [
         {
           origin: SITE_ORIGIN,
-          localStorage: [{ name: 'bayariq-tour-seen', value: 'yes' }],
+          localStorage: [
+            {
+              name: 'bayariq-branch-choice',
+              value: JSON.stringify({
+                method: 'delivery',
+                branchId: 'al-mahamid',
+              }),
+            },
+          ],
         },
       ],
     },

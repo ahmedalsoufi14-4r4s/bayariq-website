@@ -46,6 +46,16 @@ export function getMissingAmount(total, amount) {
   return Math.max(Math.round((amount - total) * 100) / 100, 0)
 }
 
+// How far an order is from free delivery, for the progress bar in the cart: what is still
+// missing, the share already reached (0 to 1), and whether delivery is free already.
+export function getFreeDeliveryProgress(total, delivery) {
+  return {
+    missing: getMissingAmount(total, delivery.freeFrom),
+    ratio: Math.min(Math.max(total / delivery.freeFrom, 0), 1),
+    isFree: isFreeDelivery(total, delivery),
+  }
+}
+
 // The delivery fee of an order: 0 when delivery is free, or null when the place is too far
 // (see getZone). Without a location (distanceKm is null) it is only known when it is free.
 export function getDeliveryFee({ total, distanceKm, delivery }) {

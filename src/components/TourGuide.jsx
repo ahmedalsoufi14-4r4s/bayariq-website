@@ -2,14 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { fillIn } from '../lib/text.js'
 import { placeTooltip, spotlightBox } from '../lib/tourPosition.js'
+import { findTarget } from '../tour/findTarget.js'
 import {
   CartIcon,
   ChatIcon,
-  MapPinIcon,
-  MenuIcon,
-  MoonIcon,
+  GridIcon,
+  HeartIcon,
   PlusIcon,
   SearchIcon,
+  TruckIcon,
 } from './Icons.jsx'
 import { BUTTON_ACCENT, BUTTON_OUTLINE, CARD, TEXT_BUTTON } from './styles.js'
 
@@ -18,16 +19,17 @@ const SPOTLIGHT_PADDING = 8
 
 // The icon of each step ("icon" in src/data/tour.json).
 const STEP_ICONS = {
-  menu: MenuIcon,
-  moon: MoonIcon,
   search: SearchIcon,
+  grid: GridIcon,
+  truck: TruckIcon,
   plus: PlusIcon,
   cart: CartIcon,
-  pin: MapPinIcon,
+  heart: HeartIcon,
   chat: ChatIcon,
 }
 
-// Brings the step's element on screen. The sticky header and the chat button never leave it;
+// Brings the step's element on screen. The sticky header, the bottom bar and the chat button
+// never leave it;
 // anything else that is not fully visible under the header scrolls to the middle.
 function scrollToStep(target) {
   if (target.closest('header')) return
@@ -49,7 +51,7 @@ function moveTo(element, x, y) {
   }
 }
 
-// The first-visit tour: a spotlight on one part of the page and a tooltip that explains it,
+// The tour of the site: a spotlight on one part of the page and a tooltip that explains it,
 // one step after another. It is a <dialog> opened with showModal(), so it sits above
 // everything, screen readers announce it, keyboard focus stays inside it, and Escape closes
 // it. The spotlight is a clear box whose very wide shadow dims the rest of the page
@@ -78,7 +80,7 @@ function TourGuide({ steps, onEnd }) {
   // changes size, or a card finishes fading in.
   useLayoutEffect(() => {
     if (!isOpen) return
-    const target = document.querySelector(step.target)
+    const target = findTarget(step.target)
     const spotlight = spotlightRef.current
     const tooltip = tooltipRef.current
 

@@ -74,3 +74,14 @@ export function joinProducts(featured, byCategory) {
     .filter((product) => !product.featured)
   return [...featured, ...others]
 }
+
+// The categories whose Arabic or English name holds every word of the search, for the search
+// suggestions: "عطارة" or "spices" finds the Attara category. An empty search finds none.
+export function filterCategories(categories, query) {
+  const words = getSearchWords(query)
+  if (words.length === 0) return []
+  return categories.filter((category) => {
+    const names = normalizeText(`${category.name_ar} ${category.name_en}`)
+    return words.every((word) => names.includes(word))
+  })
+}

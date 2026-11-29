@@ -1,9 +1,9 @@
 import { useState } from 'react'
+import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import { useCart } from '../cart/CartContext.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { getSendHintKey } from '../lib/branches.js'
-import { getEstimatedTotal } from '../lib/cart.js'
 import {
   formatFees,
   getDeliveryFee,
@@ -17,9 +17,9 @@ import { buildOrderMessage, buildWhatsAppUrl } from '../lib/orderMessage.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import DeliveryInfo from './DeliveryInfo.jsx'
-import { AlertIcon, ChatIcon } from './Icons.jsx'
-import { BUTTON_ACCENT } from './styles.js'
-import { useCustomerLocation } from './useCustomerLocation.js'
+import FreeDeliveryProgress from './FreeDeliveryProgress.jsx'
+import { AlertIcon, ChatIcon, StoreIcon, TruckIcon } from './Icons.jsx'
+import { BUTTON_ACCENT, BUTTON_OUTLINE, TEXT_BUTTON } from './styles.js'
 
 const { delivery } = store
 
@@ -32,29 +32,43 @@ const INPUT =
 // highlight under the pointer, and while pressed (active:) it lights up and shrinks a little,
 // so a tap on a phone shows too. -mx-2 and px-2 give the highlight some room without moving the text.
 const RADIO_LABEL =
-  'flex min-h-11 cursor-pointer items-center gap-2 -mx-2 rounded-lg px-2 transition duration-150 ease-out hover:bg-main-soft active:bg-main-soft motion-safe:active:scale-98 has-disabled:cursor-not-allowed has-disabled:text-muted'
+  'group flex min-h-11 cursor-pointer items-center gap-2 -mx-2 rounded-lg px-2 transition duration-150 ease-out hover:bg-main-soft active:bg-main-soft motion-safe:active:scale-98 has-disabled:cursor-not-allowed has-disabled:text-muted'
 
+const METHOD_ICONS = { delivery: TruckIcon, pickup: StoreIcon }
+
+// One line of the order's sums: a label and an amount.
+function SumLine({ label, children, isTotal = false }) {
+  return (
+    <div
+      className={`flex justify-between gap-4 ${isTotal ? 'border-t border-line pt-2 text-lg font-bold' : 'text-sm'}`}
+    >
+      <dt>{label}</dt>
+      <dd className={isTotal ? 'text-main-ink' : ''}>{children}</dd>
+    </div>
+  )
+}
+
+// The order part of the cart page: delivery or pickup and the branch (the visitor's choice, see
+// BranchChoiceProvider.jsx), the sums with the delivery fee, the customer's details, and
+// "Send order", which opens WhatsApp with the whole order for the chosen branch.
 function OrderForm() {
   const { t, language, localize } = useLanguage()
-  const { lines, extraItems, setExtraItems } = useCart()
-  const customerLocation = useCustomerLocation()
+  const { lines, extraItems, total } = useCart()
+  const { choice, branch, saveChoice, openChooser, customerLocation } =
+    useBranchChoice()
   const [customer, setCustomer] = useState({
-    branch: '',
     name: '',
     district: '',
-    method: 'pickup',
     time: '',
     notes: '',
   })
 
-  const total = getEstimatedTotal(lines)
-  const branch = store.branches.find((item) => item.id === customer.branch)
-  // Delivery is only offered when the chosen branch delivers ("delivers": true in store.json),
-  // and only for orders that reach the minimum.
+  // Delivery only from a branch that delivers ("delivers": true in store.json).
   const branchDelivers = branch?.delivers === true
-  const isBelowMinimum = !reachesMinimum(total, delivery)
-  // Without delivery the order is always picked up, even if delivery was chosen before.
-  const method = branchDelivers && !isBelowMinimum ? customer.method : 'pickup'
+  const method =
+    choice?.method === 'delivery' && branchDelivers ? 'delivery' : 'pickup'
+  const isBelowMinimum =
+    method === 'delivery' && !reachesMinimum(total, delivery)
 
   // How far the customer is from the chosen branch, or null without a location.
   const { place } = customerLocation
@@ -63,14 +77,19 @@ function OrderForm() {
     method === 'delivery' &&
     distanceKm !== null &&
     !getZone(distanceKm, delivery)
+  // The fee: a number, 0 when free, or null while it depends on the distance.
+  const fee =
+    method === 'delivery' ? getDeliveryFee({ total, distanceKm, delivery }) : 0
 
   const hasOrder = lines.length > 0 || extraItems.trim() !== ''
+  const hasPricedItems = lines.some((line) => line.product.price !== null)
   // Never send orders to a made-up number: the button stays disabled until the
   // chosen branch has its real WhatsApp number (see src/lib/branches.js).
   const sendHintKey = getSendHintKey({
     branches: store.branches,
     branch,
     hasOrder,
+    isBelowMinimum,
     isOutsideArea,
   })
 
@@ -78,13 +97,20 @@ function OrderForm() {
     return fillIn(t.contact.branch, { district: localize(item, 'district') })
   }
 
-  function change(name, value) {
-    setCustomer((current) => ({ ...current, [name]: value }))
+  // Pickup or delivery changes the visitor's choice everywhere (the header shows it too).
+  // Without a branch, or for delivery from a branch that does not deliver, the chooser opens.
+  function chooseMethod(next) {
+    if (!branch || (next === 'delivery' && !branchDelivers)) {
+      openChooser()
+      return
+    }
+    saveChoice({ method: next, branchId: branch.id })
   }
 
   // One handler for every field: the input's name says which value to update.
   function handleChange(event) {
-    change(event.target.name, event.target.value)
+    const { name, value } = event.target
+    setCustomer((current) => ({ ...current, [name]: value }))
   }
 
   function handleSubmit(event) {
@@ -98,7 +124,7 @@ function OrderForm() {
       delivery:
         method === 'delivery'
           ? {
-              fee: getDeliveryFee({ total, distanceKm, delivery }),
+              fee,
               fees: formatFees(delivery, language, t.currency),
               distanceKm,
               locationUrl: place && getLocationUrl(place),
@@ -116,44 +142,125 @@ function OrderForm() {
     )
   }
 
+  let feeText = t.order.message.freeDelivery
+  if (fee === null) {
+    feeText = fillIn(t.cart.feeByDistance, {
+      fees: formatFees(delivery, language, t.currency),
+    })
+  } else if (fee > 0) feeText = formatPrice(fee, t.currency)
+
   return (
     <form
       onSubmit={handleSubmit}
-      className="mt-6 space-y-4 border-t border-line pt-6"
+      aria-labelledby="order-title"
+      className="space-y-5 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line"
     >
-      <div>
-        <label htmlFor="extra-items">{t.order.extraItems}</label>
-        <textarea
-          id="extra-items"
-          value={extraItems}
-          onChange={(event) => setExtraItems(event.target.value)}
-          rows={2}
-          placeholder={t.order.extraItemsPlaceholder}
-          className={INPUT}
-        />
-      </div>
-
-      <h3 className="pt-2 text-lg font-bold">{t.order.title}</h3>
+      <h2 id="order-title" className="text-xl font-bold">
+        {t.order.title}
+      </h2>
 
       <fieldset>
-        <legend>{t.order.branch}</legend>
-        <div className="mt-2 grid gap-2 sm:grid-cols-2">
-          {store.branches.map((item) => (
-            <label key={item.id} className={RADIO_LABEL}>
-              <input
-                type="radio"
-                name="branch"
-                value={item.id}
-                checked={customer.branch === item.id}
-                onChange={handleChange}
-                required
-                className="size-4 accent-main-ink"
-              />
-              {branchLabel(item)}
-            </label>
-          ))}
+        <legend className="font-bold">{t.order.method}</legend>
+        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1">
+          {['delivery', 'pickup'].map((option) => {
+            const Icon = METHOD_ICONS[option]
+            return (
+              <label key={option} className={RADIO_LABEL}>
+                <input
+                  type="radio"
+                  name="method"
+                  value={option}
+                  checked={method === option}
+                  onChange={() => chooseMethod(option)}
+                  className="size-4 accent-main-ink"
+                />
+                <Icon className="size-5 text-main-ink motion-safe:group-hover:animate-hop" />
+                {t.order.message[option]}
+              </label>
+            )
+          })}
         </div>
       </fieldset>
+
+      {/* The branch the order goes to, with a button to change it (the chooser). */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3">
+        <p>
+          <span className="text-muted">{t.order.branch}: </span>
+          <span className="font-bold">
+            {branch ? branchLabel(branch) : t.order.noBranch}
+          </span>
+        </p>
+        <button
+          type="button"
+          onClick={openChooser}
+          className={branch ? TEXT_BUTTON : `${BUTTON_OUTLINE} min-h-11 px-4`}
+        >
+          {branch ? t.branchBar.change : t.order.chooseBranchButton}
+        </button>
+      </div>
+
+      {method === 'delivery' && (
+        <div className="space-y-3">
+          {/* The bar and the minimum only matter once something is in the cart. */}
+          {hasPricedItems && <FreeDeliveryProgress total={total} />}
+          {/* Why the order cannot be delivered yet: an icon and clear text, never color alone. */}
+          {isBelowMinimum && hasOrder && (
+            <div className="flex flex-wrap items-center gap-x-3 text-sm">
+              <p id="minimum-hint" className="flex items-start gap-1.5">
+                <AlertIcon className="mt-0.5 size-4 shrink-0" />
+                {fillIn(t.order.delivery.minimum, {
+                  minimum: formatPrice(delivery.minimumOrder, t.currency),
+                  missing: formatPrice(
+                    getMissingAmount(total, delivery.minimumOrder),
+                    t.currency,
+                  ),
+                })}
+              </p>
+              <button
+                type="button"
+                onClick={() => chooseMethod('pickup')}
+                className={TEXT_BUTTON}
+              >
+                {t.order.delivery.choosePickup}
+              </button>
+            </div>
+          )}
+          <DeliveryInfo
+            total={total}
+            distanceKm={distanceKm}
+            customerLocation={customerLocation}
+            branchLabel={branchLabel}
+            onChooseBranch={(item) =>
+              saveChoice({ method: 'delivery', branchId: item.id })
+            }
+            onChoosePickup={() => chooseMethod('pickup')}
+          />
+        </div>
+      )}
+
+      {/* The sums: only products with a price count (some are priced at the branch). */}
+      {hasPricedItems && (
+        <dl className="space-y-2">
+          <SumLine label={t.cart.subtotal}>
+            <span key={total} className="inline-block motion-safe:animate-roll">
+              {formatPrice(total, t.currency)}
+            </span>
+          </SumLine>
+          {method === 'delivery' && (
+            <SumLine label={t.cart.deliveryFee}>{feeText}</SumLine>
+          )}
+          {/* While the fee depends on the distance, the total says it is before delivery. */}
+          <SumLine
+            label={fee === null ? t.cart.totalBeforeDelivery : t.cart.total}
+            isTotal
+          >
+            {formatPrice(total + (fee ?? 0), t.currency)}
+          </SumLine>
+        </dl>
+      )}
+      {lines.some((line) => line.product.price === null) && (
+        <p className="text-sm text-muted">{t.cart.unpricedNote}</p>
+      )}
 
       <div>
         <label htmlFor="order-name">{t.order.name}</label>
@@ -179,62 +286,6 @@ function OrderForm() {
           className={INPUT}
         />
       </div>
-
-      {branchDelivers ? (
-        <fieldset>
-          <legend>{t.order.method}</legend>
-          <div className="mt-2 flex flex-wrap gap-x-6 gap-y-2">
-            {['pickup', 'delivery'].map((option) => {
-              const isDisabled = option === 'delivery' && isBelowMinimum
-              return (
-                <label key={option} className={RADIO_LABEL}>
-                  <input
-                    type="radio"
-                    name="method"
-                    value={option}
-                    checked={method === option}
-                    onChange={handleChange}
-                    disabled={isDisabled}
-                    aria-describedby={isDisabled ? 'minimum-hint' : undefined}
-                    className="size-4 accent-main-ink"
-                  />
-                  {t.order.message[option]}
-                </label>
-              )
-            })}
-          </div>
-          {/* Why delivery is off: an icon and clear text, never color alone. */}
-          {isBelowMinimum && (
-            <p
-              id="minimum-hint"
-              className="mt-1 flex items-start gap-1.5 text-sm text-muted"
-            >
-              <AlertIcon className="mt-0.5 size-4 shrink-0" />
-              {fillIn(t.order.delivery.minimum, {
-                minimum: formatPrice(delivery.minimumOrder, t.currency),
-                missing: formatPrice(
-                  getMissingAmount(total, delivery.minimumOrder),
-                  t.currency,
-                ),
-              })}
-            </p>
-          )}
-          {method === 'delivery' && (
-            <DeliveryInfo
-              total={total}
-              distanceKm={distanceKm}
-              customerLocation={customerLocation}
-              branchLabel={branchLabel}
-              onChooseBranch={(item) => change('branch', item.id)}
-              onChoosePickup={() => change('method', 'pickup')}
-            />
-          )}
-        </fieldset>
-      ) : (
-        <p>
-          <span>{t.order.message.method}</span> {t.order.message.pickup}
-        </p>
-      )}
 
       <div>
         <label htmlFor="order-time">{t.order.time}</label>

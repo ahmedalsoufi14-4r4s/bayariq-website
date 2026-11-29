@@ -5,6 +5,7 @@ import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { buildAnswer, getQuestionLabel } from '../lib/chatAnswers.js'
 import { formatPrice } from '../lib/price.js'
+import { productHash } from '../lib/routes.js'
 import { useProducts } from '../products/ProductsContext.js'
 import {
   CartIcon,
@@ -16,7 +17,8 @@ import {
 } from './Icons.jsx'
 import Photo from './Photo.jsx'
 import ProductName from './ProductName.jsx'
-import { BUTTON_ACCENT, BUTTON_MAIN, BUTTON_OUTLINE, CARD } from './styles.js'
+import Link from '../router/Link.jsx'
+import { BUTTON_MAIN, BUTTON_OUTLINE, CARD } from './styles.js'
 
 // Messages grow in from a little below (pop-in in index.css).
 const POP_IN = 'motion-safe:animate-pop-in'
@@ -48,8 +50,8 @@ function TypingDots() {
   )
 }
 
-// A product the helper found, with its photo (or its category icon) and its own Add to cart
-// button (like on the product cards). It is a card, so it lifts and glows under the pointer or
+// A product the helper found, with its photo (or its category icon), its name linking to its
+// page, and its own green Add to cart button (like on the product cards). It is a card, so it lifts and glows under the pointer or
 // a tap, and its picture hops.
 function ChatProduct({ product }) {
   const { t } = useLanguage()
@@ -72,7 +74,12 @@ function ChatProduct({ product }) {
       {/* min-w-40 keeps room for long names: the button then moves to its own line. */}
       <div className="min-w-40 flex-1">
         <p className="font-bold">
-          <ProductName product={product} />
+          <Link
+            to={productHash(product)}
+            className="underline-offset-4 hover:underline"
+          >
+            <ProductName product={product} />
+          </Link>
         </p>
         <p className="text-sm text-muted">
           {t.products.units[product.unit]} ·{' '}
@@ -94,7 +101,7 @@ function ChatProduct({ product }) {
         type="button"
         onClick={() => add(product)}
         aria-label={`${t.cart.add}: ${product.name}`}
-        className={`${BUTTON_ACCENT} min-h-11 grow px-3 text-sm`}
+        className={`${BUTTON_MAIN} min-h-11 grow px-3 text-sm`}
       >
         <PlusIcon className="size-4" />
         {t.cart.add}
@@ -110,7 +117,6 @@ function ChatProduct({ product }) {
 // The hidden "أنت:" / "مساعد بيارق:" tells screen reader users who is speaking.
 function ChatMessage({ message, isTyping, onAsk }) {
   const { t, language } = useLanguage()
-  const { openCart } = useCart()
   const { products } = useProducts()
   const context = { store, offers, products, t, language, now: new Date() }
 
@@ -182,14 +188,13 @@ function ChatMessage({ message, isTyping, onAsk }) {
             )
           })}
           {answer.showCart && (
-            <button
-              type="button"
-              onClick={openCart}
+            <Link
+              to="#/cart"
               className={`${BUTTON_OUTLINE} min-h-11 px-4 text-sm`}
             >
               <CartIcon className="size-5" />
               {t.chat.openCart}
-            </button>
+            </Link>
           )}
         </div>
       )}

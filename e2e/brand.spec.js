@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { expect, test } from './test.js'
 import {
+  addButton,
   openSite,
   products,
   store,
@@ -98,12 +99,7 @@ for (const theme of ['light', 'dark']) {
       await page.keyboard.press('Tab')
       await expect(page.locator(':focus')).toHaveCSS('outline-color', onMain)
 
-      await page
-        .locator('#products')
-        .getByRole('button', {
-          name: `${t.cart.add}: ${firstProduct.name}`,
-        })
-        .click()
+      await addButton(page, firstProduct).click()
       const redOnGreen = [
         page.locator('#home').getByRole('link', { name: t.hero.browse }),
         page.locator('header').getByText('1', { exact: true }),
@@ -124,7 +120,9 @@ for (const theme of ['light', 'dark']) {
           .evaluate(
             (title) => getComputedStyle(title, '::after').backgroundColor,
           )
-      expect(await bar('products-title')).toBe(await tokenColor(page, 'accent'))
+      expect(await bar('featured-heading')).toBe(
+        await tokenColor(page, 'accent'),
+      )
       expect(await bar('offers-title')).toBe(onMain)
     })
   })
@@ -161,9 +159,8 @@ for (const language of ['ar', 'en']) {
 test('warnings show an icon with their text, never color alone', async ({
   page,
 }) => {
-  await openSite(page, 'ar')
+  await openSite(page, 'ar', './#/cart')
   // Why "send order" is off: an icon and the reason in words.
-  await page.getByRole('button', { name: t.cart.open }).click()
   const hint = page.locator('#send-hint')
   await expect(hint).toHaveText(/\S/)
   await expect(hint.locator('svg')).toHaveCount(1)

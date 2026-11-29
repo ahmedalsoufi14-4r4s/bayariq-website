@@ -7,6 +7,7 @@ import {
   openSite,
   photoCredits,
   products,
+  store,
   texts,
   tokenColor,
   waitForProducts,
@@ -51,7 +52,7 @@ const withoutPhoto = products.find((product) => !product.image)
 
 function productCard(page, product) {
   return page
-    .locator('#products')
+    .locator('main')
     .getByRole('article')
     .filter({
       has: page.getByRole('heading', { name: product.name, exact: true }),
@@ -213,24 +214,13 @@ test('every category has its own picture and one of the three tints', async ({
   page,
 }) => {
   const drawings = new Set()
-  await page.goto('./')
-  await waitForProducts(page)
-  const filter = page.getByRole('group', { name: t.products.categoriesLabel })
-
   for (const category of categories) {
     expect(['leaf', 'mint', 'mist'], category.id).toContain(category.tint)
-    const button = filter.getByRole('button', {
-      name: category.name_ar,
-      exact: true,
-    })
-    await button.click()
-    await expect(button).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.locator('#products')).toContainText(
-      `${t.products.results} ${categoryProducts(category.id).length}`,
-    )
+    await page.goto(`./#/category/${category.id}`)
+    await waitForProducts(page)
     // The first product of the category that has no photo.
     const picture = page
-      .locator('#products article svg[viewBox="0 0 64 64"]')
+      .locator('main article svg[viewBox="0 0 64 64"]')
       .first()
     drawings.add(await picture.innerHTML())
   }
@@ -249,7 +239,7 @@ test('the footer links to the photo credits page, and the page links back', asyn
   await expect(page).toHaveURL(/photo-credits\.html$/)
   await expect(page).toHaveTitle(t.meta.creditsTitle)
   await page.getByRole('link', { name: t.credits.back }).click()
-  await expect(page.locator('#products')).toBeVisible()
+  await expect(page.locator('main h1')).toHaveText(store.name_ar)
 })
 
 for (const language of ['ar', 'en']) {
