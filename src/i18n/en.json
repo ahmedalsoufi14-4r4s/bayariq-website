@@ -477,7 +477,15 @@
     "rights": "All rights reserved.",
     "social": "Our social accounts: coming soon",
     "logoAlt": "Aswaq Bayariq Al Khair logo",
-    "photoCredits": "Photo credits"
+    "photoCredits": "Photo credits",
+    "about": "Your neighborhood supermarket in Jeddah for all your everyday needs.",
+    "departments": "Departments",
+    "allDepartments": "All departments",
+    "branches": "Our branches",
+    "service": "Customer service",
+    "payment": "Payment on delivery: {value}",
+    "registration": "Commercial registration: {value}",
+    "vat": "VAT number: {value}"
   },
   "credits": {
     "title": "Photo credits",

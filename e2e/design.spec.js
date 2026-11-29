@@ -290,6 +290,8 @@ test.describe('with motion allowed', () => {
     page,
   }) => {
     await page.goto('./')
+    // Before it opens, the panel waits just off the start side: the right in Arabic.
+    await expect(page.locator('dialog.drawer')).toHaveCSS('translate', '100%')
     await page
       .locator('header')
       .getByRole('button', { name: t.categories.button })

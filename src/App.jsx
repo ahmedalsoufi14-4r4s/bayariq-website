@@ -66,7 +66,7 @@ function App() {
       <main id="main" tabIndex={-1} className="flex-1 outline-none">
         <Page key={route.path} route={route} />
       </main>
-      <Footer />
+      <Footer onOpenCategories={() => setIsCategoriesOpen(true)} />
       <BottomNav onOpenCategories={() => setIsCategoriesOpen(true)} />
       <ChatBot />
       <CategoriesMenu

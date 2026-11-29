@@ -6,7 +6,8 @@ import { useState } from 'react'
 // width and height only give the photo's shape, so the page keeps room for it while it loads.
 // Until the photo has loaded, its place is a light green box that softly pulses (a skeleton),
 // so the visitor sees that something is coming. animate-pulse only changes opacity.
-// loading is 'lazy' (the default) or 'eager' for a photo that is on screen at once.
+// loading is 'lazy' (the default) or 'eager' for a photo that is on screen at once, and
+// fetchPriority 'high' asks the browser to fetch it before anything else.
 function Photo({
   src,
   alt,
@@ -15,6 +16,7 @@ function Photo({
   className,
   fallback,
   loading = 'lazy',
+  fetchPriority,
 }) {
   // Remembers which photo failed, so a different photo in the same spot still gets a try.
   const [failedSrc, setFailedSrc] = useState(null)
@@ -34,6 +36,7 @@ function Photo({
       width={width}
       height={height}
       loading={loading}
+      fetchPriority={fetchPriority}
       decoding="async"
       onLoad={() => setLoadedSrc(src)}
       onError={() => setFailedSrc(src)}

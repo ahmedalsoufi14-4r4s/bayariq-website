@@ -259,16 +259,18 @@ function ProductPage({ route }) {
     )
   }
   if (status === 'loading') {
-    // Pulsing boxes in the shape of the page while it loads.
+    // Pulsing boxes in the shape of the page while it loads: the breadcrumb trail's 44px line,
+    // then the picture and the details in the same grid as the real page, so the picture does
+    // not move when the product arrives.
     return (
-      <div
-        aria-hidden="true"
-        className="mx-auto grid max-w-6xl gap-6 px-4 py-12 md:grid-cols-2 md:gap-10"
-      >
-        <div className="aspect-square rounded-2xl bg-main-soft motion-safe:animate-pulse" />
-        <div className="space-y-4">
-          <div className="h-8 rounded-full bg-main-soft motion-safe:animate-pulse" />
-          <div className="h-8 w-1/3 rounded-full bg-main-soft motion-safe:animate-pulse" />
+      <div aria-hidden="true" className="mx-auto max-w-6xl px-4 pt-2 pb-16">
+        <div className="h-11" />
+        <div className="mt-2 grid gap-6 md:grid-cols-2 md:gap-10">
+          <div className="aspect-square rounded-2xl bg-main-soft motion-safe:animate-pulse" />
+          <div className="space-y-4">
+            <div className="h-8 rounded-full bg-main-soft motion-safe:animate-pulse" />
+            <div className="h-8 w-1/3 rounded-full bg-main-soft motion-safe:animate-pulse" />
+          </div>
         </div>
       </div>
     )

@@ -8,6 +8,7 @@
 // Run it with `npm run images` after changing the logo, the store name or the look of the site.
 import { Buffer } from 'node:buffer'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { argv } from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { build, preview } from 'vite'
@@ -201,7 +202,8 @@ async function makeReadmeScreenshots(browser) {
       height: 780,
       scale: 2,
       theme: 'dark',
-      section: '#products',
+      // A category page: the filters, the sorting and the product cards.
+      address: '#/category/dairy',
     },
     { name: 'desktop-en', width: 1280, height: 800, scale: 1, theme: 'light' },
   ]
@@ -213,20 +215,20 @@ async function makeReadmeScreenshots(browser) {
       colorScheme: shot.theme,
       reducedMotion: 'reduce',
     })
-    // The language, and the first-visit tour marked as seen, so it does not cover the page.
+    // The language, and a branch already chosen, so the first-visit branch dialog does not cover
+    // the page.
     const language = shot.name.includes('-en') ? 'en' : 'ar'
     await page.addInitScript((value) => {
       localStorage.setItem('bayariq-language', value)
-      localStorage.setItem('bayariq-tour-seen', 'yes')
+      localStorage.setItem(
+        'bayariq-branch-choice',
+        JSON.stringify({ method: 'delivery', branchId: 'al-mahamid' }),
+      )
     }, language)
-    await page.goto(siteUrl, { waitUntil: 'networkidle' })
-    // scrollIntoView() keeps the section title below the sticky header (scroll-padding on <html>).
-    if (shot.section) {
-      await page
-        .locator(shot.section)
-        .evaluate((section) => section.scrollIntoView())
-    }
-    // Waits for color fades to end, like the underline growing under the menu link of the section on screen.
+    await page.goto(`${siteUrl}${shot.address ?? ''}`, {
+      waitUntil: 'networkidle',
+    })
+    // Waits for color fades to end, like a card fading in.
     await page.waitForFunction(() => document.getAnimations().length === 0)
     await page.screenshot({
       path: outputPath(`docs/screenshots/${shot.name}.jpg`),
@@ -239,13 +241,19 @@ async function makeReadmeScreenshots(browser) {
   await server.close()
 }
 
+// `npm run images -- --screenshots` only takes the README screenshots again.
+const onlyScreenshots = argv.includes('--screenshots')
 const browser = await chromium.launch()
-await makeLogo(browser)
-await makePhotos(browser)
-await makeShareImage(browser)
-await makeAppleTouchIcon(browser)
+if (!onlyScreenshots) {
+  await makeLogo(browser)
+  await makePhotos(browser)
+  await makeShareImage(browser)
+  await makeAppleTouchIcon(browser)
+}
 await makeReadmeScreenshots(browser)
 await browser.close()
 console.log(
-  'Made photos/logo-transparent.png, public/logo.webp, public/images/, public/og-image.png, public/apple-touch-icon.png and docs/screenshots/.',
+  onlyScreenshots
+    ? 'Made docs/screenshots/.'
+    : 'Made photos/logo-transparent.png, public/logo.webp, public/images/, public/og-image.png, public/apple-touch-icon.png and docs/screenshots/.',
 )

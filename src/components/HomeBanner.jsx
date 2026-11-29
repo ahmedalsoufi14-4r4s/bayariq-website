@@ -131,6 +131,7 @@ function SlideVisual({ slide }) {
           width={1080}
           height={350}
           loading="eager"
+          fetchPriority="high"
           className="h-auto w-full"
           fallback={
             <div className="flex aspect-[1080/350] items-center justify-center bg-main-soft text-main-ink">
@@ -159,7 +160,7 @@ function SlideVisual({ slide }) {
     <div className="grid grid-cols-3 gap-3">
       {withPhotos.map((product, index) => (
         <Frame key={product.id} delay={index * -0.8}>
-          <ProductImage product={product} eager small />
+          <ProductImage product={product} small />
         </Frame>
       ))}
     </div>

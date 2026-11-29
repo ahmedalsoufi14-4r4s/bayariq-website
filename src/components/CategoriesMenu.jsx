@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import categories from '../data/categories.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { categoryHash } from '../lib/routes.js'
@@ -15,6 +15,10 @@ function CategoriesMenu({ isOpen, onClose }) {
   const { t, localize } = useLanguage()
   const { categoryCounts } = useProducts()
   const dialogRef = useRef(null)
+  // The list is only built once the panel has been opened, so the first page load has less to
+  // draw. Setting state while drawing is React's way to follow a value from outside (isOpen).
+  const [hasOpened, setHasOpened] = useState(false)
+  if (isOpen && !hasOpened) setHasOpened(true)
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -54,36 +58,38 @@ function CategoriesMenu({ isOpen, onClose }) {
         </button>
       </div>
 
-      <ul className="p-3">
-        {categories.map((category) => (
-          <li key={category.id}>
-            {/* Under the pointer the row lights up, its icon rocks and the arrow nudges on. */}
-            <Link
-              to={categoryHash(category.id)}
-              onClick={close}
-              className="group flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition duration-150 ease-out hover:bg-main-soft motion-safe:active:scale-98"
-            >
-              <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-main-soft text-main-ink">
-                <CategoryIcon
-                  name={category.icon}
-                  className="size-6 motion-safe:group-hover:animate-wiggle"
-                />
-              </span>
-              <span className="min-w-0 flex-1">
-                <span className="block font-bold">
-                  {localize(category, 'name')}
+      {hasOpened && (
+        <ul className="p-3">
+          {categories.map((category) => (
+            <li key={category.id}>
+              {/* Under the pointer the row lights up, its icon rocks and the arrow nudges on. */}
+              <Link
+                to={categoryHash(category.id)}
+                onClick={close}
+                className="group flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition duration-150 ease-out hover:bg-main-soft motion-safe:active:scale-98"
+              >
+                <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-main-soft text-main-ink">
+                  <CategoryIcon
+                    name={category.icon}
+                    className="size-6 motion-safe:group-hover:animate-wiggle"
+                  />
                 </span>
-                {categoryCounts[category.id] > 0 && (
-                  <span className="block text-sm text-muted">
-                    {categoryCounts[category.id]} {t.categories.products}
+                <span className="min-w-0 flex-1">
+                  <span className="block font-bold">
+                    {localize(category, 'name')}
                   </span>
-                )}
-              </span>
-              <ChevronIcon className="size-5 shrink-0 text-muted transition duration-150 ease-out motion-safe:group-hover:ltr:translate-x-1 motion-safe:group-hover:rtl:-translate-x-1" />
-            </Link>
-          </li>
-        ))}
-      </ul>
+                  {categoryCounts[category.id] > 0 && (
+                    <span className="block text-sm text-muted">
+                      {categoryCounts[category.id]} {t.categories.products}
+                    </span>
+                  )}
+                </span>
+                <ChevronIcon className="size-5 shrink-0 text-muted transition duration-150 ease-out motion-safe:group-hover:ltr:translate-x-1 motion-safe:group-hover:rtl:-translate-x-1" />
+              </Link>
+            </li>
+          ))}
+        </ul>
+      )}
     </dialog>
   )
 }
