@@ -22,10 +22,6 @@ Everything else is on the site. Until an item below is filled in, the site hides
 
 - **The company's English name** (Family): exactly as on the commercial registration, if it has one → `company_en` in `src/data/store.json`. The English footer shows "Bayariq Al Tawfiq Trading Company" for now, a translation of شركة بيارق التوفيق التجارية.
 
-## Decisions
-
-- **Approve the two remaining policy pages** (Family): delivery (`#/delivery`) and privacy (`#/privacy`). They are short drafts written from the site's own rules, and each page says it is a draft. The texts are under `info` in `src/i18n/ar.json` and `en.json`; the delivery fees, times, minimum, hours and payment come from `store.json`. Once approved, Ahmed removes the page from `DRAFT_PAGES` in `src/pages/InfoPage.jsx`. (The returns page is approved and no longer a draft.)
-
 ## Content
 
 - **Social media accounts** (Family) → `social` in `src/data/store.json`: which networks and their links. The footer and the chat helper say "coming soon" until then.

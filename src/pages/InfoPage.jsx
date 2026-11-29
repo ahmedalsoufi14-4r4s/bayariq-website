@@ -33,11 +33,6 @@ const PAGE_ICONS = {
   contact: PhoneIcon,
 }
 
-// NEEDS-AHMED: these policies are drafts written from the site's own rules, until the family
-// approves them (NEEDS_FROM_AHMED.md). Each says so at the top. Remove a page from this list
-// once it is approved. The family approved the returns page.
-const DRAFT_PAGES = ['delivery', 'privacy']
-
 // One part of a page, in a card that lifts and glows under the pointer like every box.
 function InfoSection({ title, Icon, children }) {
   return (
@@ -71,7 +66,8 @@ function TextSections({ sections }) {
   ))
 }
 
-// The title, the "draft" note, the page's sections, and the company's legal details last.
+// The title, the page's sections, and the company's legal details last. The family approved
+// every policy page.
 function InfoLayout({ page, children }) {
   const { t } = useLanguage()
   const texts = t.info[page]
@@ -88,12 +84,6 @@ function InfoLayout({ page, children }) {
         <PageTitle>{texts.title}</PageTitle>
       </div>
       <p className="mt-4 text-lg">{texts.intro}</p>
-      {DRAFT_PAGES.includes(page) && (
-        <p className="mt-4 flex items-start gap-2 rounded-2xl border border-dashed border-line px-4 py-3 text-sm text-muted">
-          <DocumentIcon className="mt-0.5 size-5 shrink-0" />
-          {t.info.draft}
-        </p>
-      )}
       <div className="mt-6 space-y-4">
         {children}
         <InfoSection title={t.info.legalTitle} Icon={DocumentIcon}>
