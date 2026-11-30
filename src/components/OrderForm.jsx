@@ -30,7 +30,13 @@ import {
   TruckIcon,
 } from './Icons.jsx'
 import PickupOnlyNotice from './PickupOnlyNotice.jsx'
-import { BUTTON_ACCENT, BUTTON_OUTLINE, TEXT_BUTTON } from './styles.js'
+import ProductName from './ProductName.jsx'
+import {
+  BUTTON_ACCENT,
+  BUTTON_MAIN,
+  BUTTON_OUTLINE,
+  TEXT_BUTTON,
+} from './styles.js'
 
 const { delivery, payment } = store
 
@@ -94,6 +100,8 @@ function OrderForm() {
     extraItems,
     total,
     hasUnavailable,
+    pickupOnlyLines,
+    removePickupOnly,
     saveLastOrder,
   } = useCart()
   const { choice, branch, saveChoice, openChooser, customerLocation } =
@@ -118,6 +126,8 @@ function OrderForm() {
   const isPickupOnly = askedDeliveryFor !== null && askedDeliveryFor === choice
   const isBelowMinimum =
     method === 'delivery' && !reachesMinimum(total, delivery)
+  // Cartons and packs are never delivered: the customer removes them or picks the order up.
+  const hasPickupOnlyItems = method === 'delivery' && pickupOnlyLines.length > 0
 
   // How far the customer is from the chosen branch, or null without a location.
   const { place } = customerLocation
@@ -140,6 +150,7 @@ function OrderForm() {
     hasOrder,
     isPickupOnly,
     hasUnavailable,
+    hasPickupOnlyItems,
     isBelowMinimum,
     isOutsideArea,
   })
@@ -274,6 +285,40 @@ function OrderForm() {
               saveChoice({ method: 'delivery', branchId: item.id })
             }
           />
+        )}
+        {/* Delivery with cartons or packs in the cart: which ones, and the two ways out. */}
+        {hasPickupOnlyItems && (
+          <div className="space-y-3 rounded-2xl border border-line bg-canvas p-4 text-sm">
+            <p className="flex items-start gap-2 font-bold">
+              <StoreIcon className="mt-0.5 size-5 shrink-0 text-main-ink" />
+              {t.cart.pickupOnly.note}
+            </p>
+            {/* The quantity has its own column, so a name that wraps never mixes with it. */}
+            <ul className="space-y-1 ps-7">
+              {pickupOnlyLines.map(({ product, quantity }) => (
+                <li key={product.id} className="flex justify-between gap-3">
+                  <ProductName product={product} />
+                  <span className="shrink-0 font-bold">× {quantity}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={() => chooseMethod('pickup')}
+                className={`${BUTTON_MAIN} min-h-11 px-4`}
+              >
+                {t.cart.pickupOnly.switch}
+              </button>
+              <button
+                type="button"
+                onClick={removePickupOnly}
+                className={`${BUTTON_OUTLINE} min-h-11 px-4`}
+              >
+                {t.cart.pickupOnly.remove}
+              </button>
+            </div>
+          </div>
         )}
       </div>
 

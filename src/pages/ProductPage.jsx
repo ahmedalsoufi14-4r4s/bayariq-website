@@ -13,6 +13,7 @@ import {
 } from '../components/Icons.jsx'
 import LoadError from '../components/LoadError.jsx'
 import PageTitle from '../components/PageTitle.jsx'
+import PickupOnlyBadge from '../components/PickupOnlyBadge.jsx'
 import ProductImage from '../components/ProductImage.jsx'
 import ProductName from '../components/ProductName.jsx'
 import ProductRow from '../components/ProductRow.jsx'
@@ -198,6 +199,7 @@ function ProductDetails({ product: anyBranch }) {
           <PageTitle className="text-xl leading-snug md:text-2xl">
             <ProductName product={product} />
           </PageTitle>
+          {product.pickupOnly && <PickupOnlyBadge className="self-start" />}
 
           <dl className="space-y-2 text-sm">
             {size && (

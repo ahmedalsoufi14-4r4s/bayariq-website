@@ -116,13 +116,15 @@ test('price-check.md starts with a short list of carton counts for the family, f
 test('the 18 featured products are on the site, first in their categories, in two branches or more', () => {
   expect(featuredIds).toHaveLength(18)
   expect(catalog.featured.map((product) => product.id)).toEqual(featuredIds)
-  // The replacements of the four that no branch has any more.
-  for (const id of ['0032317', '1080021', '1091034', '1083146']) {
+  // The replacements of the four that no branch has any more; the Indomie carton (pickup only)
+  // became a single Indomie cup.
+  for (const id of ['0032317', '1080100', '1091034', '1083146']) {
     expect(featuredIds).toContain(id)
   }
-  for (const id of ['1030105', '1080350', '1090643', '1082785']) {
+  for (const id of ['1030105', '1080350', '1090643', '1082785', '1080021']) {
     expect(featuredIds).not.toContain(id)
   }
+  expect(catalog.featured.filter((product) => product.pickupOnly)).toEqual([])
   for (const category of categories) {
     const list = rawByCategory[category.id]
     const featured = catalog.featured.filter(

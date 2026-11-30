@@ -170,6 +170,18 @@ describe('getSendHintKey', () => {
     ).toBe('pickupOnlyHint')
   })
 
+  it('says when delivery is chosen with cartons or packs (pickup only) in the cart', () => {
+    expect(
+      getSendHintKey({
+        branches: [ready],
+        branch: ready,
+        hasOrder: true,
+        hasPickupOnlyItems: true,
+        isBelowMinimum: true,
+      }),
+    ).toBe('pickupOnlyItemsHint')
+  })
+
   it('says when delivery is chosen for a place that is too far away', () => {
     expect(
       getSendHintKey({

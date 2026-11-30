@@ -8,7 +8,8 @@ import {
   isShown,
   matchesWebsiteName,
 } from './branchItems.js'
-import { stripCount } from './cartonCounts.js'
+import { readCount, stripCount } from './cartonCounts.js'
+import { hasCartonWord, isPickupOnly } from './pickupOnly.js'
 
 function readJson(path) {
   return JSON.parse(
@@ -22,10 +23,17 @@ const products = catalog.categories.flatMap((category) =>
 )
 const byId = new Map(products.map((product) => [product.id, product]))
 const websiteNames = readJson('data-source/website-names-2026-11-22.json')
+const featuredIds = readJson('data/featured-products.json')
+const pickupOverrides = readJson('data/pickup-only.json')
 const branchItems = Object.entries(BRANCH_FILES).map(([file, branchId]) => ({
   branchId,
   items: readJson(`data-source/branches/${file}.json`).items,
 }))
+
+// The POS name of each product id.
+const posNames = new Map(
+  branchItems.flatMap(({ items }) => items.map((item) => [item.id, item.name])),
+)
 
 function sourceItem(branchId, posCode) {
   return branchItems
@@ -80,14 +88,12 @@ describe('the product files', () => {
   })
 
   it('use the 22 Nov name, or the POS name with or without its leading carton count', () => {
-    const posNames = new Map(
-      branchItems.flatMap(({ items }) =>
-        items.map((item) => [item.id, item.name]),
-      ),
-    )
     const otherNames = products.filter((product) => {
       const posName = posNames.get(product.id)
       const websiteName = websiteNames[product.id]
+      if (hasCartonWord(posName) && readCount(posName)) {
+        return product.name !== cleanName(posName)
+      }
       return matchesWebsiteName(posName, websiteName)
         ? product.name !== cleanName(websiteName)
         : product.name !== cleanName(posName) &&
@@ -100,6 +106,56 @@ describe('the product files', () => {
     expect(posNames.get('0052272')).toBe('مكرونة رجوة خواتم صغيرة 20*400 جم')
     expect(byId.get('0052272').name).toBe('مكرونة رجوة خواتم صغيرة 400 جم')
     expect(byId.get('0047504').name).toBe('هاريبو روليت 12 * 24 * 25 جم')
+  })
+
+  it('never drop the count of a name that says كرتون', () => {
+    const withoutCount = products.filter((product) => {
+      const count = readCount(posNames.get(product.id))
+      return (
+        hasCartonWord(product.name) &&
+        count &&
+        !product.name.includes(count.text)
+      )
+    })
+    expect(withoutCount).toEqual([])
+    // The Indomie cartons of 40 packs, whose 22 Nov names had lost the "40 *".
+    for (const id of ['1080019', '1080020', '1080021', '1080022', '1080023']) {
+      expect(byId.get(id).name, id).toMatch(/كرتون صغير 40\*7[05] جم$/)
+    }
+  })
+
+  it('mark cartons and packs pickup only: by POS unit, by the word كرتون, and by data/pickup-only.json', () => {
+    const units = new Map(
+      branchItems.flatMap(({ items }) =>
+        items.map((item) => [item.id, item.unit]),
+      ),
+    )
+    const pickupOnly = products.filter((product) => product.pickupOnly)
+    expect(pickupOnly.length).toBeGreaterThan(50)
+    // Exactly the products the rules pick, and nothing else.
+    for (const product of products) {
+      const expected = isPickupOnly(
+        { ...product, posName: posNames.get(product.id) },
+        pickupOverrides,
+      )
+      expect(Boolean(product.pickupOnly), product.id).toBe(expected)
+    }
+    expect(units.get('1060381')).toBe('كرتون')
+    expect(byId.get('1060381').pickupOnly).toBe(true)
+    expect(byId.get('1080021').pickupOnly).toBe(true)
+    // A single bottle of laban "in a carton" (كرتوني) is delivered.
+    expect(byId.get('1030255').pickupOnly).toBeUndefined()
+    expect(pickupOverrides).toEqual({
+      add: expect.any(Array),
+      remove: expect.any(Array),
+    })
+  })
+
+  it('feature no pickup-only product: a single Indomie cup instead of the carton', () => {
+    expect(catalog.featured.filter((product) => product.pickupOnly)).toEqual([])
+    expect(featuredIds).toContain('1080100')
+    expect(featuredIds).not.toContain('1080021')
+    expect(byId.get('1080100').name).toBe('اندومي خضار كوب 60 جم')
   })
 
   it('keep Al Harazat items', () => {

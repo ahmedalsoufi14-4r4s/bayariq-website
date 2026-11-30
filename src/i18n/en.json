@@ -216,6 +216,7 @@
     },
     "price": "Price",
     "perKg": "per kg",
+    "pickupOnly": "Pickup only",
     "priceFrom": "from {price}"
   },
   "currency": "SAR",
@@ -250,6 +251,12 @@
       "note": "Some products in your cart are not available at {branch}, and are not in the total.",
       "removeAll": "Remove the unavailable products",
       "hint": "Remove the products this branch does not have to send the order, or choose another branch."
+    },
+    "pickupOnly": {
+      "note": "Cartons and multipacks are for pickup at the branch only; delivery does not include them. In your cart:",
+      "remove": "Remove them from the cart",
+      "switch": "Pick up the whole order",
+      "removed": "The pickup-only products were removed from the cart"
     }
   },
   "order": {
@@ -321,7 +328,8 @@
     "noBranch": "No branch chosen yet",
     "chooseBranchButton": "Choose a branch",
     "pickupOnlyHint": "This branch is pickup only for now. Choose pickup, or another branch for delivery.",
-    "unavailableHint": "Remove the products this branch does not have to send the order, or choose another branch."
+    "unavailableHint": "Remove the products this branch does not have to send the order, or choose another branch.",
+    "pickupOnlyItemsHint": "Your cart has pickup-only products: remove them or choose pickup."
   },
   "payment": {
     "title": "Payment on delivery or pickup",
@@ -362,6 +370,7 @@
       "nextZone": "{from} to {km} km: {fee}, arrives in {time}",
       "beyond": "Over {km} km: no delivery. You can pick up your order at the branch, or choose the nearest branch that delivers to you.",
       "distance": "We measure the distance in a straight line from the branch to your location, if you share it, and the branch confirms the fee on WhatsApp.",
+      "cartons": "Cartons and multipacks are for pickup at the branch only; delivery does not include them.",
       "minimumTitle": "Minimum order and free delivery",
       "minimum": "Minimum order for delivery: {amount}",
       "free": "Free delivery for orders of {amount} or more",
@@ -485,6 +494,7 @@
     "moreFeatured": "You’ll find the other featured products on the home page.",
     "noProducts": "I couldn't find that product on our list. You can write it in the cart under “{extraItems}” when you send your order.",
     "deliveryPayment": "Payment on delivery: {methods}",
+    "deliveryCartons": "Cartons and multipacks are for pickup at the branch only; delivery does not include them.",
     "payment": "You pay on delivery or pickup: {methods}.",
     "paymentChange": "If you pay cash, choose in the cart whether you need change for {notes} SAR.",
     "paymentComingSoon": "The payment methods will be added soon.",

@@ -8,7 +8,8 @@ import { forBranch } from './branchProducts.js'
 
 // The parts of a product that the cart, the favorites and the order message need: with its
 // price in every branch, so the cart can follow a change of branch at once. The photo's path
-// comes along when there is one, so the saved list shows it before its category loads.
+// comes along when there is one, so the saved list shows it before its category loads, and
+// pickupOnly for cartons and packs, which the branches do not deliver.
 export function copyProduct({
   id,
   name,
@@ -17,6 +18,7 @@ export function copyProduct({
   unit,
   prices,
   image,
+  pickupOnly,
 }) {
   return {
     id,
@@ -26,6 +28,7 @@ export function copyProduct({
     unit,
     ...(prices && { prices }),
     ...(image && { image }),
+    ...(pickupOnly && { pickupOnly }),
   }
 }
 

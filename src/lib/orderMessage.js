@@ -64,10 +64,15 @@ export function buildOrderMessage({
   currency,
 }) {
   const message = [labels.greeting]
+  // A delivery never carries cartons and packs (pickupOnly): the cart asks to remove them or to
+  // pick the order up before it can be sent, and this keeps them out of the message anyway.
+  const orderLines = delivery
+    ? lines.filter((line) => !line.product.pickupOnly)
+    : lines
 
-  if (lines.length > 0) {
+  if (orderLines.length > 0) {
     message.push('', labels.items)
-    for (const { product, quantity } of lines) {
+    for (const { product, quantity } of orderLines) {
       const price =
         product.price === null
           ? ''
@@ -82,9 +87,9 @@ export function buildOrderMessage({
     message.push('', labels.extraItems, extraItems.trim())
   }
 
-  const total = getEstimatedTotal(lines)
-  if (lines.some((line) => line.product.price !== null)) {
-    const note = lines.some((line) => line.product.price === null)
+  const total = getEstimatedTotal(orderLines)
+  if (orderLines.some((line) => line.product.price !== null)) {
+    const note = orderLines.some((line) => line.product.price === null)
       ? ` ${labels.pricedOnly}`
       : ''
     // The prices already include 15% VAT, and the message says so next to the total.

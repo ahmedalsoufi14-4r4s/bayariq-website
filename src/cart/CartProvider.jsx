@@ -65,6 +65,11 @@ function CartProvider({ children }) {
   // Every line, flagged when the chosen branch does not sell it, and the lines it can sell.
   const lines = getCartLines(cart.items, rawByCategory, choice?.branchId)
   const availableLines = getAvailableLines(lines)
+  // The cartons and packs: the branches do not deliver them (OrderForm.jsx asks to remove them or
+  // to pick the order up).
+  const pickupOnlyLines = availableLines.filter(
+    (line) => line.product.pickupOnly,
+  )
 
   function add(product, amount = 1) {
     setCart((current) => ({
@@ -107,6 +112,16 @@ function CartProvider({ children }) {
     setAnnouncement(t.cart.unavailable.removeAll)
   }
 
+  // Takes out the cartons and packs, so the order can be delivered.
+  function removePickupOnly() {
+    const pickupOnly = new Set(pickupOnlyLines.map((line) => line.product.id))
+    setCart((current) => ({
+      ...current,
+      items: current.items.filter((item) => !pickupOnly.has(item.product.id)),
+    }))
+    setAnnouncement(t.cart.pickupOnly.removed)
+  }
+
   function setExtraItems(text) {
     setCart((current) => ({ ...current, extraItems: text }))
   }
@@ -146,6 +161,7 @@ function CartProvider({ children }) {
     lines,
     availableLines,
     hasUnavailable: availableLines.length < lines.length,
+    pickupOnlyLines,
     count: getItemCount(lines),
     // Only what the chosen branch sells counts in the total (prices include 15% VAT).
     total: getEstimatedTotal(availableLines),
@@ -155,6 +171,7 @@ function CartProvider({ children }) {
     changeQuantity,
     remove,
     removeUnavailable,
+    removePickupOnly,
     setExtraItems,
     clear,
     lastOrder,
