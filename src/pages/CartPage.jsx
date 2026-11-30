@@ -6,6 +6,7 @@ import EmptyState from '../components/EmptyState.jsx'
 import { AlertIcon, CartIcon } from '../components/Icons.jsx'
 import OrderForm from '../components/OrderForm.jsx'
 import PageTitle from '../components/PageTitle.jsx'
+import PickupOnlyBadge from '../components/PickupOnlyBadge.jsx'
 import ProductImage from '../components/ProductImage.jsx'
 import ProductName from '../components/ProductName.jsx'
 import QuantityStepper from '../components/QuantityStepper.jsx'
@@ -29,7 +30,8 @@ const TEXTAREA =
 
 // One product in the cart: its picture and name (both lead to its page), the unit and the price
 // for this quantity, the − quantity + buttons, and Remove. A product the chosen branch does not
-// sell says so instead of a price (an icon and text, never color alone), next to Remove.
+// sell says so instead of a price (an icon and text, never color alone), next to Remove. Cartons
+// and packs carry the "pickup only" badge.
 function CartLine({ product, quantity, isAvailable }) {
   const { t } = useLanguage()
   const { changeQuantity, remove } = useCart()
@@ -56,6 +58,7 @@ function CartLine({ product, quantity, isAvailable }) {
             <ProductName product={product} />
           </Link>
         </p>
+        {product.pickupOnly && <PickupOnlyBadge className="my-1" />}
         {isAvailable ? (
           <p className="text-sm text-muted">
             {/* A price per kilo already says "للكيلو": no unit before it. */}

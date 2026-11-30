@@ -4,7 +4,7 @@ All prices are from the branch files in `data-source/branches/` and already incl
 
 ## 1. Carton counts to decide: 91 products
 
-The POS often puts the carton count before the size: "مياه 24 * 330 مل" is one bottle from a carton of 24. For the names the website of 22 Nov did not have, a rule learned from the 8945 names it did have decides whether the leading count leaves the name. On 1842 of those names it had not learned from, it decided 1772 and agreed with the 22 Nov website on 98.6% of them. It dropped the count from 1750 new names and kept it in 845.
+The POS often puts the carton count before the size: "مياه 24 * 330 مل" is one bottle from a carton of 24. For the names the website of 22 Nov did not have, a rule learned from the 8945 names it did have decides whether the leading count leaves the name. On 1842 of those names it had not learned from, it decided 1772 and agreed with the 22 Nov website on 98.6% of them. It dropped the count from 1750 new names and kept it in 844.
 
 It was not sure about these. They are on the site with the POS name. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in `data/checked-carton-counts.json` and runs `npm run products`.
 

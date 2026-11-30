@@ -6,6 +6,7 @@ import { productHash } from '../lib/routes.js'
 import Link from '../router/Link.jsx'
 import FavoriteButton from './FavoriteButton.jsx'
 import { PlusIcon } from './Icons.jsx'
+import PickupOnlyBadge from './PickupOnlyBadge.jsx'
 import ProductImage from './ProductImage.jsx'
 import ProductName from './ProductName.jsx'
 import QuantityStepper from './QuantityStepper.jsx'
@@ -18,6 +19,8 @@ import { CARD } from './styles.js'
 // The name is a link that covers the whole card (after:absolute after:inset-0), so a tap anywhere
 // opens the product page; the buttons sit above it (relative z-10).
 // eager: the card is on screen when the page opens, so its photo loads right away.
+// Cartons and packs have "استلام من الفرع فقط" over the bottom of their picture, so the card
+// keeps its height (the loading boxes in HomePage.jsx are exactly as tall).
 function ProductCard({ product, eager = false }) {
   const { t } = useLanguage()
   const { add, changeQuantity, getQuantity } = useCart()
@@ -27,8 +30,11 @@ function ProductCard({ product, eager = false }) {
     // isolate keeps the z-10 below inside this card, so its buttons never cover the sticky header.
     // group lets the picture zoom while the pointer is anywhere on the card (ProductImage.jsx).
     <article className={`group isolate flex h-full flex-col ${CARD}`}>
-      <div className="overflow-hidden rounded-t-2xl">
+      <div className="relative overflow-hidden rounded-t-2xl">
         <ProductImage product={product} eager={eager} />
+        {product.pickupOnly && (
+          <PickupOnlyBadge className="absolute start-2 bottom-2" />
+        )}
       </div>
       <FavoriteButton
         product={product}

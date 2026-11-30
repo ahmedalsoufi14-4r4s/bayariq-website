@@ -61,6 +61,11 @@ describe('addItem', () => {
     expect(item.product).toEqual(milk)
   })
 
+  it('keeps the "pickup only" mark of cartons and packs', () => {
+    const [item] = addItem([], { ...milk, pickupOnly: true })
+    expect(item.product.pickupOnly).toBe(true)
+  })
+
   it('does not change the old cart', () => {
     const items = addItem([], milk)
     addItem(items, milk)

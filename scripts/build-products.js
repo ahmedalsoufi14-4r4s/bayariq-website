@@ -8,7 +8,9 @@
 // The prices already include 15% VAT, exactly as in the files: nothing is added.
 // A product with a photo (listed in public/data/photo-credits.json) gets its path as "image".
 // The carton counts the POS puts in many names ("مياه 24 * 330 مل" for one bottle) stay or go as a
-// rule learned from the website names of 22 Nov says (scripts/lib/cartonCounts.js).
+// rule learned from the website names of 22 Nov says (scripts/lib/cartonCounts.js); a name with
+// the word كرتون always keeps it. Cartons and packs are marked "pickupOnly": the branches do not
+// deliver them (scripts/lib/pickupOnly.js, corrected by data/pickup-only.json).
 // It also writes attara-moves.md and price-check.md, for Ahmed and the family to check.
 // Run it with `npm run products` after changing anything in data-source/, data/ or
 // src/data/categories.json.
@@ -38,6 +40,7 @@ import {
   stripCount,
   usualPrices,
 } from './lib/cartonCounts.js'
+import { hasCartonWord, isPickupOnly } from './lib/pickupOnly.js'
 import {
   findBranchPriceGaps,
   findSameNameDifferentPrices,
@@ -74,6 +77,8 @@ const attaraIds = new Set(readJson('data/attara-moves.json'))
 const checkedIds = new Set(readJson('data/checked-prices.json'))
 // The family's answers about carton counts: { onePiece: [ids], wholePack: [ids] }.
 const countAnswers = readJson('data/checked-carton-counts.json')
+// The family's corrections of the pickup-only rules: { add: [posCodes], remove: [posCodes] }.
+const pickupOverrides = readJson('data/pickup-only.json')
 const credits = readJson('public/data/photo-credits.json')
 // The ids hidden by hand: { reason: [ids], ... } -> Set(ids).
 const hiddenByHand = new Set(
@@ -121,8 +126,13 @@ const countRule = learnCountRule(countExamples)
 const countDecisions = { strip: 0, keep: 0 }
 const undecidedIds = new Set()
 for (const product of candidates) {
-  if (matchesWebsiteName(product.posName, websiteNames[product.id])) continue
   if (!readCount(product.posName)) continue
+  // A carton keeps its count: "اندومي ... كرتون صغير 40*70 جم" is 40 packs for one price.
+  if (hasCartonWord(product.posName)) {
+    product.name = cleanName(product.posName)
+    continue
+  }
+  if (matchesWebsiteName(product.posName, websiteNames[product.id])) continue
   let decision = decideCount(countRule(countFeatures(product, usual)))
   if (countAnswers.onePiece.includes(product.id)) decision = 'strip'
   if (countAnswers.wholePack.includes(product.id)) decision = 'keep'
@@ -162,15 +172,25 @@ const products = candidates
   .map(({ posName, ...product }) => ({
     ...product,
     ...(featuredIds.includes(product.id) && { featured: true }),
+    ...(isPickupOnly({ ...product, posName }, pickupOverrides) && {
+      pickupOnly: true,
+    }),
     ...(hasPhoto({ ...product, posName }) && {
       image: `images/products/${product.id}.webp`,
     }),
   }))
 
-// Featured products in the order of data/featured-products.json.
+// Featured products in the order of data/featured-products.json. They are for every customer, so
+// none may be pickup only.
 const featured = featuredIds
   .map((id) => products.find((product) => product.id === id))
   .filter(Boolean)
+const pickupOnlyFeatured = featured.filter((product) => product.pickupOnly)
+if (pickupOnlyFeatured.length > 0) {
+  throw new Error(
+    `Featured products that are pickup only: ${pickupOnlyFeatured.map((product) => product.id).join(', ')}`,
+  )
+}
 
 const branchIds = Object.values(BRANCH_FILES)
 // { 'al-mahamid': 6000, ... }: how many of these products each branch has.
@@ -382,6 +402,11 @@ console.log(
 )
 console.log(
   `Carton counts: the rule decides ${countCheck.decided} of ${countCheck.heldOut} held-out 22 Nov names and agrees with ${agreementText} of them; new names: ${countDecisions.strip} without the count, ${countDecisions.keep} with it, ${undecided.length} for the family`,
+)
+const pickupOnlyProducts = products.filter((product) => product.pickupOnly)
+console.log(
+  `Pickup only: ${pickupOnlyProducts.length}. Per branch:`,
+  countPerBranch(pickupOnlyProducts),
 )
 console.log(`Moved into Attara: ${moved.length}`)
 console.log(

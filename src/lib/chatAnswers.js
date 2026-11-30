@@ -122,7 +122,7 @@ function locationAnswer(branch, name, { t, language }) {
 }
 
 // The delivery rules in store.json as rows: the fee and the time of each zone, the minimum order,
-// free delivery, the hours and how to pay.
+// free delivery, the hours, how to pay, and that cartons and packs are for pickup only.
 function deliveryRules(context) {
   const { store, t, language } = context
   const { delivery } = store
@@ -152,6 +152,7 @@ function deliveryRules(context) {
       }),
     ),
     ...(methods ? [fillIn(t.chat.deliveryPayment, { methods })] : []),
+    t.chat.deliveryCartons,
   ]
 }
 

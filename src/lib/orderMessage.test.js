@@ -288,3 +288,42 @@ describe('buildWhatsAppUrl', () => {
     expect(url.searchParams.get('text')).toBe('السلام عليكم\nحليب × 2')
   })
 })
+
+describe('buildOrderMessage: cartons and packs (pickup only)', () => {
+  const carton = {
+    name: 'اندومي دجاج كرتون صغير 40*70 جم',
+    unit: 'carton',
+    price: 48,
+    pickupOnly: true,
+  }
+  const cartonUnits = { ...units, carton: 'carton' }
+  function message(delivery) {
+    return buildOrderMessage({
+      lines: [
+        { product: milk, quantity: 2 },
+        { product: carton, quantity: 1 },
+      ],
+      extraItems: '',
+      customer: fullCustomer,
+      branch: 'Kilo 14 branch',
+      delivery,
+      language: 'en',
+      labels,
+      units: cartonUnits,
+      currency: 'SAR',
+    })
+  }
+
+  it('never puts a pickup-only product in a delivery message, nor in its total', () => {
+    const delivery = message({ fee: 5, fees: '5 or 10 SAR', distanceKm: 2 })
+    expect(delivery).not.toContain(carton.name)
+    expect(delivery).toContain(milk.name)
+    expect(delivery).toContain('Estimated total: 9 SAR')
+  })
+
+  it('keeps it in a pickup message', () => {
+    const pickup = message(null)
+    expect(pickup).toContain(carton.name)
+    expect(pickup).toContain('Estimated total: 57 SAR')
+  })
+})

@@ -133,6 +133,7 @@ function DeliveryPolicy() {
           <li>{fillIn(texts.beyond, { km: getMaxKm(delivery) })}</li>
         </ul>
         <p>{texts.distance}</p>
+        <p className="font-bold">{texts.cartons}</p>
       </InfoSection>
 
       <InfoSection title={texts.minimumTitle}>

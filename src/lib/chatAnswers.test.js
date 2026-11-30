@@ -262,6 +262,7 @@ describe('buildAnswer: details that are filled in', () => {
         'توصيل مجاني للطلبات من 200 ر.س فأكثر',
         'أوقات التوصيل، الجمعة: 1:30 – 12',
         'الدفع عند الاستلام: كاش أو شبكة',
+        'الكراتين والشدّات للاستلام من الفرع فقط ولا يشملها التوصيل.',
       ],
       note: fillIn(ar.chat.deliveryTooFar, { km: 5 }),
       links: [whatsApp],
@@ -270,6 +271,11 @@ describe('buildAnswer: details that are filled in', () => {
     expect(
       answer({ topic: 'delivery', branchId: 'south' }, 'en').list,
     ).toContain('Free delivery for orders of 200 SAR or more')
+    expect(
+      answer({ topic: 'delivery', branchId: 'south' }, 'en').list,
+    ).toContain(
+      'Cartons and multipacks are for pickup at the branch only; delivery does not include them.',
+    )
   })
 
   it('says when a branch does not deliver, and that pickup works', () => {
