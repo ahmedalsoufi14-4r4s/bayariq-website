@@ -2,7 +2,13 @@
 // branch files they come from (data-source/branches/).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { BRANCH_FILES, isShown } from './branchItems.js'
+import {
+  BRANCH_FILES,
+  cleanName,
+  isShown,
+  matchesWebsiteName,
+} from './branchItems.js'
+import { stripCount } from './cartonCounts.js'
 
 function readJson(path) {
   return JSON.parse(
@@ -15,6 +21,7 @@ const products = catalog.categories.flatMap((category) =>
   readJson(`public/data/${category.dataFile}`),
 )
 const byId = new Map(products.map((product) => [product.id, product]))
+const websiteNames = readJson('data-source/website-names-2026-11-22.json')
 const branchItems = Object.entries(BRANCH_FILES).map(([file, branchId]) => ({
   branchId,
   items: readJson(`data-source/branches/${file}.json`).items,
@@ -70,6 +77,29 @@ describe('the product files', () => {
     for (const product of products) {
       expect(shownAnywhere.has(product.id), product.id).toBe(true)
     }
+  })
+
+  it('use the 22 Nov name, or the POS name with or without its leading carton count', () => {
+    const posNames = new Map(
+      branchItems.flatMap(({ items }) =>
+        items.map((item) => [item.id, item.name]),
+      ),
+    )
+    const otherNames = products.filter((product) => {
+      const posName = posNames.get(product.id)
+      const websiteName = websiteNames[product.id]
+      return matchesWebsiteName(posName, websiteName)
+        ? product.name !== cleanName(websiteName)
+        : product.name !== cleanName(posName) &&
+            product.name !== stripCount(posName)
+    })
+    expect(otherNames).toEqual([])
+    // The 22 Nov name: "حليب نيدو بودرة 6 * 1800 جم" in the POS.
+    expect(byId.get('1030021').name).toBe('حليب نيدو بودرة 1800 جم')
+    // New names: the rule drops a usual carton count, and keeps a pack count.
+    expect(posNames.get('0052272')).toBe('مكرونة رجوة خواتم صغيرة 20*400 جم')
+    expect(byId.get('0052272').name).toBe('مكرونة رجوة خواتم صغيرة 400 جم')
+    expect(byId.get('0047504').name).toBe('هاريبو روليت 12 * 24 * 25 جم')
   })
 
   it('keep Al Harazat items', () => {

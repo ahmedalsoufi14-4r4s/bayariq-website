@@ -31,7 +31,7 @@ const priceCheck = readText('price-check.md')
 function idsIn(text) {
   return [...text.matchAll(/^\| (\d[\d-]*) \|/gm)].map((match) => match[1])
 }
-const [hiddenPart, packPart] = priceCheck.split('## 2.')
+const [countPart, hiddenPart] = priceCheck.split('## 2.')
 
 // Every file under a folder of the project, for searching them all.
 function filesUnder(path) {
@@ -98,10 +98,19 @@ test('the products hidden by hand and the ones the price checks flagged are not 
   const flagged = idsIn(hiddenPart)
   expect(flagged.length).toBeGreaterThan(50)
   expect(flagged.filter((id) => idsOnSite.has(id))).toEqual([])
-  // price-check.md lists the pack counts of products that stay on the site.
-  const packs = idsIn(packPart)
-  expect(packs.length).toBeGreaterThan(100)
-  expect(packs.filter((id) => !idsOnSite.has(id))).toEqual([])
+})
+
+test('price-check.md starts with a short list of carton counts for the family, from a rule that agrees 97% or more', () => {
+  expect(countPart).toContain('## 1. Carton counts to decide')
+  const undecided = idsIn(countPart)
+  expect(undecided.length).toBeGreaterThan(0)
+  expect(undecided.length).toBeLessThan(150)
+  // They stay on the site, with the POS name.
+  expect(undecided.filter((id) => !idsOnSite.has(id))).toEqual([])
+  const agreement = Number(
+    countPart.match(/agreed with the 22 Nov website on ([\d.]+)%/)[1],
+  )
+  expect(agreement).toBeGreaterThanOrEqual(97)
 })
 
 test('the 18 featured products are on the site, first in their categories, in two branches or more', () => {

@@ -61,11 +61,18 @@ export function nameKey(name) {
     .replace(/[*×()\s]/g, '')
 }
 
+// Whether the website name of 22 Nov is the same product as the POS name, the carton counts
+// aside.
+export function matchesWebsiteName(posName, websiteName) {
+  return Boolean(websiteName) && nameKey(websiteName) === nameKey(posName)
+}
+
 // The name the site shows. The POS adds the carton count to many names ("حليب نيدو بودرة 6 * 1800
 // جم" for one 1800 g tin), so the website name of 22 Nov is used when it is the same product
-// with only the carton count missing. Otherwise the POS name, cleaned.
+// with only the carton count missing. Otherwise the POS name, cleaned (the build then decides
+// about a leading count with scripts/lib/cartonCounts.js).
 export function displayName(posName, websiteName) {
-  return websiteName && nameKey(websiteName) === nameKey(posName)
+  return matchesWebsiteName(posName, websiteName)
     ? cleanName(websiteName)
     : cleanName(posName)
 }
