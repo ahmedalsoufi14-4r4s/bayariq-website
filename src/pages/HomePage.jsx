@@ -8,7 +8,7 @@ import ReorderCard from '../components/ReorderCard.jsx'
 import SectionHeading from '../components/SectionHeading.jsx'
 import categories from '../data/categories.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
-import { sortProducts } from '../lib/catalog.js'
+import { rowProducts } from '../lib/catalog.js'
 import { categoryHash } from '../lib/routes.js'
 import { useProducts } from '../products/ProductsContext.js'
 import Link from '../router/Link.jsx'
@@ -74,10 +74,11 @@ function RowHeading({ id, title, to }) {
   )
 }
 
-// One category as a row of cards: its featured products and products with a photo first. Its
-// file loads only when the row comes near the screen (400px before), so the page itself stays
-// light. An IntersectionObserver says when, without code running on every scroll.
-function CategoryRow({ category }) {
+// One category as a row of cards: its products with a photo first, without the featured ones,
+// which have their own row above (shownIds). Its file loads only when the row comes near the
+// screen (400px before), so the page itself stays light. An IntersectionObserver says when,
+// without code running on every scroll.
+function CategoryRow({ category, shownIds }) {
   const { localize } = useLanguage()
   const { byCategory, loadCategory } = useProducts()
   const [isNear, setIsNear] = useState(false)
@@ -119,7 +120,7 @@ function CategoryRow({ category }) {
       <div className="mt-2">
         {products ? (
           <ProductRow
-            products={sortProducts(products, 'featured').slice(0, ROW_SIZE)}
+            products={rowProducts(products, shownIds, ROW_SIZE)}
             label={title}
           />
         ) : (
@@ -137,6 +138,8 @@ function HomePage() {
   const { t } = useLanguage()
   const { status, featured, retry } = useProducts()
   usePageTitle(null)
+  // The featured products have their own row, so the category rows leave them out.
+  const featuredIds = new Set(featured.map((product) => product.id))
 
   function showFeatured() {
     document.getElementById('featured-row').scrollIntoView()
@@ -153,7 +156,7 @@ function HomePage() {
           <SectionHeading id="categories-heading">
             {t.home.categories}
           </SectionHeading>
-          <div className="mt-6">
+          <div className="mt-4 sm:mt-6">
             <CategoryTiles />
           </div>
         </section>
@@ -177,6 +180,7 @@ function HomePage() {
           <CategoryRow
             key={id}
             category={categories.find((category) => category.id === id)}
+            shownIds={featuredIds}
           />
         ))}
       </div>

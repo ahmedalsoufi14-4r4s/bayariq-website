@@ -35,12 +35,15 @@ const PAGES = {
 }
 
 // The frame around every page: the delivery strip, the sticky header, the branch bar, the
-// page itself, the footer, the phone's bottom bar and the chat button.
+// page itself, the footer, the phone's bottom bar and the chat. Whether the chat is open lives
+// here, because two buttons open it: the round one from md up (ChatBot.jsx) and the one in the
+// phone's bottom bar (BottomNav.jsx).
 // The page gets a new key for each address, so it starts fresh (scrolled up, its own state).
 // pb-16 leaves room for the bottom bar on phones (BottomNav.jsx).
 function App() {
   const { route } = useRouter()
   const [isCategoriesOpen, setIsCategoriesOpen] = useState(false)
+  const [isChatOpen, setIsChatOpen] = useState(false)
   const Page = PAGES[route.name]
 
   // Pauses the moving background (the hero and the waves) while the tab is in the background,
@@ -67,8 +70,12 @@ function App() {
         <Page key={route.path} route={route} />
       </main>
       <Footer onOpenCategories={() => setIsCategoriesOpen(true)} />
-      <BottomNav onOpenCategories={() => setIsCategoriesOpen(true)} />
-      <ChatBot />
+      <BottomNav
+        onOpenCategories={() => setIsCategoriesOpen(true)}
+        isChatOpen={isChatOpen}
+        onToggleChat={() => setIsChatOpen(!isChatOpen)}
+      />
+      <ChatBot isOpen={isChatOpen} onOpenChange={setIsChatOpen} />
       <CategoriesMenu
         isOpen={isCategoriesOpen}
         onClose={() => setIsCategoriesOpen(false)}

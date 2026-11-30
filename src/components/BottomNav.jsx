@@ -3,15 +3,23 @@ import { useLanguage } from '../i18n/LanguageContext.js'
 import { fillIn } from '../lib/text.js'
 import Link from '../router/Link.jsx'
 import { useRouter } from '../router/RouterContext.js'
-import { CartIcon, GridIcon, HomeIcon, SearchIcon } from './Icons.jsx'
+import {
+  CartIcon,
+  ChatIcon,
+  CloseIcon,
+  GridIcon,
+  HomeIcon,
+  SearchIcon,
+} from './Icons.jsx'
 
 // One item of the bar: an icon over a short word, 64px tall for thumbs. The page on screen is
-// red (the accent) with a short red bar on top of it; the others are grey and light up under
-// a finger or the pointer.
-function itemClass(isActive) {
-  const colors = isActive
-    ? 'font-bold text-accent-ink before:bg-accent'
-    : 'text-muted hover:bg-main-soft hover:text-ink before:bg-transparent'
+// red (the accent) with a short red bar on top of it; the open chat is green, so red stays for
+// the page; the others are grey and light up under a finger or the pointer.
+function itemClass(isActive, isOpen = false) {
+  let colors =
+    'text-muted hover:bg-main-soft hover:text-ink before:bg-transparent'
+  if (isActive) colors = 'font-bold text-accent-ink before:bg-accent'
+  if (isOpen) colors = 'font-bold bg-main-soft text-main-ink before:bg-main-ink'
   return `group relative flex min-h-16 w-full flex-col items-center justify-center gap-0.5 text-xs transition duration-150 ease-out before:absolute before:inset-x-6 before:top-0 before:h-0.5 before:rounded-full motion-safe:active:scale-95 ${colors}`
 }
 
@@ -19,9 +27,11 @@ const ICON =
   'size-6 transition duration-150 ease-out motion-safe:group-hover:-translate-y-0.5'
 
 // The bar at the bottom of the screen on phones (it hides from md up, where the header has room
-// for everything): Home, Categories, Search and the cart with its count. The page leaves room for
-// it (pb-16 in App.jsx), and the chat button floats above it (ChatBot.jsx).
-function BottomNav({ onOpenCategories }) {
+// for everything): Home, Categories, Search, the chat ("اسأل", which opens the panel of
+// ChatBot.jsx above the bar) and the cart with its count. The page leaves room for it (pb-16 in
+// App.jsx). The chat's visible word starts its full name ("اسأل مساعد بيارق"), so people who use
+// voice control can say what they see.
+function BottomNav({ onOpenCategories, isChatOpen, onToggleChat }) {
   const { t } = useLanguage()
   const { route } = useRouter()
   const { count } = useCart()
@@ -37,7 +47,7 @@ function BottomNav({ onOpenCategories }) {
       aria-label={t.bottomNav.label}
       className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] shadow-[0_-4px_12px_rgb(0_0_0/0.06)] md:hidden"
     >
-      <ul className="grid grid-cols-4">
+      <ul className="grid grid-cols-5">
         <li>
           <Link
             to="#/"
@@ -67,6 +77,25 @@ function BottomNav({ onOpenCategories }) {
           >
             <SearchIcon className={ICON} />
             {t.bottomNav.search}
+          </button>
+        </li>
+        <li>
+          <button
+            type="button"
+            data-tour="chat"
+            onClick={onToggleChat}
+            aria-label={t.chat.open}
+            aria-expanded={isChatOpen}
+            aria-controls="chat-panel"
+            aria-haspopup="dialog"
+            className={itemClass(false, isChatOpen)}
+          >
+            {isChatOpen ? (
+              <CloseIcon className={ICON} />
+            ) : (
+              <ChatIcon className={ICON} />
+            )}
+            {t.bottomNav.chat}
           </button>
         </li>
         <li>

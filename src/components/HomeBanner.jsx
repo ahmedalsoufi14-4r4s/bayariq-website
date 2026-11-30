@@ -12,6 +12,7 @@ import Photo from './Photo.jsx'
 import ProductDrawing from './ProductDrawing.jsx'
 import ProductImage from './ProductImage.jsx'
 import { BUTTON_ACCENT, BUTTON_ON_MAIN } from './styles.js'
+import { useMediaQuery } from './useMediaQuery.js'
 import WaveDivider from './WaveDivider.jsx'
 
 // How long each slide shows before the next one, while the banner plays.
@@ -180,6 +181,12 @@ function SlideVisual({ slide }) {
 // The titles and texts keep room for a fixed number of lines (min-h in lh, the height of one
 // line), so the banner keeps its height when the web font arrives and the words wrap anew.
 // The page's h1 is the store's name, above the slides.
+// On phones (below sm, 640px) the banner is short, so the category tiles start on the first
+// screen: no pictures (they are not even loaded there, and index.html preloads the storefront
+// only from 640px), the store's name only for screen readers (the header shows it right above),
+// less room around the text, and no "choose your branch" button (the branch bar right above
+// does the same, and in English the two buttons would need two lines). From sm up nothing
+// changes.
 function HomeBanner({ onBrowse }) {
   const { t, localize } = useLanguage()
   const { openChooser } = useBranchChoice()
@@ -189,6 +196,7 @@ function HomeBanner({ onBrowse }) {
   const texts = t.banner
   const { zones, freeFrom } = store.delivery
   const isMoving = isPlaying && !isHeld
+  const showPictures = useMediaQuery('(min-width: 640px)')
 
   useEffect(() => {
     if (!isMoving) return
@@ -216,7 +224,7 @@ function HomeBanner({ onBrowse }) {
         <button
           type="button"
           onClick={openChooser}
-          className={`${BUTTON_ON_MAIN} px-5 py-3`}
+          className={`${BUTTON_ON_MAIN} px-5 py-3 max-sm:hidden`}
         >
           {texts.delivery.secondary}
         </button>
@@ -257,16 +265,16 @@ function HomeBanner({ onBrowse }) {
       >
         <BannerBackdrop />
 
-        <div className="mx-auto max-w-6xl px-4 pt-8 pb-14 lg:pt-12 lg:pb-16">
+        <div className="mx-auto max-w-6xl px-4 pt-5 pb-10 sm:pt-8 sm:pb-14 lg:pt-12 lg:pb-16">
           <h1
             tabIndex={-1}
-            className="text-sm font-bold outline-none md:text-base"
+            className="text-sm font-bold outline-none max-sm:sr-only md:text-base"
           >
             {localize(store, 'name')}
           </h1>
 
           {/* aria-live reads a new slide when the visitor changes it, not while it plays. */}
-          <div aria-live={isMoving ? 'off' : 'polite'} className="mt-3 grid">
+          <div aria-live={isMoving ? 'off' : 'polite'} className="grid sm:mt-3">
             {SLIDES.map((slide, slideIndex) => {
               const isActive = slideIndex === index
               return (
@@ -282,27 +290,27 @@ function HomeBanner({ onBrowse }) {
                   className={`col-start-1 row-start-1 grid content-start items-center gap-6 transition-[opacity,translate,visibility] duration-500 ease-out lg:grid-cols-[1fr_26rem] lg:gap-10 ${isActive ? 'visible opacity-100' : 'invisible translate-y-3 opacity-0'}`}
                 >
                   <div>
-                    <h2 className="line-clamp-2 min-h-[2lh] max-w-xl text-2xl leading-snug font-bold md:text-4xl lg:min-h-[1lh]">
+                    <h2 className="line-clamp-2 min-h-[1lh] max-w-xl text-2xl leading-snug font-bold sm:min-h-[2lh] md:text-4xl lg:min-h-[1lh]">
                       {texts[slide].title}
                     </h2>
-                    <p className="mt-3 line-clamp-4 min-h-[4lh] max-w-xl text-on-main sm:min-h-[3lh] md:text-lg">
+                    <p className="mt-3 line-clamp-4 min-h-[3lh] max-w-xl text-on-main md:text-lg">
                       {fillIn(texts[slide].text, {
                         fee: Math.min(...zones.map((zone) => zone.fee)),
                         free: freeFrom,
                       })}
                     </p>
-                    <div className="mt-6 flex flex-wrap gap-3">
+                    <div className="mt-4 flex flex-wrap gap-3 sm:mt-6">
                       {actions[slide]}
                     </div>
                   </div>
-                  <SlideVisual slide={slide} />
+                  {showPictures && <SlideVisual slide={slide} />}
                 </div>
               )
             })}
           </div>
 
           {/* The dots choose a slide; the button stops or starts the changing. */}
-          <div className="mt-6 flex items-center gap-1">
+          <div className="mt-3 flex items-center gap-1 sm:mt-6">
             <button
               type="button"
               onClick={() => setIsPlaying(!isPlaying)}

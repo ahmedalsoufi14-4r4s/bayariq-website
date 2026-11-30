@@ -3,6 +3,7 @@ import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { matchQuestion, needsProducts } from '../lib/chatQuestions.js'
 import { useProducts } from '../products/ProductsContext.js'
+import { findTarget } from '../tour/findTarget.js'
 import { useTour } from '../tour/TourContext.js'
 import ChatMessage from './ChatMessage.jsx'
 import { ChatIcon, CloseIcon, SendIcon } from './Icons.jsx'
@@ -17,13 +18,14 @@ const LOG_PADDING_PX = 16
 // The conversation starts with the helper's greeting and the topic chips.
 const GREETING = { id: 0, from: 'bot', question: { topic: 'greeting' } }
 
-// The round red button in the corner. Like the other red buttons (BUTTON_ACCENT in
+// The round red button in the corner, from md up (on phones the chat is in the bottom bar,
+// BottomNav.jsx). Like the other red buttons (BUTTON_ACCENT in
 // styles.js) it lifts and shines under the pointer and shrinks a little when pressed, with a
 // bigger shadow because it floats above the page. A white ring sets it apart from the green
 // bands it floats over (red and green are almost equally light); with keyboard focus the ring
 // grows, inside the usual green outline.
 const CHAT_BUTTON =
-  'shine group pointer-events-auto flex size-14 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-main/30 transition duration-150 ease-out hover:bg-accent-hover hover:shadow-xl ring-2 ring-on-main focus-visible:ring-4 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-90'
+  'shine group pointer-events-auto hidden size-14 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent shadow-lg shadow-main/30 transition duration-150 ease-out hover:bg-accent-hover hover:shadow-xl ring-2 ring-on-main focus-visible:ring-4 motion-safe:hover:-translate-y-0.5 motion-safe:active:scale-90 md:flex'
 
 // The paper plane points to the end side (rtl: turns it around in Arabic) and nudges forward
 // under the pointer, but not while the send button is off (group-enabled:).
@@ -35,18 +37,17 @@ function prefersReducedMotion() {
 }
 
 // The quick-answer helper: a round button in the bottom corner (on the end side) opens a
-// small chat panel above it. Every answer comes from the data files (src/lib/chatAnswers.js).
-function ChatBot() {
+// small chat panel above it; on phones the button is in the bottom bar. Every answer comes from
+// the data files (src/lib/chatAnswers.js). isOpen and onOpenChange come from App.jsx.
+function ChatBot({ isOpen, onOpenChange }) {
   const { t } = useLanguage()
   const { products, loadAll } = useProducts()
   const { isRunning: isTourRunning } = useTour()
-  const [isOpen, setIsOpen] = useState(false)
   const [messages, setMessages] = useState([GREETING])
   // The id of the answer whose typing dots are showing, or null.
   const [typingId, setTypingId] = useState(null)
   const [draft, setDraft] = useState('')
   const panelRef = useRef(null)
-  const buttonRef = useRef(null)
   const logRef = useRef(null)
   const inputRef = useRef(null)
   // The panel steps aside while the tour of the site runs, so it never covers what the tour
@@ -133,15 +134,16 @@ function ChatBot() {
   }
 
   // The close button, Escape and the round button all close the panel, and focus goes back
-  // to the round button, so keyboard users carry on from where they opened it.
+  // to the button that opens it (the round one, or the bottom bar's on phones: findTarget picks
+  // the one on screen), so keyboard users carry on from where they opened it.
   function close() {
-    setIsOpen(false)
-    buttonRef.current.focus()
+    onOpenChange(false)
+    findTarget('[aria-controls="chat-panel"]')?.focus()
   }
 
   function toggle() {
     if (isOpen) close()
-    else setIsOpen(true)
+    else onOpenChange(true)
   }
 
   function handleKeyDown(event) {
@@ -153,7 +155,7 @@ function ChatBot() {
     // reaches from under the header (top-40, and top-28 from lg, where the header is one row)
     // down to the corner, so the panel never grows over the header and its cart button. On
     // phones its bottom sits above the bottom bar (4rem tall, plus the phone's own bottom edge),
-    // so the chat button never covers the bar's buttons. z-20 puts it above the page but under
+    // whose chat button opens it. z-20 puts it above the page but under
     // the header and the bottom bar (z-30). Dialogs open above it, because showModal() puts them
     // in the browser's top layer.
     // pointer-events-none lets clicks on the empty part of the box reach the page below.
@@ -257,7 +259,6 @@ function ChatBot() {
       {/* aria-expanded tells screen readers whether the panel is open.
           The chat bubble rocks under the pointer, and turns into a cross while the panel is open. */}
       <button
-        ref={buttonRef}
         type="button"
         data-tour="chat"
         onClick={toggle}

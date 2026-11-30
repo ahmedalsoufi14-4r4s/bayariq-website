@@ -27,7 +27,7 @@ function overlap(a, b) {
 test.describe('on a phone', () => {
   test.use({ viewport: { width: 360, height: 740 } })
 
-  test('a bar at the bottom has Home, Categories, Search and the cart, each 44px or more', async ({
+  test('a bar at the bottom has Home, Categories, Search, the chat and the cart, each 44px or more', async ({
     page,
   }) => {
     await openSite(page, 'ar')
@@ -56,29 +56,28 @@ test.describe('on a phone', () => {
     ).toHaveAttribute('aria-current', 'page')
   })
 
-  test('the chat button floats above the bottom bar and never covers its buttons, even at the end of the page', async ({
+  test('the chat is a button of the bottom bar, and at the end of the page the footer stays clear of the bar', async ({
     page,
   }) => {
     await openSite(page, 'ar')
+    // One chat button on screen, inside the bar, 44px or more, next to the others.
     const chat = page.getByRole('button', { name: t.chat.open })
-    for (const position of ['top', 'bottom']) {
-      if (position === 'bottom') {
-        await page.evaluate(() =>
-          window.scrollTo(0, document.body.scrollHeight),
-        )
-      }
-      const chatBox = await chat.boundingBox()
-      for (const item of await bottomBar(page).locator('a, button').all()) {
-        expect(overlap(chatBox, await item.boundingBox())).toBe(false)
-      }
-      expect(chatBox.y + chatBox.height).toBeLessThanOrEqual(
-        (await bottomBar(page).boundingBox()).y,
-      )
-    }
-    // At the end of the page the footer's last line stays clear of the chat button too.
+    await expect(chat).toHaveCount(1)
+    const barBox = await bottomBar(page).boundingBox()
+    const chatBox = await chat.boundingBox()
+    expect(chatBox.y).toBeGreaterThanOrEqual(barBox.y)
+    expect(chatBox.height).toBeGreaterThanOrEqual(44)
+    expect(chatBox.width).toBeGreaterThanOrEqual(44)
+    await expect(bottomBar(page).getByRole('listitem')).toHaveCount(5)
+
+    // At the end of the page the footer's last line is above the bar.
+    await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight))
     const lastLine = page.locator('footer p').last()
     expect(
-      overlap(await chat.boundingBox(), await lastLine.boundingBox()),
+      overlap(
+        await bottomBar(page).boundingBox(),
+        await lastLine.boundingBox(),
+      ),
     ).toBe(false)
   })
 

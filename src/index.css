@@ -266,6 +266,17 @@
   --highlight: var(--color-on-main);
 }
 
+/* A box that scrolls without showing a scrollbar: the rows of product cards (ProductRow.jsx),
+   which fingers swipe and arrows scroll. scrollbar-width is the standard way; the
+   ::-webkit-scrollbar rule is for older Safari. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 /* card-active: while the pointer is over a card (see .card below), or for a moment after a tap
    on it. For icons inside cards, for example motion-safe:card-active:animate-hop.
    (hover: hover) means a device with a mouse or touchpad. */
