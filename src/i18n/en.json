@@ -34,6 +34,7 @@
     "home": "Home",
     "categories": "Categories",
     "search": "Search",
+    "chat": "Ask",
     "cart": "Cart",
     "cartLabel": "Cart, items: {count}"
   },
@@ -76,7 +77,9 @@
   "home": {
     "categories": "Shop by category",
     "featured": "Featured products",
-    "seeAll": "See all"
+    "seeAll": "See all",
+    "previous": "Previous",
+    "next": "Next"
   },
   "banner": {
     "label": "Store news",

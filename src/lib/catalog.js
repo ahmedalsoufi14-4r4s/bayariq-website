@@ -143,6 +143,15 @@ export function sortProducts(products, sort) {
   return list.sort((a, b) => rank(a) - rank(b))
 }
 
+// The products of one row of the home page: featured ones and ones with a photo first, without
+// the products another row already shows (shownIds, a Set), so no product is on the page twice.
+// A featured milk, for example, shows in the featured row and not again in the dairy row.
+export function rowProducts(products, shownIds, size) {
+  return sortProducts(products, 'featured')
+    .filter((product) => !shownIds.has(product.id))
+    .slice(0, size)
+}
+
 // The price ranges of the price filter, in SAR: from (included) and up to (not included).
 export const PRICE_RANGES = [
   { id: '0-10', from: 0, to: 10 },

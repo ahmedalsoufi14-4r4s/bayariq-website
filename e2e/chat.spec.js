@@ -480,14 +480,17 @@ for (const width of [360, 1280]) {
       ? bar.getByRole('link', { name: /السلة/ })
       : page.locator('header').getByRole('link', { name: /السلة/ })
 
-    // Inside the screen, under the header, and above its own button without touching it.
+    // Inside the screen, under the header, and above its own button without touching it. On
+    // phones that button is in the bottom bar; from md up it floats in the corner.
     expect(panelBox.x).toBeGreaterThanOrEqual(0)
     expect(panelBox.x + panelBox.width).toBeLessThanOrEqual(width)
     expect(panelBox.y).toBeGreaterThan(headerBox.y + headerBox.height)
     expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(buttonBox.y)
-    expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(
-      isPhone ? (await bar.boundingBox()).y : 800,
-    )
+    if (isPhone) {
+      expect(buttonBox.y).toBeGreaterThanOrEqual((await bar.boundingBox()).y)
+    } else {
+      expect(buttonBox.y + buttonBox.height).toBeLessThanOrEqual(800)
+    }
     const hasSidewaysScroll = await page.evaluate(
       () =>
         document.documentElement.scrollWidth >
@@ -523,6 +526,42 @@ for (const width of [360, 1280]) {
     expect(await drawnOnTop(page, panelBox, 'dialog:modal')).toBe(true)
   })
 }
+
+test('on phones the chat button is in the bottom bar, and from md up it floats in the corner', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 })
+  await page.goto('./')
+  const bar = page.getByRole('navigation', { name: t.bottomNav.label })
+  const inBar = bar.getByRole('button', { name: t.chat.open })
+  // One chat button on screen: the bar's, with its short word, which starts its full name.
+  await expect(chatButton(page)).toHaveCount(1)
+  await expect(inBar).toBeVisible()
+  await expect(inBar).toHaveText(t.bottomNav.chat)
+  expect(t.chat.open.startsWith(t.bottomNav.chat)).toBe(true)
+  const { height } = await inBar.boundingBox()
+  expect(height).toBeGreaterThanOrEqual(44)
+
+  // It opens and closes the panel, which sits right above the bar.
+  await inBar.click()
+  await expect(chatPanel(page)).toBeVisible()
+  await expect(inBar).toHaveAttribute('aria-expanded', 'true')
+  const panelBox = await chatPanel(page).boundingBox()
+  expect(panelBox.y + panelBox.height).toBeLessThanOrEqual(
+    (await bar.boundingBox()).y,
+  )
+  // Escape closes it, and focus goes back to the bar's button.
+  await page.keyboard.press('Escape')
+  await expect(chatPanel(page)).toBeHidden()
+  await expect(inBar).toBeFocused()
+  await expect(inBar).toHaveAttribute('aria-expanded', 'false')
+
+  // From md up the bar is gone, and the round red button floats in the corner.
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await expect(bar).toBeHidden()
+  await expect(chatButton(page)).toHaveCount(1)
+  await expect(chatButton(page)).toBeVisible()
+})
 
 test('at 360px every control in the chat is at least 44px for fingers', async ({
   page,

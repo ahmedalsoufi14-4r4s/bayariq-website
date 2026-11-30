@@ -6,6 +6,7 @@ import {
   getBrand,
   getSize,
   listBrands,
+  rowProducts,
   sortProducts,
 } from './catalog.js'
 
@@ -180,5 +181,34 @@ describe('findSimilar', () => {
       'nadec',
     ])
     expect(findSimilar(milk, products, 1)).toHaveLength(1)
+  })
+})
+
+describe('rowProducts', () => {
+  const products = [
+    { id: 'plain', name: 'لبن', price: 3 },
+    {
+      id: 'photo',
+      name: 'جبنة',
+      price: 9,
+      image: 'images/products/photo.webp',
+    },
+    { id: 'featured', name: 'حليب', price: 7, featured: true },
+    { id: 'other', name: 'زبادي', price: 2 },
+  ]
+
+  it('leaves out the products another row already shows, best ones first', () => {
+    expect(
+      rowProducts(products, new Set(['featured']), 3).map((item) => item.id),
+    ).toEqual(['photo', 'plain', 'other'])
+  })
+
+  it('never shows a product twice across rows', () => {
+    const firstRow = rowProducts(products, new Set(), 2)
+    const shown = new Set(firstRow.map((item) => item.id))
+    const secondRow = rowProducts(products, shown, 10)
+    const all = [...firstRow, ...secondRow].map((item) => item.id)
+    expect(new Set(all).size).toBe(all.length)
+    expect(all).toHaveLength(products.length)
   })
 })

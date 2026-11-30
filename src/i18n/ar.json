@@ -34,6 +34,7 @@
     "home": "الرئيسية",
     "categories": "الأقسام",
     "search": "البحث",
+    "chat": "اسأل",
     "cart": "السلة",
     "cartLabel": "السلة، عدد المنتجات: {count}"
   },
@@ -76,7 +77,9 @@
   "home": {
     "categories": "تسوّق حسب القسم",
     "featured": "منتجات مميزة",
-    "seeAll": "عرض الكل"
+    "seeAll": "عرض الكل",
+    "previous": "السابق",
+    "next": "التالي"
   },
   "banner": {
     "label": "أخبار السوق",

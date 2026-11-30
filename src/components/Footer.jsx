@@ -41,7 +41,8 @@ function Footer({ onOpenCategories }) {
   return (
     <>
       <WaveDivider />
-      {/* pb-24 keeps the last line clear of the round chat button in the corner (ChatBot.jsx). */}
+      {/* md:pb-24 keeps the last line clear of the round chat button in the corner (ChatBot.jsx).
+          Phones have the chat in the bottom bar instead. */}
       <footer className="surface-main text-sm">
         <div className="mx-auto grid max-w-6xl gap-x-8 gap-y-8 px-4 pt-6 sm:grid-cols-2 lg:grid-cols-[22rem_1fr_1fr_1fr]">
           <div className="flex flex-col items-start gap-4 sm:col-span-2 lg:col-span-1">
@@ -138,7 +139,7 @@ function Footer({ onOpenCategories }) {
         </div>
 
         <div className="mx-auto mt-8 max-w-6xl px-4">
-          <div className="border-t border-on-main/30 pt-4 pb-24">
+          <div className="border-t border-on-main/30 pt-4 pb-6 md:pb-24">
             <LegalDetails
               withPayment
               className="flex flex-wrap gap-x-6 gap-y-2"

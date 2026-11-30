@@ -64,13 +64,15 @@
     />
     <!-- The banner's storefront photo is the biggest thing on the first screen of the home page
          (Lighthouse's "largest contentful paint"). Without this line the browser would only find
-         it after the JavaScript has drawn the banner. -->
+         it after the JavaScript has drawn the banner. Phones (below 640px) do not show it, so
+         media keeps them from downloading it. -->
     <link
       rel="preload"
       href="/images/al-mahamid-storefront.webp"
       as="image"
       type="image/webp"
       fetchpriority="high"
+      media="(min-width: 640px)"
     />
     <link
       rel="preload"
