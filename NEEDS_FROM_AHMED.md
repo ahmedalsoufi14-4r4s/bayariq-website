@@ -30,9 +30,9 @@ Everything else is on the site. Until an item below is filled in, the site hides
 
 ## Products to check
 
-- **The 207 hidden products in `price-check.md`, part 1** (Family): the price checks on the branch data of 29 Nov hide them until the family has looked: the same name at clearly different prices in one branch, a price three times higher in one branch than in another, and very high prices. For each one: the right price (corrected in the POS, then in the next export), or "the price is right", and Ahmed adds the id to `data/checked-prices.json`.
+- **The 207 hidden products in `price-check.md`, part 2** (Family): the price checks on the branch data of 29 Nov hide them until the family has looked: the same name at clearly different prices in one branch, a price three times higher in one branch than in another, and very high prices. For each one: the right price (corrected in the POS, then in the next export), or "the price is right", and Ahmed adds the id to `data/checked-prices.json`.
 - **The 200 items of the old "للمراجعة" sheet** (Family): still hidden by id (`data/hidden-products.json`, 133 of them are in the new data), until the family has reviewed them.
-- **`price-check.md`, part 2** (Family): about 4,200 products whose POS name has a carton count ("6 \* 1800 جم") but whose price is for one piece. The site already uses the clean website name of 22 Nov for 6,145 products; for the others, the carton count should leave the name in the POS. The first list (packs of 2 to 12 pieces) matters most. They are not hidden.
+- **The 91 carton counts at the top of `price-check.md`** (Family): POS names with a count before the size ("10 \* 30 حبة") where the rule learned from the 22 Nov names is not sure whether the price is for one piece or for the whole pack. For each one, the answer; Ahmed adds the id to "onePiece" or "wholePack" in `data/checked-carton-counts.json` and runs `npm run products`. Until then they show the POS name.
 - **The 310 products in "منتجات متنوعة"** (Ahmed): products that no rule could place in a category. Better words in `data/category-rules.json` move them; run `npm run products` afterwards.
 - **`attara-moves.md`** (Ahmed): the 235 products on the site moved into "عطارة: بهارات ومكسرات وأعشاب". To undo one, delete its id from `data/attara-moves.json` and run `npm run products`.
 

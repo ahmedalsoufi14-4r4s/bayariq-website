@@ -4,7 +4,7 @@ The products on the site come from the branch item files in `data-source/branche
 
 - **Prices already include 15% VAT.** `price` in the branch files is the price with VAT; nothing adds VAT again. The generated catalog says `vatIncluded: true`.
 - A branch shows an item only when it is in stock (`inStock: true`) and has a price (`price` not null), at its own price. Each product on the site appears once, with `prices: { "kilo-14": 16.5, "al-harazat": 17 }` for the branches that have it.
-- The POS adds the shop's carton count to many names ("حليب نيدو بودرة 6 \* 1800 جم" for one tin). When the website name of 22 Nov is the same product without that count, the site uses it (`data-source/website-names-2026-11-22.json`).
+- The POS adds the shop's carton count to many names ("حليب نيدو بودرة 6 \* 1800 جم" for one tin). When the website name of 22 Nov is the same product without that count, the site uses it (`data-source/website-names-2026-11-22.json`). For the other names with a leading count, a rule learned from the 22 Nov names (which dropped the count from some and kept it in others) decides, where it is sure (`scripts/lib/cartonCounts.js`).
 - The Nafhat Bun section (and products named "نفحة بن"), deleted items ("محذوف") and the till's "assorted items" codes are left out.
 
 | File                                         | Contents                                                                                                                                                                                                                                       |
@@ -16,9 +16,10 @@ The products on the site come from the branch item files in `data-source/branche
 | `attara-moves.json`                          | The ids moved into the Attara category (`spices`). The readable list is `attara-moves.md`                                                                                                                                                      |
 | `hidden-products.json`                       | Ids hidden by hand: the 200 of the 22 Nov review sheet and 3 that are not supermarket products                                                                                                                                                  |
 | `checked-prices.json`                        | Ids the family has checked although the price checks flagged them: these show again                                                                                                                                                           |
+| `checked-carton-counts.json`                 | The family's answers for the carton counts the rule was not sure about: `onePiece` (the count leaves the name) and `wholePack` (it stays)                                                                                                     |
 | `*.xlsx`                                     | The old POS workbook. Git-ignored, because the repository is public                                                                                                                                                                            |
 
-`npm run products` also writes `price-check.md`: the products the price checks hide until the family has looked at them (the same name at clearly different prices in one branch, a price three times higher in one branch than another, very high prices), and the names with a carton count whose price is for one piece.
+`npm run products` also writes `price-check.md`: first the carton counts the rule is not sure about, then the products the price checks hide until the family has looked at them (the same name at clearly different prices in one branch, a price three times higher in one branch than another, very high prices), and the names with a carton count whose price is for one piece.
 
 Which products have a photo is in `public/data/photo-credits.json`. A photo shows only when its product id is on the site with the same name (without the carton count); the photos are in `public/images/products/`.
 

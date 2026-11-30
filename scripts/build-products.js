@@ -7,6 +7,8 @@
 //   { id, name, category, unit, prices: { 'kilo-14': 16.5, 'al-harazat': 17 } }
 // The prices already include 15% VAT, exactly as in the files: nothing is added.
 // A product with a photo (listed in public/data/photo-credits.json) gets its path as "image".
+// The carton counts the POS puts in many names ("مياه 24 * 330 مل" for one bottle) stay or go as a
+// rule learned from the website names of 22 Nov says (scripts/lib/cartonCounts.js).
 // It also writes attara-moves.md and price-check.md, for Ahmed and the family to check.
 // Run it with `npm run products` after changing anything in data-source/, data/ or
 // src/data/categories.json.
@@ -20,13 +22,24 @@ import {
   displayName,
   isNafhatBun,
   isNotAProduct,
+  matchesWebsiteName,
   mergeBranches,
   nameKey,
   unitKey,
 } from './lib/branchItems.js'
 import {
+  checkCountRule,
+  countFeatures,
+  countLabel,
+  decideCount,
+  learnCountRule,
+  readCount,
+  readings,
+  stripCount,
+  usualPrices,
+} from './lib/cartonCounts.js'
+import {
   findBranchPriceGaps,
-  findPackPrices,
   findSameNameDifferentPrices,
   findVeryHighPrices,
 } from './lib/priceChecks.js'
@@ -59,6 +72,8 @@ const rules = readJson('data/category-rules.json')
 const featuredIds = readJson('data/featured-products.json')
 const attaraIds = new Set(readJson('data/attara-moves.json'))
 const checkedIds = new Set(readJson('data/checked-prices.json'))
+// The family's answers about carton counts: { onePiece: [ids], wholePack: [ids] }.
+const countAnswers = readJson('data/checked-carton-counts.json')
 const credits = readJson('public/data/photo-credits.json')
 // The ids hidden by hand: { reason: [ids], ... } -> Set(ids).
 const hiddenByHand = new Set(
@@ -83,6 +98,38 @@ const candidates = merged
     unit: unitKey(item.unit),
     prices,
   }))
+
+// Carton counts. The 22 Nov names that drop or keep the leading count of their POS name are the
+// examples. The rule is first checked on a fifth of them it has not learned from (the codes that
+// end in 0 or 5): if it agrees less than 97% of the time, the build stops instead of guessing.
+const MIN_AGREEMENT = 0.97
+const usual = usualPrices(candidates)
+const countExamples = candidates.flatMap((product) => {
+  const label = countLabel(product.posName, websiteNames[product.id])
+  return label
+    ? [{ id: product.id, label, features: countFeatures(product, usual) }]
+    : []
+})
+const countCheck = checkCountRule(countExamples, (id) => /[05]$/.test(id))
+if (countCheck.agreement < MIN_AGREEMENT) {
+  throw new Error(
+    `The carton count rule agrees only ${(countCheck.agreement * 100).toFixed(1)}% with the 22 Nov names it has not seen`,
+  )
+}
+const countRule = learnCountRule(countExamples)
+// The other names with a count: the family's answer, else the rule; null when it is not sure.
+const countDecisions = { strip: 0, keep: 0 }
+const undecidedIds = new Set()
+for (const product of candidates) {
+  if (matchesWebsiteName(product.posName, websiteNames[product.id])) continue
+  if (!readCount(product.posName)) continue
+  let decision = decideCount(countRule(countFeatures(product, usual)))
+  if (countAnswers.onePiece.includes(product.id)) decision = 'strip'
+  if (countAnswers.wholePack.includes(product.id)) decision = 'keep'
+  if (decision === 'strip') product.name = stripCount(product.posName)
+  if (decision === null) undecidedIds.add(product.id)
+  else countDecisions[decision] += 1
+}
 
 // The price checks. Flagged products stay hidden until the family has checked them and their id
 // is in data/checked-prices.json.
@@ -221,23 +268,45 @@ function hiddenTable(ids) {
 ${rows.join('\n')}`
 }
 
-const packRows = findPackPrices(products)
-const SMALL_PACK = 12
-function packTable(list) {
-  const amount = (number) =>
-    number < 0.1 ? number.toFixed(3) : number.toFixed(2)
+// The carton counts the rule is not sure about, for products on the site.
+const undecided = products.filter((product) => undecidedIds.has(product.id))
+function perUnit(price, kind) {
+  if (price === null || kind === 'none') return ''
+  const shown = kind === 'piece' ? price : price * 100
+  const amount = shown < 0.1 ? shown.toPrecision(2) : shown.toFixed(2)
+  const unit = { g: '100 g', ml: '100 ml', piece: 'piece' }[kind]
+  return `${amount} SAR per ${unit}`
+}
+function countTable(list) {
   const rows = list
-    .sort((a, b) => a.product.category.localeCompare(b.product.category))
-    .map(
-      ({ product, pack, usual, forAll }) =>
-        `| ${product.id} | ${markdownText(product.name)} | ${categoryName[product.category]} | ${pricesText(product.prices)} | ${pack.count} | ${amount(forAll)} / ${pack.kind} | ${amount(usual)} / ${pack.kind} |`,
-    )
-  return `| Id | Name | Category | Price in each branch (SAR) | Pieces in the pack | Price if it is for the whole pack | Usual price |
-| --- | --- | --- | --- | --- | --- | --- |
+    .map((product) => ({ product, ...byId.get(product.id) }))
+    .sort((a, b) => a.product.name.localeCompare(b.product.name, 'ar'))
+    .map(({ product, posName }) => {
+      const {
+        count,
+        forOne,
+        forWhole,
+        usual: usualPrice,
+      } = readings({ ...product, posName }, usual)
+      const onePiece = [
+        `"${markdownText(stripCount(posName))}"`,
+        perUnit(forOne, count.kind),
+      ]
+        .filter(Boolean)
+        .join(': ')
+      const wholePack = [
+        `pack of ${count.count}`,
+        perUnit(forWhole, count.kind),
+      ]
+        .filter(Boolean)
+        .join(': ')
+      return `| ${product.id} | ${markdownText(posName)} | ${pricesText(product.prices)} | ${onePiece} | ${wholePack} | ${usualPrice === undefined ? '' : perUnit(usualPrice, count.kind)} |`
+    })
+  return `| Id | Name in the POS | Price in each branch (SAR) | If the price is for one piece, the site shows | If it is for the whole pack | Usual price in the category |
+| --- | --- | --- | --- | --- | --- |
 ${rows.join('\n')}`
 }
-const smallPacks = packRows.filter((row) => row.pack.count <= SMALL_PACK)
-const cartons = packRows.filter((row) => row.pack.count > SMALL_PACK)
+const agreementText = `${(countCheck.agreement * 100).toFixed(1)}%`
 
 writeFileSync(
   projectFile('price-check.md'),
@@ -245,7 +314,15 @@ writeFileSync(
 
 All prices are from the branch files in \`data-source/branches/\` and already include 15% VAT.
 
-## 1. Hidden until the family checks them: ${flaggedIds.size} products
+## 1. Carton counts to decide: ${undecided.length} products
+
+The POS often puts the carton count before the size: "مياه 24 * 330 مل" is one bottle from a carton of 24. For the names the website of 22 Nov did not have, a rule learned from the ${countExamples.length} names it did have decides whether the leading count leaves the name. On ${countCheck.heldOut} of those names it had not learned from, it decided ${countCheck.decided} and agreed with the 22 Nov website on ${agreementText} of them. It dropped the count from ${countDecisions.strip} new names and kept it in ${countDecisions.keep}.
+
+It was not sure about these. They are on the site with the POS name. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in \`data/checked-carton-counts.json\` and runs \`npm run products\`.
+
+${countTable(undecided)}
+
+## 2. Hidden until the family checks them: ${flaggedIds.size} products
 
 These products are not on the site. When the family confirms a price, Ahmed adds the id to \`data/checked-prices.json\` (or corrects it in the POS) and runs \`npm run products\`.
 
@@ -266,18 +343,6 @@ ${hiddenTable(flags.branchPriceGaps)}
 At least ${100} SAR, and ten times or more the usual price of products with the same first word in the same category.
 
 ${hiddenTable(flags.veryHighPrices)}
-
-## 2. Pack counts with a price that looks like one piece: ${packRows.length} products
-
-Nothing here is hidden. The POS names often carry the shop's carton count ("6 * 1800 جم"), while the price is for one piece. Where the website name of 22 Nov had no carton count, the site already uses that name. For the others, either the price is for one piece (then the carton count should leave the name), or the price is wrong.
-
-### Check these first: ${smallPacks.length} packs of 2 to ${SMALL_PACK} pieces
-
-${packTable(smallPacks)}
-
-### Cartons: ${cartons.length} products with more than ${SMALL_PACK} pieces
-
-${packTable(cartons)}
 `,
 )
 
@@ -306,10 +371,17 @@ console.log(
 )
 console.log(
   `Website names of 22 Nov used: ${
-    products.filter(
-      (product) => product.name !== cleanName(byId.get(product.id).posName),
-    ).length
+    products.filter((product) => {
+      const { posName } = byId.get(product.id)
+      return (
+        matchesWebsiteName(posName, websiteNames[product.id]) &&
+        product.name !== cleanName(posName)
+      )
+    }).length
   }`,
+)
+console.log(
+  `Carton counts: the rule decides ${countCheck.decided} of ${countCheck.heldOut} held-out 22 Nov names and agrees with ${agreementText} of them; new names: ${countDecisions.strip} without the count, ${countDecisions.keep} with it, ${undecided.length} for the family`,
 )
 console.log(`Moved into Attara: ${moved.length}`)
 console.log(
@@ -321,5 +393,5 @@ console.log(
   `Not on the site: ${missingFeatured.join(', ') || 'none'}`,
 )
 console.log(
-  `price-check.md: ${flaggedIds.size} hidden, ${smallPacks.length} small packs and ${cartons.length} cartons`,
+  `price-check.md: ${undecided.length} carton counts to decide, ${flaggedIds.size} hidden`,
 )
