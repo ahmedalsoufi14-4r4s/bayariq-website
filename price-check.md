@@ -2,105 +2,279 @@
 
 All prices are from the branch files in `data-source/branches/` and already include 15% VAT.
 
-## 1. Carton counts to decide: 91 products
+## 1. Carton counts to decide: 265 products
 
-The POS often puts the carton count before the size: "مياه 24 * 330 مل" is one bottle from a carton of 24. For the names the website of 22 Nov did not have, a rule learned from the 8945 names it did have decides whether the leading count leaves the name. On 1842 of those names it had not learned from, it decided 1772 and agreed with the 22 Nov website on 98.6% of them. It dropped the count from 1750 new names and kept it in 844.
+The POS often puts the carton count before the size: "بيبسي علب 24 * 320 مل" at 2.50 SAR is one can from a carton of 24. The rule in `scripts/lib/cartonCounts.js` dropped the count from 10588 names and kept it in 769 (cartons and packs that are pickup only stay as they were).
 
-It was not sure about these. They are on the site with the POS name. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in `data/checked-carton-counts.json` and runs `npm run products`.
+These keep the count for now, with the POS name. Either the price looks like the whole pack (at least 10 times the usual price of products of that size in the category; with a count of 12 or more the product is pickup only until the family answers), or it is a small pack (5 or fewer) whose price does not tell. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in `data/checked-carton-counts.json` and runs `npm run products`.
 
-| Id | Name in the POS | Price in each branch (SAR) | If the price is for one piece, the site shows | If it is for the whole pack | Usual price in the category |
-| --- | --- | --- | --- | --- | --- |
-| 0044665 | اسفنج في تو متعدد الاستخدام 40 \* 5 قطعة | المحاميد 3 | "اسفنج في تو متعدد الاستخدام 5 قطعة": 0.60 SAR per piece | pack of 40: 0.015 SAR per piece | 0.67 SAR per piece |
-| 1021915 | اسفنجة السحرية اوكية 24 \* 10 حبة | كيلو 14 7 | "اسفنجة السحرية اوكية 10 حبة": 0.70 SAR per piece | pack of 24: 0.029 SAR per piece | 0.96 SAR per piece |
-| 0052114 | اعواد اسنان خيط بلاستيك 12 \* 30 حبة | الحرازات 2 | "اعواد اسنان خيط بلاستيك 30 حبة": 0.067 SAR per piece | pack of 12: 0.0056 SAR per piece | 0.75 SAR per piece |
-| 0050434 | اكياس تسويق سارة صغير 15\* 1500 حبه | الحرازات 1.92 | "اكياس تسويق سارة صغير 1500 حبه": 0.0013 SAR per piece | pack of 15: 0.000085 SAR per piece | 0.75 SAR per piece |
-| 0042417 | اكياس حفظ الطعام فور يو مقاس لارج 24 \* 20 كيس | الحرازات 5.5 | "اكياس حفظ الطعام فور يو مقاس لارج 20 كيس": 0.28 SAR per piece | pack of 24: 0.011 SAR per piece | 0.75 SAR per piece |
-| 0042418 | اكياس حفظ الطعام فور يو مقاس مديم 24 \* 25 كيس | الحرازات 5.5 | "اكياس حفظ الطعام فور يو مقاس مديم 25 كيس": 0.22 SAR per piece | pack of 24: 0.0092 SAR per piece | 0.75 SAR per piece |
-| 0051076 | اكياس قوفي حفظ طعام 12\*30 كيس | كيلو 14 15.75 | "اكياس قوفي حفظ طعام 30 كيس": 0.53 SAR per piece | pack of 12: 0.044 SAR per piece | 0.75 SAR per piece |
-| 0051078 | اكياس قوفي كبير لحفظ الطعام 12\*15 كيس | كيلو 14 19.75 | "اكياس قوفي كبير لحفظ الطعام 15 كيس": 1.32 SAR per piece | pack of 12: 0.11 SAR per piece | 0.75 SAR per piece |
-| 0051077 | اكياس وسط قوفي لحفظ الطعام 12\*25 كيس | كيلو 14 18.75 | "اكياس وسط قوفي لحفظ الطعام 25 كيس": 0.75 SAR per piece | pack of 12: 0.063 SAR per piece | 0.75 SAR per piece |
-| 0046934 | بطاريهة هيفي ديوتي قلم 10 \* 4 حبات AA | الحمدانية 10 | "بطاريهة هيفي ديوتي قلم 4 حبات AA": 2.50 SAR per piece | pack of 10: 0.25 SAR per piece | 1.44 SAR per piece |
-| 1015410 | بيبي جوي اوليف زيت زيتون ( 6) 8 \* 7 حفاضة | كيلو 14 17، الحمدانية 17.9، الحرازات 15.95 | "بيبي جوي اوليف زيت زيتون ( 6) 7 حفاضة": 2.28 SAR per piece | pack of 8: 0.28 SAR per piece | 0.93 SAR per piece |
-| 0048297 | بيض اصل المائدة / روحاء النقاء 10 \* 30 حبة | كيلو 14 14.5، الحرازات 14.5 | "بيض اصل المائدة / روحاء النقاء 30 حبة": 0.48 SAR per piece | pack of 10: 0.048 SAR per piece | 0.62 SAR per piece |
-| 10951185 | بيض الاسرة طبق 10 \* 30 حبة | الحرازات 13.95 | "بيض الاسرة طبق 30 حبة": 0.46 SAR per piece | pack of 10: 0.046 SAR per piece | 0.62 SAR per piece |
-| 0048296 | بيض الاسرة طبق 10\*30 حبة | كيلو 14 13.5 | "بيض الاسرة طبق 30 حبة": 0.45 SAR per piece | pack of 10: 0.045 SAR per piece | 0.62 SAR per piece |
-| 0051342 | بيض الغدير طبق 12 \* 30 حبة | كيلو 14 13.95 | "بيض الغدير طبق 30 حبة": 0.46 SAR per piece | pack of 12: 0.039 SAR per piece | 0.62 SAR per piece |
-| 0049523 | جونتي طبي جولدن باك كبير 10 \* 70 حبة | المحاميد 7.5 | "جونتي طبي جولدن باك كبير 70 حبة": 0.11 SAR per piece | pack of 10: 0.011 SAR per piece | 0.75 SAR per piece |
-| 0049369 | حاوية شفاف 1 لتر مع الغطاء 24\*8 حبة | المحاميد 5.5، كيلو 14 5.75 | "حاوية شفاف 1 لتر مع الغطاء 8 حبة": 0.69 SAR per piece | pack of 24: 0.029 SAR per piece | 1.44 SAR per piece |
-| 0049368 | حاوية مستطيل اسود 500 مل مع الغطاء 24\*9 حبة | المحاميد 5.5، كيلو 14 5.75 | "حاوية مستطيل اسود 500 مل مع الغطاء 9 حبة": 0.61 SAR per piece | pack of 24: 0.025 SAR per piece | 1.44 SAR per piece |
-| 1073152 | حلاوة مصاص بروقات 12\*80 حبة | المحاميد 0.5، الحرازات 0.57 | "حلاوة مصاص بروقات 80 حبة": 0.0063 SAR per piece | pack of 12: 0.00052 SAR per piece | 0.30 SAR per piece |
-| 0048662 | حلوى رنج كندي 12 \* 30 حبه | كيلو 14 1، الحرازات 1 | "حلوى رنج كندي 30 حبه": 0.033 SAR per piece | pack of 12: 0.0028 SAR per piece | 0.30 SAR per piece |
-| 0049580 | حليب سائل اوميلا 96\*169 مل | كيلو 14 2.5 | "حليب سائل اوميلا 169 مل": 1.48 SAR per 100 ml | pack of 96: 0.015 SAR per 100 ml | 1.00 SAR per 100 ml |
-| 0053400 | خفايظ بامبي كبير 6 \* 9 حفاظة | الحمدانية 12.75 | "خفايظ بامبي كبير 9 حفاظة": 1.42 SAR per piece | pack of 6: 0.24 SAR per piece | 1.44 SAR per piece |
-| 0053401 | خفايظ بامبي وسط 6 \* 12 حفاظة | الحمدانية 12.75 | "خفايظ بامبي وسط 12 حفاظة": 1.06 SAR per piece | pack of 6: 0.18 SAR per piece | 1.44 SAR per piece |
-| 0040210 | سكر ابيض علب ابيض خيرات البلاد 24 \* 100 ظرف | الحرازات 5.5 | "سكر ابيض علب ابيض خيرات البلاد 100 ظرف": 0.055 SAR per piece | pack of 24: 0.0023 SAR per piece | 0.42 SAR per piece |
-| 0040202 | سكر ابيض علب ازرق خيرات البلاد 24 \* 100 ظرف | الحرازات 5.5 | "سكر ابيض علب ازرق خيرات البلاد 100 ظرف": 0.055 SAR per piece | pack of 24: 0.0023 SAR per piece | 0.42 SAR per piece |
-| 1091070 | سكر ستيفيانا اكياس 24 \* 100 حبة | المحاميد 15.5، كيلو 14 15.5، الحمدانية 15.5، الحرازات 15 | "سكر ستيفيانا اكياس 100 حبة": 0.15 SAR per piece | pack of 24: 0.0062 SAR per piece | 0.42 SAR per piece |
-| 1021682 | سلك ستانلس ستيل موج كيس 12\*5 حبة | كيلو 14 14 | "سلك ستانلس ستيل موج كيس 5 حبة": 2.80 SAR per piece | pack of 12: 0.23 SAR per piece | 0.67 SAR per piece |
-| 0042321 | شاي احمد احمر 24 \* 100 كيس | كيلو 14 14.95 | "شاي احمد احمر 100 كيس": 0.15 SAR per piece | pack of 24: 0.0062 SAR per piece | 0.42 SAR per piece |
-| 40702116 | شاي اخصر ابو شيبة زنجبيل 25\*24 حبة | المحاميد 17.95 | "شاي اخصر ابو شيبة زنجبيل 24 حبة": 0.75 SAR per piece | pack of 25: 0.030 SAR per piece | 0.42 SAR per piece |
-| 40702119 | شاي اخصر ابو شيبة زنجبيل 25\*24 حبة | الحمدانية 17.25 | "شاي اخصر ابو شيبة زنجبيل 24 حبة": 0.72 SAR per piece | pack of 25: 0.029 SAR per piece | 0.42 SAR per piece |
-| 0049771 | شاي الخير اسود 24\*25 كيس | كيلو 14 5.75 | "شاي الخير اسود 25 كيس": 0.23 SAR per piece | pack of 24: 0.0096 SAR per piece | 0.42 SAR per piece |
-| 1090512 | شاي الكبوس اخضر خيط 40 \* 25 خيط | كيلو 14 5.5، الحمدانية 5.5، الحرازات 5.5 | "شاي الكبوس اخضر خيط 25 خيط": 0.22 SAR per piece | pack of 40: 0.0055 SAR per piece | 0.42 SAR per piece |
-| 1090985 | شاي كرك ايموجي الخير هيل 12 \* 12 ظرف \* 20 جم | المحاميد 2.35 | "شاي كرك ايموجي الخير هيل 12 ظرف \* 20 جم": 0.20 SAR per piece | pack of 12: 0.016 SAR per piece | 0.42 SAR per piece |
-| 0049029 | شفرات حلاقة رجالية 12\*16حبة | كيلو 14 10.5 | "شفرات حلاقة رجالية 16حبة": 0.66 SAR per piece | pack of 12: 0.055 SAR per piece | 0.68 SAR per piece |
-| 0050859 | صحن شوربة الخليج رقم 15 شد 10 \* 100 حبة | كيلو 14 5.5، الحمدانية 5 | "صحن شوربة الخليج رقم 15 شد 100 حبة": 0.050 SAR per piece | pack of 10: 0.0050 SAR per piece | 1.44 SAR per piece |
-| 0051312 | صحن وطني رقم 4 مستطيل 10\*50 حبة | كيلو 14 13.5 | "صحن وطني رقم 4 مستطيل 50 حبة": 0.27 SAR per piece | pack of 10: 0.027 SAR per piece | 1.44 SAR per piece |
-| 0048933 | صحون بلاستك مستطيل رقم 4 الخليج 10 \* 50 حبة | كيلو 14 14، الحمدانية 13.5 | "صحون بلاستك مستطيل رقم 4 الخليج 50 حبة": 0.27 SAR per piece | pack of 10: 0.027 SAR per piece | 1.44 SAR per piece |
-| 0049864 | صلصال فوم ملون 12\*12 حبة | كيلو 14 3 | "صلصال فوم ملون 12 حبة": 0.25 SAR per piece | pack of 12: 0.021 SAR per piece | 0.48 SAR per piece |
-| 1021840 | علب السوشي صغير شد 50 \*7قطع | كيلو 14 5، الحمدانية 5.75 | "علب السوشي صغير شد 7قطع": 0.71 SAR per piece | pack of 50: 0.014 SAR per piece | 1.44 SAR per piece |
-| 0052398 | علب ميكروويف مع غطاء شفاف 15\*8 حبة | كيلو 14 5.75 | "علب ميكروويف مع غطاء شفاف 8 حبة": 0.72 SAR per piece | pack of 15: 0.048 SAR per piece | 1.44 SAR per piece |
-| 0051200 | علب نوفا حبو صغار بارد 12\*10 حبات | المحاميد 2.5، كيلو 14 2.5 | "علب نوفا حبو صغار بارد 10 حبات": 0.25 SAR per piece | pack of 12: 0.021 SAR per piece | 1.44 SAR per piece |
-| 0051203 | علب نوفا حبو صغار بطيخ 12\*10 حبات | المحاميد 2.5، كيلو 14 2.5 | "علب نوفا حبو صغار بطيخ 10 حبات": 0.25 SAR per piece | pack of 12: 0.021 SAR per piece | 1.44 SAR per piece |
-| 0051201 | علب نوفا حبو صغار حار 12\*10 حبات | المحاميد 2.5، كيلو 14 2.5 | "علب نوفا حبو صغار حار 10 حبات": 0.25 SAR per piece | pack of 12: 0.021 SAR per piece | 1.44 SAR per piece |
-| 0051202 | علب نوفا حبو صغار فراولة 12\*10 حبات | المحاميد 2.5، كيلو 14 2.5 | "علب نوفا حبو صغار فراولة 10 حبات": 0.25 SAR per piece | pack of 12: 0.021 SAR per piece | 1.44 SAR per piece |
-| 0044475 | علك ايرويفز بنكهة المنثول والاوكالبتوس 6 \* 46 قطعة | المحاميد 13.5، كيلو 14 14، الحمدانية 14، الحرازات 14 | "علك ايرويفز بنكهة المنثول والاوكالبتوس 46 قطعة": 0.29 SAR per piece | pack of 6: 0.049 SAR per piece | 0.30 SAR per piece |
-| 0051590 | غطاء ساعد بلاستيك ازرق 10\*100 كيس | كيلو 14 12.5 | "غطاء ساعد بلاستيك ازرق 100 كيس": 0.13 SAR per piece | pack of 10: 0.013 SAR per piece | 0.75 SAR per piece |
-| 0049662 | فازلين الورة الحمراء 96\*50 مل | المحاميد 1.75، كيلو 14 2، الحمدانية 2.5، الحرازات 2 | "فازلين الورة الحمراء 50 مل": 3.50 SAR per 100 ml | pack of 96: 0.036 SAR per 100 ml | 5.00 SAR per 100 ml |
-| 0047665 | فانوس رمضاني 25\*10.5 | الحمدانية 29 | "فانوس رمضاني 10.5" | pack of 25 |  |
-| 1013969 | فحم الجود كبير سريع الاشتعال 24\*80 قرص | المحاميد 14، كيلو 14 14، الحرازات 12.75 | "فحم الجود كبير سريع الاشتعال 80 قرص": 0.16 SAR per piece | pack of 24: 0.0066 SAR per piece |  |
-| 0052599 | فحم الجودة 24\*80 حبة | كيلو 14 16، الحمدانية 17، الحرازات 15.95 | "فحم الجودة 80 حبة": 0.20 SAR per piece | pack of 24: 0.0083 SAR per piece | 0.75 SAR per piece |
-| 0044486 | فحم الطيب كبير 24 \* 80 قرص | المحاميد 11.5، الحرازات 11.5 | "فحم الطيب كبير 80 قرص": 0.14 SAR per piece | pack of 24: 0.0060 SAR per piece | 0.67 SAR per piece |
-| 10156592 | فحم بخور وادي حلفا مقاس 22 شد 30 \* 60 رول | الحمدانية 9.5 | "فحم بخور وادي حلفا مقاس 22 شد 60 رول": 0.16 SAR per piece | pack of 30: 0.0053 SAR per piece | 0.67 SAR per piece |
-| 1015661 | فحم بخور وادي حلفا مقاس 50 شد 18 \* 60 قرص | الحمدانية 26 | "فحم بخور وادي حلفا مقاس 50 شد 60 قرص": 0.43 SAR per piece | pack of 18: 0.024 SAR per piece | 0.67 SAR per piece |
-| 0051224 | فوط برايفت ماكسي 12\*9 فوط | كيلو 14 5 | "فوط برايفت ماكسي 9 فوط": 0.56 SAR per piece | pack of 12: 0.046 SAR per piece | 0.67 SAR per piece |
-| 1013144 | فيت شرائط الشمع للبشرة الجافة 12\*16 شريحة | الحمدانية 21.75، الحرازات 21 | "فيت شرائط الشمع للبشرة الجافة 16 شريحة": 1.31 SAR per piece | pack of 12: 0.11 SAR per piece | 0.68 SAR per piece |
-| 1020917 | فيت شرائط الشمع للبشرة الحساسة 12\*16 شريحة | الحمدانية 21.75، الحرازات 21 | "فيت شرائط الشمع للبشرة الحساسة 16 شريحة": 1.31 SAR per piece | pack of 12: 0.11 SAR per piece | 0.68 SAR per piece |
-| 1013145 | فيت شرائط الشمع للبشرة العادية 12\*16 شريحة | الحرازات 21 | "فيت شرائط الشمع للبشرة العادية 16 شريحة": 1.31 SAR per piece | pack of 12: 0.11 SAR per piece | 0.68 SAR per piece |
-| 1015548 | قطن اذن جونسون مدور 12 \* 200 حبة | الحمدانية 17.5 | "قطن اذن جونسون مدور 200 حبة": 0.087 SAR per piece | pack of 12: 0.0073 SAR per piece | 0.75 SAR per piece |
-| 1015547 | قطن اذن شفاء 12 \* 100 حبة | كيلو 14 2.5، الحمدانية 2، الحرازات 2 | "قطن اذن شفاء 100 حبة": 0.020 SAR per piece | pack of 12: 0.0017 SAR per piece | 0.75 SAR per piece |
-| 1011758 | قطن مكياج جونسون مدور 12 \* 80 قرص | المحاميد 12، كيلو 14 12، الحمدانية 9، الحرازات 9.5 | "قطن مكياج جونسون مدور 80 قرص": 0.11 SAR per piece | pack of 12: 0.0094 SAR per piece | 0.68 SAR per piece |
-| 1015426 | قفاز اسود سفانة كبير 10\*50 حبة | الحرازات 9 | "قفاز اسود سفانة كبير 50 حبة": 0.18 SAR per piece | pack of 10: 0.018 SAR per piece | 0.75 SAR per piece |
-| 1015427 | قفاز اسود سفانة وسط 10\*50 حبة | الحرازات 9 | "قفاز اسود سفانة وسط 50 حبة": 0.18 SAR per piece | pack of 10: 0.018 SAR per piece | 0.75 SAR per piece |
-| 0051449 | قفاز بلاستيك استخدام مرة 100\*60 حبة | كيلو 14 2 | "قفاز بلاستيك استخدام مرة 60 حبة": 0.033 SAR per piece | pack of 100: 0.00033 SAR per piece | 0.75 SAR per piece |
-| 0049468 | قفاز فينيل اسود 10\* 70 حبة اكس ال | الحرازات 9 | "قفاز فينيل اسود 70 حبة اكس ال": 0.13 SAR per piece | pack of 10: 0.013 SAR per piece | 0.67 SAR per piece |
-| 0049469 | قفاز فينيل اسود 10\* 70 حبة ال | الحرازات 9 | "قفاز فينيل اسود 70 حبة ال": 0.13 SAR per piece | pack of 10: 0.013 SAR per piece | 0.67 SAR per piece |
-| 0049138 | قفازات ايكو باك فنيل شفاف 10 \* 70 حبة (L) | المحاميد 7.5، الحمدانية 9، الحرازات 10 | "قفازات ايكو باك فنيل شفاف 70 حبة (L)": 0.11 SAR per piece | pack of 10: 0.011 SAR per piece | 0.67 SAR per piece |
-| 0049139 | قفازات ايكو باك فنيل شفاف 10 \* 70 حبة (M) | المحاميد 8، الحمدانية 9، الحرازات 10 | "قفازات ايكو باك فنيل شفاف 70 حبة (M)": 0.11 SAR per piece | pack of 10: 0.011 SAR per piece | 0.67 SAR per piece |
-| 0049140 | قفازات ايكو باك فنيل شفاف 10 \* 70 حبة (S) | كيلو 14 8.5، الحمدانية 9 | "قفازات ايكو باك فنيل شفاف 70 حبة (S)": 0.12 SAR per piece | pack of 10: 0.012 SAR per piece | 0.67 SAR per piece |
-| 0049137 | قفازات ايكو باك فنيل شفاف 10 \* 70 حبة (XL) | المحاميد 7.5، كيلو 14 9، الحمدانية 9 | "قفازات ايكو باك فنيل شفاف 70 حبة (XL)": 0.11 SAR per piece | pack of 10: 0.011 SAR per piece | 0.67 SAR per piece |
-| 0052673 | قفازات طبي رافد اسود 10 \* 70 حبه M /L/XL | الحرازات 10 | "قفازات طبي رافد اسود 70 حبه M /L/XL": 0.14 SAR per piece | pack of 10: 0.014 SAR per piece | 0.67 SAR per piece |
-| 0041454 | قفازات فنيل كبير جدا اسود 10 \* 70 حبة | الحمدانية 9.5، الحرازات 10 | "قفازات فنيل كبير جدا اسود 70 حبة": 0.14 SAR per piece | pack of 10: 0.014 SAR per piece | 0.67 SAR per piece |
-| 1021566 | كاسات كابتشينو الشموخ 8 اونز مموج بني 25 \* 20 حبة | الحرازات 7 | "كاسات كابتشينو الشموخ 8 اونز مموج بني 20 حبة": 0.35 SAR per piece | pack of 25: 0.014 SAR per piece | 0.75 SAR per piece |
-| 0048082 | كفوف طبي سفانة 10\*70 حبة | كيلو 14 10، الحرازات 10 | "كفوف طبي سفانة 70 حبة": 0.14 SAR per piece | pack of 10: 0.014 SAR per piece | 0.75 SAR per piece |
-| 1015677 | كمامات بوي متنوع 50 \* 50 حبة | الحمدانية 5.75 | "كمامات بوي متنوع 50 حبة": 0.12 SAR per piece | pack of 50: 0.0023 SAR per piece | 0.75 SAR per piece |
-| 0049797 | كمامة اوكي ازرق 40\*50 حبة | كيلو 14 5.75 | "كمامة اوكي ازرق 50 حبة": 0.12 SAR per piece | pack of 40: 0.0029 SAR per piece | 0.67 SAR per piece |
-| 0051245 | كيك توب تايم منوع 6 \* 24 حبه | المحاميد 0.85، كيلو 14 1، الحرازات 1 | "كيك توب تايم منوع 24 حبه": 0.035 SAR per piece | pack of 6: 0.0059 SAR per piece | 0.30 SAR per piece |
-| 0051246 | كيك لاير منوع 6 \*24 حبه | المحاميد 0.5، كيلو 14 0.75، الحرازات 0.5 | "كيك لاير منوع 24 حبه": 0.021 SAR per piece | pack of 6: 0.0035 SAR per piece | 0.30 SAR per piece |
-| 0051455 | مريول بلاستيك ازرق 10\*80 كيس اوكي | كيلو 14 7 | "مريول بلاستيك ازرق 80 كيس اوكي": 0.087 SAR per piece | pack of 10: 0.0087 SAR per piece | 0.96 SAR per piece |
-| 0051375 | مصاص ديمة فن اكياس 12\*25 حبة | كيلو 14 5.75، الحرازات 5.7 | "مصاص ديمة فن اكياس 25 حبة": 0.23 SAR per piece | pack of 12: 0.019 SAR per piece | 0.30 SAR per piece |
-| 0049231 | مفارش سفرة الصقر 10 \* 1رول 100مفرش | الحمدانية 9.95 | "مفارش سفرة الصقر 1رول 100مفرش": 9.95 SAR per piece | pack of 10: 0.99 SAR per piece | 0.75 SAR per piece |
-| 0049229 | مفارش سفرة الصقر 10 \* 40 قطعة | الحمدانية 5 | "مفارش سفرة الصقر 40 قطعة": 0.13 SAR per piece | pack of 10: 0.013 SAR per piece | 0.75 SAR per piece |
-| 1015594 | مفارش سفرة زوايا 15 \* 3 رول | كيلو 14 4، الحمدانية 3.5، الحرازات 5 | "مفارش سفرة زوايا 3 رول": 1.17 SAR per piece | pack of 15: 0.078 SAR per piece | 0.75 SAR per piece |
-| 0041248 | مفارش سفرة نما الابداع 15 \* 80 مفرش | الحرازات 10 | "مفارش سفرة نما الابداع 80 مفرش": 0.13 SAR per piece | pack of 15: 0.0083 SAR per piece | 0.75 SAR per piece |
-| 1014626 | مناديل ديتول اخضر 12 \* 20 حبة | الحرازات 15 | "مناديل ديتول اخضر 20 حبة": 0.75 SAR per piece | pack of 12: 0.063 SAR per piece | 0.75 SAR per piece |
-| 0048697 | مناديل فاين انترفولد 24\*150 منديل | الحمدانية 3.5 | "مناديل فاين انترفولد 150 منديل": 0.023 SAR per piece | pack of 24: 0.00097 SAR per piece | 0.75 SAR per piece |
-| 1011560 | مناديل مبللة بيبي جوي بشرة حساسة 18\*48 منديل | الحمدانية 13.5 | "مناديل مبللة بيبي جوي بشرة حساسة 48 منديل": 0.28 SAR per piece | pack of 18: 0.016 SAR per piece | 0.75 SAR per piece |
-| 1014790 | مناديل مبللة نورسين للاطفال صبار 12 \* 120 حبة | كيلو 14 7 | "مناديل مبللة نورسين للاطفال صبار 120 حبة": 0.058 SAR per piece | pack of 12: 0.0049 SAR per piece | 0.75 SAR per piece |
-| 1015519 | مناديل نورسين للاطفال فل 12 \* 120 حبة | المحاميد 6.95 | "مناديل نورسين للاطفال فل 120 حبة": 0.058 SAR per piece | pack of 12: 0.0048 SAR per piece | 0.75 SAR per piece |
-| 0052480 | مناديل وايت تعليق 6\*1200 منديل | كيلو 14 16.5 | "مناديل وايت تعليق 1200 منديل": 0.014 SAR per piece | pack of 6: 0.0023 SAR per piece | 0.75 SAR per piece |
-| 0051877 | نايلون رول حراري مقاس 6 \* 15 حبه راكينبلاست | الحمدانية 5.75، الحرازات 7 | "نايلون رول حراري مقاس 15 حبه راكينبلاست": 0.38 SAR per piece | pack of 6: 0.064 SAR per piece | 0.75 SAR per piece |
-| 0052638 | وعاء المنيوم الدانه 8 \* 125 حبه | الحرازات 35 | "وعاء المنيوم الدانه 125 حبه": 0.28 SAR per piece | pack of 8: 0.035 SAR per piece | 1.44 SAR per piece |
+| Id | Name in the POS (shown for now) | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1090259 | ارز ابو بنت امريكي 4 \* 5 كجم | كيلو 14 42، الحرازات 42 | the price does not tell | "ارز ابو بنت امريكي 5 كجم": 0.84 SAR per 100 g | pack of 4: 0.21 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090368 | ارز ابو سنبلتين مزة هندي 4 \* 10 كيلو | المحاميد 69، الحمدانية 78.75، الحرازات 69.5 | the price does not tell | "ارز ابو سنبلتين مزة هندي 10 كيلو": 0.69 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090265 | ارز ابو سيوف امريكي 4 \* 10 كجم | كيلو 14 95، الحمدانية 94 | the price does not tell | "ارز ابو سيوف امريكي 10 كجم": 0.94 SAR per 100 g | pack of 4: 0.24 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090252 | ارز ابو كاس مزة بسمتي 4 \* 10 كجم | كيلو 14 79، الحرازات 79 | the price does not tell | "ارز ابو كاس مزة بسمتي 10 كجم": 0.79 SAR per 100 g | pack of 4: 0.20 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090306 | ارز اسماء مزة هندي 4 \* 10 كجم | كيلو 14 52، الحمدانية 52 | the price does not tell | "ارز اسماء مزة هندي 10 كجم": 0.52 SAR per 100 g | pack of 4: 0.13 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090320 | ارز الاهرام 4 \* 5 كجم | كيلو 14 29، الحرازات 32 | the price does not tell | "ارز الاهرام 5 كجم": 0.58 SAR per 100 g | pack of 4: 0.14 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090388 | ارز الرشيد بسمتي مزه 4 \* 10 كجم | المحاميد 79، الحمدانية 79، الحرازات 79 | the price does not tell | "ارز الرشيد بسمتي مزه 10 كجم": 0.79 SAR per 100 g | pack of 4: 0.20 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090248 | ارز الشعلان بسمتي هندي 4 \* 10 كجم | المحاميد 75.5، كيلو 14 76، الحرازات 74 | the price does not tell | "ارز الشعلان بسمتي هندي 10 كجم": 0.74 SAR per 100 g | pack of 4: 0.18 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090403 | أرز الشعلان تايلندي سورتكس 4 \* 10 كجم | الحمدانية 49 | the price does not tell | "أرز الشعلان تايلندي سورتكس 10 كجم": 0.49 SAR per 100 g | pack of 4: 0.12 SAR per 100 g | 0.34 SAR per 100 g |
+| 1091077 | ارز العائلة بسمتي عنبر ابيض(خيش)4\*10كجم | الحمدانية 83.5، الحرازات 85 | the price does not tell | "ارز العائلة بسمتي عنبر ابيض(خيش)10كجم": 0.83 SAR per 100 g | pack of 4: 0.21 SAR per 100 g | 0.34 SAR per 100 g |
+| 0043725 | ارز الفخامة بسمتي ابيض 2 \* 10 كجم | المحاميد 68، كيلو 14 68، الحرازات 68 | the price does not tell | "ارز الفخامة بسمتي ابيض 10 كجم": 0.68 SAR per 100 g | pack of 2: 0.34 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090372 | ارز المها بنجابي هندي بسمتي 4 \* 10 كيلو | كيلو 14 91 | the price does not tell | "ارز المها بنجابي هندي بسمتي 10 كيلو": 0.91 SAR per 100 g | pack of 4: 0.23 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090385 | ارز الوليمة ستايل 4 \* 10 كجم | المحاميد 77، كيلو 14 77، الحمدانية 76، الحرازات 77 | the price does not tell | "ارز الوليمة ستايل 10 كجم": 0.76 SAR per 100 g | pack of 4: 0.19 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090286 | ارز اوسان قطم 4 \* 10 كجم | المحاميد 73، كيلو 14 70، الحمدانية 70.95 | the price does not tell | "ارز اوسان قطم 10 كجم": 0.70 SAR per 100 g | pack of 4: 0.18 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090450 | ارز بسمتي ابيض طويل الفخامة 4\*5 كيلو | المحاميد 34، كيلو 14 35، الحمدانية 35، الحرازات 33 | the price does not tell | "ارز بسمتي ابيض طويل الفخامة 5 كيلو": 0.66 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.35 SAR per 100 g |
+| 0049163 | ارز بسمتي ابيض فايف ستار 4\*5 كجم | المحاميد 32.5، كيلو 14 32 | the price does not tell | "ارز بسمتي ابيض فايف ستار 5 كجم": 0.64 SAR per 100 g | pack of 4: 0.16 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090302 | ارز بسمتي تيلدا 4 \* 5 كيلو | الحمدانية 65 | the price does not tell | "ارز بسمتي تيلدا 5 كيلو": 1.30 SAR per 100 g | pack of 4: 0.33 SAR per 100 g | 0.35 SAR per 100 g |
+| 1091270 | ارز بسمتي حبة طويل مهران 4 \* 5 كجم | المحاميد 44، الحمدانية 44، الحرازات 49 | the price does not tell | "ارز بسمتي حبة طويل مهران 5 كجم": 0.88 SAR per 100 g | pack of 4: 0.22 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090941 | ارز بسمتي كرنل مهران 4 \* 5 كجم | المحاميد 44، كيلو 14 48، الحمدانية 44، الحرازات 49 | the price does not tell | "ارز بسمتي كرنل مهران 5 كجم": 0.88 SAR per 100 g | pack of 4: 0.22 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090280 | ارز بوندي بسمتي هندي 4 \* 10 كجم | كيلو 14 55، الحمدانية 55 | the price does not tell | "ارز بوندي بسمتي هندي 10 كجم": 0.55 SAR per 100 g | pack of 4: 0.14 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090415 | ارز جرين فارمز متوسط الحبة درجة اولى مصري 4\*5 كجم | كيلو 14 35 | the price does not tell | "ارز جرين فارمز متوسط الحبة درجة اولى مصري 5 كجم": 0.70 SAR per 100 g | pack of 4: 0.18 SAR per 100 g | 0.35 SAR per 100 g |
+| 0040837 | ارز جوري 4\* 10 كجم | الحرازات 68 | the price does not tell | "ارز جوري 10 كجم": 0.68 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090359 | ارز ذائقة مندي سيلا 4 \* 10 كيلو | كيلو 14 69 | the price does not tell | "ارز ذائقة مندي سيلا 10 كيلو": 0.69 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |
+| 0049346 | ارز روتانة متوسط الحبة 4\*4.5 كجم | المحاميد 25، كيلو 14 26، الحرازات 25.5 | the price does not tell | "ارز روتانة متوسط الحبة 4.5 كجم": 0.56 SAR per 100 g | pack of 4: 0.14 SAR per 100 g | 0.36 SAR per 100 g |
+| 0052394 | ارز قولدن فود بسمتي كريمي 4\*10 كجم | كيلو 14 64.5 | the price does not tell | "ارز قولدن فود بسمتي كريمي 10 كجم": 0.65 SAR per 100 g | pack of 4: 0.16 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090361 | ارز كرنل ذائقة 4 \* 10 كيلو | الحمدانية 83 | the price does not tell | "ارز كرنل ذائقة 10 كيلو": 0.83 SAR per 100 g | pack of 4: 0.21 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090352 | ارز مزة بسمتي السفير 4 \* 10 كيلو | كيلو 14 68 | the price does not tell | "ارز مزة بسمتي السفير 10 كيلو": 0.68 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090293 | ارز مصري كامولينو ( حافل ) 4 \* 5 كجم | كيلو 14 32 | the price does not tell | "ارز مصري كامولينو ( حافل ) 5 كجم": 0.64 SAR per 100 g | pack of 4: 0.16 SAR per 100 g | 0.35 SAR per 100 g |
+| 0052390 | ارز نادر استيم عنبر 4\*5 كجم | كيلو 14 43 | the price does not tell | "ارز نادر استيم عنبر 5 كجم": 0.86 SAR per 100 g | pack of 4: 0.21 SAR per 100 g | 0.35 SAR per 100 g |
+| 0049509 | اريال سائل باور جالون 4 \* 1.8 لتر | المحاميد 22.5 | the price does not tell | "اريال سائل باور جالون 1.8 لتر": 1.25 SAR per 100 ml | pack of 4: 0.31 SAR per 100 ml | 0.83 SAR per 100 ml |
+| 1032642 | اكتمل تعزيز مناعتك الصافي فراولة 4\*93 جرام | كيلو 14 12.5، الحمدانية 12.5، الحرازات 12.5 | the price does not tell | "اكتمل تعزيز مناعتك الصافي فراولة 93 جرام": 13.44 SAR per 100 g | pack of 4: 3.36 SAR per 100 g | 3.44 SAR per 100 g |
+| 1032641 | اكتمل تعزيز مناعتك توت مشكل الصافي 4\*93 جرام | الحمدانية 12.5، الحرازات 12.5 | the price does not tell | "اكتمل تعزيز مناعتك توت مشكل الصافي 93 جرام": 13.44 SAR per 100 g | pack of 4: 3.36 SAR per 100 g | 3.44 SAR per 100 g |
+| 1032640 | اكتمل فواكة مشكلة تعزيز مناعتك الصافي 4\*93 جرام | كيلو 14 12.95، الحرازات 13 | the price does not tell | "اكتمل فواكة مشكلة تعزيز مناعتك الصافي 93 جرام": 13.92 SAR per 100 g | pack of 4: 3.48 SAR per 100 g | 3.44 SAR per 100 g |
+| 1093598 | امريكانا كوكيز طريه بزبدة الفول السوداني 4 \* 40 جم | الحمدانية 8.2 | the price does not tell | "امريكانا كوكيز طريه بزبدة الفول السوداني 40 جم": 20.50 SAR per 100 g | pack of 4: 5.13 SAR per 100 g | 3.64 SAR per 100 g |
+| 1070968 | امريكانا كوكيز طريه بقطع الشوكلاتة 4 \* 40 جم | المحاميد 21.85، الحمدانية 8.2 | the price does not tell | "امريكانا كوكيز طريه بقطع الشوكلاتة 40 جم": 20.50 SAR per 100 g | pack of 4: 5.13 SAR per 100 g | 3.64 SAR per 100 g |
+| 1050081 | انصاف صدور دجاج سيارا مجمد 4 \* 2.5 كجم | كيلو 14 72 | the price does not tell | "انصاف صدور دجاج سيارا مجمد 2.5 كجم": 2.88 SAR per 100 g | pack of 4: 0.72 SAR per 100 g | 1.89 SAR per 100 g |
+| 0047540 | اومو اوتوميتيك اكتيف 3 \* 4.5 كجم | الحرازات 46 | the price does not tell | "اومو اوتوميتيك اكتيف 4.5 كجم": 1.02 SAR per 100 g | pack of 3: 0.34 SAR per 100 g | 0.72 SAR per 100 g |
+| 0041695 | باذنجان مكدوس سوري الجوهرة 2 \* 7 كجم | كيلو 14 135.56، الحرازات 135.56 | the price does not tell | "باذنجان مكدوس سوري الجوهرة 7 كجم": 1.94 SAR per 100 g | pack of 2: 0.97 SAR per 100 g | 1.20 SAR per 100 g |
+| 0047645 | باكنج بودرة غذائي سطل 2 \* 5 كجم | كيلو 14 50 | the price does not tell | "باكنج بودرة غذائي سطل 5 كجم": 1.00 SAR per 100 g | pack of 2: 0.50 SAR per 100 g | 0.66 SAR per 100 g |
+| 1011259 | بامبرز شنطة رقم 3 العبوة الضخمة 2 \* 68 حفاظة | كيلو 14 75 | the price does not tell | "بامبرز شنطة رقم 3 العبوة الضخمة 68 حفاظة": 1.10 SAR per piece | pack of 2: 0.55 SAR per piece | 0.67 SAR per piece |
+| 1011284 | بامبي سانيتا رقم 1 صغير 3 \* 19 حفاظة | المحاميد 11.5 | the price does not tell | "بامبي سانيتا رقم 1 صغير 19 حفاظة" | pack of 3 |  |
+| 0052450 | بحر جل ماتيك المطور اللافندر باشن منوع 4 \* 3 لتر | الحرازات 38 | the price does not tell | "بحر جل ماتيك المطور اللافندر باشن منوع 3 لتر": 1.27 SAR per 100 ml | pack of 4: 0.32 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 0051675 | برسيل باور جل 3 \* 5 لتر | الحمدانية 72 | the price does not tell | "برسيل باور جل 5 لتر": 1.44 SAR per 100 ml | pack of 3: 0.48 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 1015783 | برسيل جل لافندر 3 \* 7 لتر | كيلو 14 83، الحرازات 92 | the price does not tell | "برسيل جل لافندر 7 لتر": 1.19 SAR per 100 ml | pack of 3: 0.40 SAR per 100 ml | 0.45 SAR per 100 ml |
+| 0051674 | برسيل جل ورد ابيض 3 \* 5 لتر | الحمدانية 72 | the price does not tell | "برسيل جل ورد ابيض 5 لتر": 1.44 SAR per 100 ml | pack of 3: 0.48 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 0042089 | بروفيشنال صدر ديك رومي مدخن سيارا 5 \* 1300 جم | الحرازات 100 | the price does not tell | "بروفيشنال صدر ديك رومي مدخن سيارا 1300 جم": 7.69 SAR per 100 g | pack of 5: 1.54 SAR per 100 g | 1.86 SAR per 100 g |
+| 1073590 | برونتو كوكيز بقطع الشوكولاتة 4 \* 40 جم | المحاميد 10، الحمدانية 10 | the price does not tell | "برونتو كوكيز بقطع الشوكولاتة 40 جم": 25.00 SAR per 100 g | pack of 4: 6.25 SAR per 100 g | 3.64 SAR per 100 g |
+| 1010792 | بريل مكعبات لغسالات الاتوماتيكية 6 \* 42 حبة | الحرازات 70 | the price looks like the whole pack | "بريل مكعبات لغسالات الاتوماتيكية 42 حبة": 1.67 SAR per piece | pack of 6: 0.28 SAR per piece | 0.11 SAR per piece |
+| 050217 | بطارية توشبيا ريموت 4 \* 12 حبات المطور | كيلو 14 17، الحمدانية 18 | the price does not tell | "بطارية توشبيا ريموت 12 حبات المطور": 1.42 SAR per piece | pack of 4: 0.35 SAR per piece | 0.24 SAR per piece |
+| 050177 | بطارية توشيبا ريموت 2 \* 12 حبات المطور | الحمدانية 8.5 | the price does not tell | "بطارية توشيبا ريموت 12 حبات المطور": 0.71 SAR per piece | pack of 2: 0.35 SAR per piece | 0.24 SAR per piece |
+| 5510626 | بطارية توشيبا قلم 2 \* 12 حبة المطور | كيلو 14 7، الحمدانية 7 | the price does not tell | "بطارية توشيبا قلم 12 حبة المطور": 0.58 SAR per piece | pack of 2: 0.29 SAR per piece | 0.57 SAR per piece |
+| 050372 | بطارية توشيبا قلم 4 \* 12 حبات | كيلو 14 17، الحمدانية 18 | the price does not tell | "بطارية توشيبا قلم 12 حبات": 1.42 SAR per piece | pack of 4: 0.35 SAR per piece | 0.57 SAR per piece |
+| 1050252 | بطاطس القلي السنبلة 4 \* 2.5 جم | الحرازات 19 | the price does not tell | "بطاطس القلي السنبلة 2.5 جم" | pack of 4 |  |
+| 1052760 | بطاطس مجمد سيارا مقلية 4 \* 2.5 جم | كيلو 14 24، الحمدانية 24.25، الحرازات 22.95 | the price does not tell | "بطاطس مجمد سيارا مقلية 2.5 جم" | pack of 4 |  |
+| 1051438 | بوب كورن دجاج الكبير 5 \* 750 جم | الحمدانية 47 | the price does not tell | "بوب كورن دجاج الكبير 750 جم": 6.27 SAR per 100 g | pack of 5: 1.25 SAR per 100 g | 1.89 SAR per 100 g |
+| 1011302 | بيبي جوي جامبو رقم 3 وسط 3 \* 52 حفاظة | المحاميد 61، كيلو 14 61، الحمدانية 66.5، الحرازات 61 | the price does not tell | "بيبي جوي جامبو رقم 3 وسط 52 حفاظة": 1.17 SAR per piece | pack of 3: 0.39 SAR per piece | 0.73 SAR per piece |
+| 1011303 | بيبي جوي جامبو رقم 5 كبير جدا 3 \* 40 حفاضة | المحاميد 61، كيلو 14 61، الحمدانية 64.5، الحرازات 61 | the price does not tell | "بيبي جوي جامبو رقم 5 كبير جدا 40 حفاضة": 1.52 SAR per piece | pack of 3: 0.51 SAR per piece | 0.42 SAR per piece |
+| 1011285 | بيبي جوي حديث الولادة شنطة رقم (1) شد 3\*84 حبة | كيلو 14 74، الحرازات 74 | the price does not tell | "بيبي جوي حديث الولادة شنطة رقم (1) شد 84 حبة": 0.88 SAR per piece | pack of 3: 0.29 SAR per piece | 0.67 SAR per piece |
+| 1010149 | بيبي جوي رقم 6 كبير جدا شد 4 \* 19 حبة | المحاميد 39.5، كيلو 14 39.5، الحمدانية 43، الحرازات 39.5 | the price does not tell | "بيبي جوي رقم 6 كبير جدا شد 19 حبة" | pack of 4 |  |
+| 1011252 | بيبي جوي شنطة رقم ( 2 ) 3 \* 68 حبة | المحاميد 61، كيلو 14 61، الحمدانية 64.5، الحرازات 63.25 | the price does not tell | "بيبي جوي شنطة رقم ( 2 ) 68 حبة": 0.90 SAR per piece | pack of 3: 0.30 SAR per piece | 0.67 SAR per piece |
+| 1011253 | بيبي جوي شنطة رقم ( 4 ) 3 \* 48 حبة | المحاميد 61، كيلو 14 61، الحمدانية 64.5، الحرازات 61 | the price does not tell | "بيبي جوي شنطة رقم ( 4 ) 48 حبة": 1.27 SAR per piece | pack of 3: 0.42 SAR per piece | 0.73 SAR per piece |
+| 1011251 | بيبي جوي شنطة رقم 1 ليلة 3 \* 68 حفاظة | كيلو 14 61 | the price does not tell | "بيبي جوي شنطة رقم 1 ليلة 68 حفاظة": 0.90 SAR per piece | pack of 3: 0.30 SAR per piece | 0.67 SAR per piece |
+| 1011289 | بيبي جوي شنطة كبير جدا رقم ( 5 ) 3\*52 حبة | المحاميد 83، الحمدانية 79، الحرازات 74.5 | the price does not tell | "بيبي جوي شنطة كبير جدا رقم ( 5 ) 52 حبة": 1.43 SAR per piece | pack of 3: 0.48 SAR per piece | 0.73 SAR per piece |
+| 1011256 | بيبي جوي شنطة كبير جدا رقم ( 6 ) 3 \* 38 حفاظة | المحاميد 78، كيلو 14 75، الحمدانية 79، الحرازات 74.5 | the price does not tell | "بيبي جوي شنطة كبير جدا رقم ( 6 ) 38 حفاظة": 1.96 SAR per piece | pack of 3: 0.65 SAR per piece | 0.42 SAR per piece |
+| 1011288 | بيبي جوي شنطة كبير رقم (4) 3\*60 حبة | المحاميد 82، كيلو 14 75، الحمدانية 79، الحرازات 74.5 | the price does not tell | "بيبي جوي شنطة كبير رقم (4) 60 حبة": 1.24 SAR per piece | pack of 3: 0.41 SAR per piece | 0.73 SAR per piece |
+| 1011292 | بيبي جوي شنطة كلوت كبيرجدا رقم ( 5 ) 3 \* 44 حبة | كيلو 14 73.5 | the price does not tell | "بيبي جوي شنطة كلوت كبيرجدا رقم ( 5 ) 44 حبة": 1.67 SAR per piece | pack of 3: 0.56 SAR per piece | 0.73 SAR per piece |
+| 1011287 | بيبي جوي شنطةكبير رقم ( 3 ) 3 \* 68 حبة | المحاميد 82.5، كيلو 14 74.5، الحمدانية 79، الحرازات 74.5 | the price does not tell | "بيبي جوي شنطةكبير رقم ( 3 ) 68 حبة": 1.10 SAR per piece | pack of 3: 0.37 SAR per piece | 0.67 SAR per piece |
+| 1011286 | بيبي جوي صغير رقم ( 2 ) شد 3 \* 84 حفاظة | كيلو 14 74.5، الحرازات 74.5 | the price does not tell | "بيبي جوي صغير رقم ( 2 ) شد 84 حفاظة": 0.89 SAR per piece | pack of 3: 0.30 SAR per piece | 0.67 SAR per piece |
+| 1013694 | بيبي جوي كلوت مضغوط رقم 7 كبيرجدا 3 \* 26 حبة . | المحاميد 62، كيلو 14 62، الحمدانية 64.5، الحرازات 72 | the price does not tell | "بيبي جوي كلوت مضغوط رقم 7 كبيرجدا 26 حبة .": 2.38 SAR per piece | pack of 3: 0.79 SAR per piece | 0.42 SAR per piece |
+| 1011296 | بيبي جوي وسط رقم ( 3 ) 4 \* 34 حفاضة | المحاميد 39.5، كيلو 14 39.5، الحمدانية 43، الحرازات 39.5 | the price does not tell | "بيبي جوي وسط رقم ( 3 ) 34 حفاضة": 1.16 SAR per piece | pack of 4: 0.29 SAR per piece | 0.42 SAR per piece |
+| 1011267 | بيبي جوي وسط رقم ( 4 ) 4 \* 32 حفاضة | المحاميد 39.5، كيلو 14 39.5، الحمدانية 43، الحرازات 39.5 | the price does not tell | "بيبي جوي وسط رقم ( 4 ) 32 حفاضة": 1.23 SAR per piece | pack of 4: 0.31 SAR per piece | 0.42 SAR per piece |
+| 1011295 | بيبي جوي وسط رقم ( 5 ) 4\*27 حفاظة | المحاميد 39.5، كيلو 14 39.5، الحمدانية 43.75 | the price does not tell | "بيبي جوي وسط رقم ( 5 ) 27 حفاظة": 1.46 SAR per piece | pack of 4: 0.37 SAR per piece | 0.42 SAR per piece |
+| 0046709 | تمر مطحون 3 \* 5 كجم | كيلو 14 33.55 | the price does not tell | "تمر مطحون 5 كجم": 0.67 SAR per 100 g | pack of 3: 0.22 SAR per 100 g | 0.40 SAR per 100 g |
+| 1011243 | تيمو كبير جدا رقم ( 5 ) 4 \* 28 حفاظة | كيلو 14 24، الحمدانية 24.5، الحرازات 24 | the price does not tell | "تيمو كبير جدا رقم ( 5 ) 28 حفاظة": 0.86 SAR per piece | pack of 4: 0.21 SAR per piece | 0.42 SAR per piece |
+| 1011242 | تيمو كبير رقم ( 4 ) 4 \* 32 حفاظة | كيلو 14 24، الحمدانية 24.5، الحرازات 24 | the price does not tell | "تيمو كبير رقم ( 4 ) 32 حفاظة": 0.75 SAR per piece | pack of 4: 0.19 SAR per piece | 0.42 SAR per piece |
+| 1015882 | تيمو كبير رقم ( 6 ) 4 \* 24 حفاظة | المحاميد 24، كيلو 14 24، الحرازات 24 | the price does not tell | "تيمو كبير رقم ( 6 ) 24 حفاظة": 1.00 SAR per piece | pack of 4: 0.25 SAR per piece | 0.53 SAR per piece |
+| 1011241 | تيمو وسط رقم ( 3 ) 4 \* 34 حفاظة | كيلو 14 24، الحرازات 24 | the price does not tell | "تيمو وسط رقم ( 3 ) 34 حفاظة": 0.71 SAR per piece | pack of 4: 0.18 SAR per piece | 0.42 SAR per piece |
+| 1032686 | جبنة بالقشطة المراعي 4 \* 108 جم | كيلو 14 18.5 | the price does not tell | "جبنة بالقشطة المراعي 108 جم": 17.13 SAR per 100 g | pack of 4: 4.28 SAR per 100 g | 5.25 SAR per 100 g |
+| 1030512 | جبنة مبشور موزريلا بوك 4 \* 900 جم | كيلو 14 41، الحمدانية 36.5 | the price does not tell | "جبنة مبشور موزريلا بوك 900 جم": 4.06 SAR per 100 g | pack of 4: 1.01 SAR per 100 g | 2.67 SAR per 100 g |
+| 1030609 | جبنة مثلثات البقرة الضاحكة 4 \* 8 قطعة 16 \* 480 جم | المحاميد 16، كيلو 14 16، الحمدانية 16، الحرازات 16 | the price does not tell | "جبنة مثلثات البقرة الضاحكة 8 قطعة 16 \* 480 جم" | pack of 4 |  |
+| 0047785 | جبنة موزريلا برايد 4 \* 2.3 كجم | الحرازات 63 | the price does not tell | "جبنة موزريلا برايد 2.3 كجم": 2.74 SAR per 100 g | pack of 4: 0.68 SAR per 100 g | 0.80 SAR per 100 g |
+| 0046997 | جبنة موزريلا برايد مبشورة مكس 4 \* 900 جم | كيلو 14 37 | the price does not tell | "جبنة موزريلا برايد مبشورة مكس 900 جم": 4.11 SAR per 100 g | pack of 4: 1.03 SAR per 100 g | 2.67 SAR per 100 g |
+| 1030598 | جبنة موزريلا داري المنجم 4 \*2.3 ك جم | كيلو 14 59 | the price does not tell | "جبنة موزريلا داري المنجم 2.3 ك جم": 2.57 SAR per 100 g | pack of 4: 0.64 SAR per 100 g | 0.80 SAR per 100 g |
+| 1030636 | جبنة موزريلا مبشورة بريزيدن 4\*900 جرام | كيلو 14 44 | the price does not tell | "جبنة موزريلا مبشورة بريزيدن 900 جرام": 4.89 SAR per 100 g | pack of 4: 1.22 SAR per 100 g | 2.67 SAR per 100 g |
+| 0046097 | جبنة موزريلا نباتي بلوك فكتوريا 4 \* 2.3 كجم | كيلو 14 65 | the price does not tell | "جبنة موزريلا نباتي بلوك فكتوريا 2.3 كجم": 2.83 SAR per 100 g | pack of 4: 0.71 SAR per 100 g | 0.80 SAR per 100 g |
+| 1032697 | جبنه موزريلا مبشور داري 4 \* 900 جم المنجم | كيلو 14 37.5، الحمدانية 35 | the price does not tell | "جبنه موزريلا مبشور داري 900 جم المنجم": 3.89 SAR per 100 g | pack of 4: 0.97 SAR per 100 g | 2.50 SAR per 100 g |
+| 0046175 | جرينز جيلاتين عادي 12 \* 6 \* ( 5 \* 10 جم ) | كيلو 14 15 | the price does not tell | "جرينز جيلاتين عادي 12 \* 6 \* ( 10 جم )" | pack of 5 |  |
+| 1015710 | جل سائل اورجنال اوكسي 4 \* 2.5 لتر | المحاميد 26.5 | the price does not tell | "جل سائل اورجنال اوكسي 2.5 لتر": 1.06 SAR per 100 ml | pack of 4: 0.27 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 1011030 | حافظات تيمو كبير رقم 6 - 3 \* 40 حبة | كيلو 14 39 | the price does not tell | "حافظات تيمو كبير رقم 6 - 40 حبة": 0.97 SAR per piece | pack of 3: 0.33 SAR per piece | 0.17 SAR per piece |
+| 0049591 | حبات فاكهة التنين مجفف بالتبريد 4\*1 كجم 4 كجم | كيلو 14 150.94 | the price does not tell | "حبات فاكهة التنين مجفف بالتبريد 1 كجم 4 كجم": 15.09 SAR per 100 g | pack of 4: 3.77 SAR per 100 g | 6.75 SAR per 100 g |
+| 1011337 | حفائض بامبرز رقم 3 شد 2 \* 88 حبة | كيلو 14 92، الحمدانية 92 | the price does not tell | "حفائض بامبرز رقم 3 شد 88 حبة": 1.05 SAR per piece | pack of 2: 0.52 SAR per piece | 0.67 SAR per piece |
+| 1011338 | حفائض بامبرز رقم 4 شد 2 \* 76 حبة | كيلو 14 107 | the price does not tell | "حفائض بامبرز رقم 4 شد 76 حبة": 1.41 SAR per piece | pack of 2: 0.70 SAR per piece | 0.67 SAR per piece |
+| 1014945 | حفائض بامبي سانيتا اقتصادية رقم ( 3 ) 4 \* 36 حفاضة | الحمدانية 37.36 | the price does not tell | "حفائض بامبي سانيتا اقتصادية رقم ( 3 ) 36 حفاضة": 1.04 SAR per piece | pack of 4: 0.26 SAR per piece | 0.42 SAR per piece |
+| 1012737 | حفائض بامبي سانيتا شنطة رقم ( 6 ) 2 \* 52 حفاضة | كيلو 14 79 | the price does not tell | "حفائض بامبي سانيتا شنطة رقم ( 6 ) 52 حفاضة": 1.52 SAR per piece | pack of 2: 0.76 SAR per piece | 0.73 SAR per piece |
+| 1021495 | حفائض بيبي جوي كلوت رقم (8) 3 \* 20 حبة | المحاميد 63.95، كيلو 14 63، الحمدانية 63.95، الحرازات 62 | the price does not tell | "حفائض بيبي جوي كلوت رقم (8) 20 حبة": 3.10 SAR per piece | pack of 3: 1.03 SAR per piece | 0.44 SAR per piece |
+| 0049992 | حفائض سانيتا بامبي صغير 4\*15 حبة | كيلو 14 14.5 | the price does not tell | "حفائض سانيتا بامبي صغير 15 حبة" | pack of 4 |  |
+| 1014549 | حفائظ بيبي ستي كبير XXL ( رقم 6 ) 5 \* 40 حبة | كيلو 14 26، الحمدانية 27.5، الحرازات 28 | the price does not tell | "حفائظ بيبي ستي كبير XXL ( رقم 6 ) 40 حبة": 0.65 SAR per piece | pack of 5: 0.13 SAR per piece | 0.17 SAR per piece |
+| 0052850 | حفاضات اطفال قود بيبي رقم 5 عبوة 4\*36 حفاض | كيلو 14 40.25، الحرازات 40.25 | the price does not tell | "حفاضات اطفال قود بيبي رقم 5 عبوة 36 حفاض": 1.12 SAR per piece | pack of 4: 0.28 SAR per piece | 0.42 SAR per piece |
+| 0052849 | حفاضات اطفال قود بيبي رقم 6 عبوة 4\*32 حفاض | كيلو 14 40.25، الحرازات 40.25 | the price does not tell | "حفاضات اطفال قود بيبي رقم 6 عبوة 32 حفاض": 1.26 SAR per piece | pack of 4: 0.31 SAR per piece | 0.42 SAR per piece |
+| 1013603 | حفاضات بيبي فاين مزدوج رقم (5) ماكسي 2 \* 56 حفاضة | الحرازات 59 | the price does not tell | "حفاضات بيبي فاين مزدوج رقم (5) ماكسي 56 حفاضة": 1.05 SAR per piece | pack of 2: 0.53 SAR per piece | 0.73 SAR per piece |
+| 1015036 | حفاضات سوبر اكتف بيبي مقاس (6 كبير جدا) 4 \* 26 حبة | الحمدانية 23.5 | the price does not tell | "حفاضات سوبر اكتف بيبي مقاس (6 كبير جدا) 26 حبة": 0.90 SAR per piece | pack of 4: 0.23 SAR per piece | 0.42 SAR per piece |
+| 1015423 | حفاضات سيتي بيبي رقم 6 كبير جدا جدا 5\*40 حفاضة | المحاميد 30، كيلو 14 26.95 | the price does not tell | "حفاضات سيتي بيبي رقم 6 كبير جدا جدا 40 حفاضة": 0.67 SAR per piece | pack of 5: 0.13 SAR per piece | 0.42 SAR per piece |
+| 1014017 | حفاضات فاين بيبي قل مزدوج 3\*40 حفاض رقم 5 | الحرازات 39.5 | the price does not tell | "حفاضات فاين بيبي قل مزدوج 40 حفاض رقم 5": 0.99 SAR per piece | pack of 3: 0.33 SAR per piece | 0.42 SAR per piece |
+| 1013608 | حفاضات فاين بيبي مزدوج رقم 4 كبير 2 \* 62 حفاضة | الحرازات 59 | the price does not tell | "حفاضات فاين بيبي مزدوج رقم 4 كبير 62 حفاضة": 0.95 SAR per piece | pack of 2: 0.48 SAR per piece | 0.73 SAR per piece |
+| 1015600 | حفاظة بامبي سانيتا رقم ( 5 ) 4 \* 28 حفاظة | كيلو 14 33.5 | the price does not tell | "حفاظة بامبي سانيتا رقم ( 5 ) 28 حفاظة": 1.20 SAR per piece | pack of 4: 0.30 SAR per piece | 0.42 SAR per piece |
+| 1010212 | حفايض بيبي جوي رقم 7 كبير جدا 3 \* 34حفاظة | المحاميد 82، كيلو 14 75، الحمدانية 79، الحرازات 74.5 | the price does not tell | "حفايض بيبي جوي رقم 7 كبير جدا 34حفاظة": 2.19 SAR per piece | pack of 3: 0.73 SAR per piece | 0.42 SAR per piece |
+| 0048489 | حفايض تيمو مولود جديد 4\*46 حبة | كيلو 14 24 | the price does not tell | "حفايض تيمو مولود جديد 46 حبة": 0.52 SAR per piece | pack of 4: 0.13 SAR per piece | 0.11 SAR per piece |
+| 1071816 | حلاوة ديمة توفي حليب 4 \* 2.5 جم | الحرازات 38 | the price does not tell | "حلاوة ديمة توفي حليب 2.5 جم" | pack of 4 |  |
+| 0046796 | حلاوة طحينية الفنار 4 \* 2 ك | المحاميد 42، كيلو 14 42، الحمدانية 42 | the price does not tell | "حلاوة طحينية الفنار 2 ك" | pack of 4 |  |
+| 0046808 | حلاوه طحينية شعر فاخرة الاشول 4 \* 1.5ك | كيلو 14 28 | the price does not tell | "حلاوه طحينية شعر فاخرة الاشول 1.5ك": 1.87 SAR per 100 g | pack of 4: 0.47 SAR per 100 g | 1.25 SAR per 100 g |
+| 0053399 | خفايظ بامبي مولود 3 \* 16 حفاظة | الحمدانية 12.46 | the price does not tell | "خفايظ بامبي مولود 16 حفاظة": 0.78 SAR per piece | pack of 3: 0.26 SAR per piece | 0.48 SAR per piece |
+| 1081571 | خل ابيض طبيعي جالون بيدر الفارس 4 \* 3.7 لتر | المحاميد 13، كيلو 14 13، الحمدانية 13، الحرازات 13 | the price does not tell | "خل ابيض طبيعي جالون بيدر الفارس 3.7 لتر" | pack of 4 |  |
+| 1081468 | خل رنا ابيض جوالين 4 \* 3.78 لتر | المحاميد 16، كيلو 14 16، الحمدانية 16، الحرازات 15.5 | the price does not tell | "خل رنا ابيض جوالين 3.78 لتر" | pack of 4 |  |
+| 1052811 | دجاج الوطن مبرد قطعتين 2 \* 700 جم | الحمدانية 26 | the price does not tell | "دجاج الوطن مبرد قطعتين 700 جم": 3.71 SAR per 100 g | pack of 2: 1.86 SAR per 100 g | 1.94 SAR per 100 g |
+| 1050616 | دجاج الوطنية فاخر 2 \* 500 جم | كيلو 14 21 | the price does not tell | "دجاج الوطنية فاخر 500 جم": 4.20 SAR per 100 g | pack of 2: 2.10 SAR per 100 g | 2.00 SAR per 100 g |
+| 1050238 | دجاج رضوى مبرد 2 \* 700 جم | كيلو 14 26.5 | the price does not tell | "دجاج رضوى مبرد 700 جم": 3.79 SAR per 100 g | pack of 2: 1.89 SAR per 100 g | 1.94 SAR per 100 g |
+| 0048271 | دجاج مبرد البوادي طبق 2 \* 500 جم | كيلو 14 18، الحرازات 18 | the price does not tell | "دجاج مبرد البوادي طبق 500 جم": 3.60 SAR per 100 g | pack of 2: 1.80 SAR per 100 g | 2.00 SAR per 100 g |
+| 1090277 | رز (ديرة الخير) بسمتي 4 \* 10 كجم | الحرازات 52 | the price does not tell | "رز (ديرة الخير) بسمتي 10 كجم": 0.52 SAR per 100 g | pack of 4: 0.13 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090258 | رز ابو بنت امريكي 4 \* 10 كجم | المحاميد 72، كيلو 14 69، الحمدانية 69.9 | the price does not tell | "رز ابو بنت امريكي 10 كجم": 0.69 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090269 | رز ابو سيف امريكي 4 \* 10 كجم | الحمدانية 70، الحرازات 70 | the price does not tell | "رز ابو سيف امريكي 10 كجم": 0.70 SAR per 100 g | pack of 4: 0.18 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090271 | رز الخير بسمتي هندي 4 \* 10 كجم | الحمدانية 66.42 | the price does not tell | "رز الخير بسمتي هندي 10 كجم": 0.66 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |
+| 1091256 | رز الشعلان بنجابي ابيض 4 \* 10 كجم | كيلو 14 78، الحمدانية 79.5 | the price does not tell | "رز الشعلان بنجابي ابيض 10 كجم": 0.78 SAR per 100 g | pack of 4: 0.19 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090405 | رز العائلة هندي بسمتي عنبر كيس بلاستك 4 \* 5 كجم | كيلو 14 47.5، الحمدانية 48.7، الحرازات 48 | the price does not tell | "رز العائلة هندي بسمتي عنبر كيس بلاستك 5 كجم": 0.95 SAR per 100 g | pack of 4: 0.24 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090256 | رز الوليمة بسمتي مزة 4 \* 10 كجم | المحاميد 81، كيلو 14 81، الحمدانية 82.5، الحرازات 81 | the price does not tell | "رز الوليمة بسمتي مزة 10 كجم": 0.81 SAR per 100 g | pack of 4: 0.20 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090332 | رز باب الهند بسمتي ابيض 4 \* 10 كجم | كيلو 14 120 | the price does not tell | "رز باب الهند بسمتي ابيض 10 كجم": 1.20 SAR per 100 g | pack of 4: 0.30 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090330 | رز بدور مصري 4 \* 5 كجم | كيلو 14 29.5، الحرازات 28.5 | the price does not tell | "رز بدور مصري 5 كجم": 0.57 SAR per 100 g | pack of 4: 0.14 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090247 | رز بسمتي ابو كاس عنبر بشاور 4 \* 10 كجم | كيلو 14 82.95، الحمدانية 83 | the price does not tell | "رز بسمتي ابو كاس عنبر بشاور 10 كجم": 0.83 SAR per 100 g | pack of 4: 0.21 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090660 | رز بسمتي هياف 4 \* 10 كجم | كيلو 14 66.5 | the price does not tell | "رز بسمتي هياف 10 كجم": 0.66 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090272 | رز بنجابي المهيدب 4 \* 10 كجم | المحاميد 95، كيلو 14 91، الحمدانية 89.9، الحرازات 93 | the price does not tell | "رز بنجابي المهيدب 10 كجم": 0.90 SAR per 100 g | pack of 4: 0.22 SAR per 100 g | 0.34 SAR per 100 g |
+| 1091354 | رز ذائقة بنجابي 4 \* 10 كجم | المحاميد 72.5 | the price does not tell | "رز ذائقة بنجابي 10 كجم": 0.73 SAR per 100 g | pack of 4: 0.18 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090285 | رز ميرا امريكي ذهبي 4 \* 10 كجم | الحمدانية 58 | the price does not tell | "رز ميرا امريكي ذهبي 10 كجم": 0.58 SAR per 100 g | pack of 4: 0.14 SAR per 100 g | 0.34 SAR per 100 g |
+| 1090419 | رز ميرا امريكي ذهبي 4 \* 5 كجم | كيلو 14 34.5، الحمدانية 31.5 | the price does not tell | "رز ميرا امريكي ذهبي 5 كجم": 0.63 SAR per 100 g | pack of 4: 0.16 SAR per 100 g | 0.35 SAR per 100 g |
+| 1090411 | رز هندي بسمتي العائلة عنبر 4 \* 10 كجم | كيلو 14 89 | the price does not tell | "رز هندي بسمتي العائلة عنبر 10 كجم": 0.89 SAR per 100 g | pack of 4: 0.22 SAR per 100 g | 0.34 SAR per 100 g |
+| 1051441 | روبيان ( جمبري ) مغلف بالخبز الكبير 5 \* 1 كجم | الحمدانية 68.5 | the price does not tell | "روبيان ( جمبري ) مغلف بالخبز الكبير 1 كجم": 6.85 SAR per 100 g | pack of 5: 1.37 SAR per 100 g | 1.85 SAR per 100 g |
+| 0048113 | زبادي يوناني سادة قليل الدسم ربطة 3 \* 160 جم | كيلو 14 9.95 | the price does not tell | "زبادي يوناني سادة قليل الدسم ربطة 160 جم": 6.22 SAR per 100 g | pack of 3: 2.07 SAR per 100 g | 2.08 SAR per 100 g |
+| 0051341 | زبادي يوناني فرولة ندى ربطة 3 \* 160ملي | كيلو 14 3 | the price does not tell | "زبادي يوناني فرولة ندى ربطة 160ملي": 1.88 SAR per 100 ml | pack of 3: 0.63 SAR per 100 ml | 1.39 SAR per 100 ml |
+| 0048102 | زبادي يوناني ندى توت الاسود غرض 3\*160 جرام | كيلو 14 9.95 | the price does not tell | "زبادي يوناني ندى توت الاسود غرض 160 جرام": 6.22 SAR per 100 g | pack of 3: 2.07 SAR per 100 g | 2.08 SAR per 100 g |
+| 1030689 | زبدة لورباك رذاذ التحمير 8 \* 200 مل | كيلو 14 27، الحرازات 26.75 | the price looks like the whole pack | "زبدة لورباك رذاذ التحمير 200 مل": 13.38 SAR per 100 ml | pack of 8: 1.67 SAR per 100 ml | 1.33 SAR per 100 ml |
+| 1051363 | زبدة نادك فويل 25 % خصم 3 \* 100 جم | كيلو 14 14.5 | the price does not tell | "زبدة نادك فويل 25 % خصم 100 جم" | pack of 3 |  |
+| 1051362 | زبدة نادك فويل خصم 20 % خصم 2 \* 200 جم | المحاميد 20.75، كيلو 14 20.75 | the price does not tell | "زبدة نادك فويل خصم 20 % خصم 200 جم": 10.38 SAR per 100 g | pack of 2: 5.19 SAR per 100 g | 2.88 SAR per 100 g |
+| 1060333 | زبدة نباتي صديق الخباز 4 \*5 كجم | المحاميد 57.75، كيلو 14 80، الحرازات 69.15 | the price does not tell | "زبدة نباتي صديق الخباز 5 كجم" | pack of 4 |  |
+| 1080544 | زيت زيتون البرج 4 \* 4 لتر | المحاميد 98، كيلو 14 98 | the price does not tell | "زيت زيتون البرج 4 لتر" | pack of 4 |  |
+| 1060032 | زيت شمس صافولا دوار الشمس 2 \* 9 لتر | المحاميد 86، كيلو 14 84، الحرازات 88 | the price does not tell | "زيت شمس صافولا دوار الشمس 9 لتر": 0.93 SAR per 100 ml | pack of 2: 0.47 SAR per 100 ml | 0.82 SAR per 100 ml |
+| 1060007 | زيت عافية ذرة 2 \* 9 لتر | المحاميد 99، كيلو 14 105، الحرازات 99 | the price does not tell | "زيت عافية ذرة 9 لتر": 1.10 SAR per 100 ml | pack of 2: 0.55 SAR per 100 ml | 0.82 SAR per 100 ml |
+| 1060012 | زيت نور دوارالشمس جالون 2 \* 9 لتر | المحاميد 110.5، كيلو 14 105، الحرازات 105 | the price does not tell | "زيت نور دوارالشمس جالون 9 لتر": 1.17 SAR per 100 ml | pack of 2: 0.58 SAR per 100 ml | 0.82 SAR per 100 ml |
+| 1060185 | زيتون اخضر شرائح عمارة 4 \* 2000 جم | كيلو 14 52.32 | the price does not tell | "زيتون اخضر شرائح عمارة 2000 جم" | pack of 4 |  |
+| 1082874 | زيتون اخضر كوبوليفا 300/320 اسباني 2 \* 5 كيلو | كيلو 14 124.6 | the price does not tell | "زيتون اخضر كوبوليفا 300/320 اسباني 5 كيلو": 2.49 SAR per 100 g | pack of 2: 1.25 SAR per 100 g | 1.62 SAR per 100 g |
+| 0048965 | زيتون اخضر محشي اسباني 2\*5 كجم | كيلو 14 130 | the price does not tell | "زيتون اخضر محشي اسباني 5 كجم": 2.60 SAR per 100 g | pack of 2: 1.30 SAR per 100 g | 1.62 SAR per 100 g |
+| 1081378 | زيتون اخضر مشوي عمارة 4 \* 3 كجم | كيلو 14 103.5 | the price does not tell | "زيتون اخضر مشوي عمارة 3 كجم": 3.45 SAR per 100 g | pack of 4: 0.86 SAR per 100 g | 1.62 SAR per 100 g |
+| 0049502 | زيتون اسباني كبير 180/160 ليبر اتوس 2\*5 كجم | كيلو 14 111.41 | the price does not tell | "زيتون اسباني كبير 180/160 ليبر اتوس 5 كجم": 2.23 SAR per 100 g | pack of 2: 1.11 SAR per 100 g | 1.62 SAR per 100 g |
+| 1080875 | زيتون اسود اجروليف اكورسا 2 \* 5 كيلو | كيلو 14 98، الحمدانية 138.46 | the price does not tell | "زيتون اسود اجروليف اكورسا 5 كيلو": 1.96 SAR per 100 g | pack of 2: 0.98 SAR per 100 g | 1.62 SAR per 100 g |
+| 1094833 | زيتون اسود اسباني حبة كبير تاباس 2\*5 ك | كيلو 14 90 | the price does not tell | "زيتون اسود اسباني حبة كبير تاباس 5 ك": 1.80 SAR per 100 g | pack of 2: 0.90 SAR per 100 g | 1.24 SAR per 100 g |
+| 0041988 | زيتون اسود اكورسا بريميم 2 \* 5 كجم | المحاميد 100، الحمدانية 100 | the price does not tell | "زيتون اسود اكورسا بريميم 5 كجم": 2.00 SAR per 100 g | pack of 2: 1.00 SAR per 100 g | 1.62 SAR per 100 g |
+| 1080884 | زيتون اسود بدون عجوة اكورسا 2\*5 كيلو 280/320 | كيلو 14 118.6 | the price does not tell | "زيتون اسود بدون عجوة اكورسا 5 كيلو 280/320": 2.37 SAR per 100 g | pack of 2: 1.19 SAR per 100 g | 1.62 SAR per 100 g |
+| 0047769 | زيتون اسود ديلوكس اكورسا 2 \* 5 ك 140 / 180 | كيلو 14 122.19 | the price does not tell | "زيتون اسود ديلوكس اكورسا 5 ك 140 / 180": 2.44 SAR per 100 g | pack of 2: 1.22 SAR per 100 g | 1.62 SAR per 100 g |
+| 0052195 | سائل غسيل ملابس 4 \* 1800 مل | الحمدانية 56.5 | the price does not tell | "سائل غسيل ملابس 1800 مل": 3.14 SAR per 100 ml | pack of 4: 0.78 SAR per 100 ml | 0.83 SAR per 100 ml |
+| 1050024 | ساديا انصاف صدور دجاج مجمد 4 \* 2.5 كجم | المحاميد 68، كيلو 14 68، الحمدانية 68، الحرازات 68 | the price does not tell | "ساديا انصاف صدور دجاج مجمد 2.5 كجم": 2.72 SAR per 100 g | pack of 4: 0.68 SAR per 100 g | 1.89 SAR per 100 g |
+| 1011357 | سانيتا بامبي رقم 2 صغير 4 \* 19 حفاظة | المحاميد 12، الحرازات 11 | the price does not tell | "سانيتا بامبي رقم 2 صغير 19 حفاظة" | pack of 4 |  |
+| 1050647 | ستيك الجبن اصابع الدجاج 5\*1000 جرام | الحمدانية 55.25 | the price does not tell | "ستيك الجبن اصابع الدجاج 1000 جرام": 5.53 SAR per 100 g | pack of 5: 1.10 SAR per 100 g | 1.85 SAR per 100 g |
+| 1070798 | سفن دايز المراعي كروسان جامبو 4 \* 100 جم | كيلو 14 12، الحمدانية 11.75 | the price does not tell | "سفن دايز المراعي كروسان جامبو 100 جم": 11.75 SAR per 100 g | pack of 4: 2.94 SAR per 100 g | 3.64 SAR per 100 g |
+| 1060086 | سمن شوكة وملعقة جالون 4 \* 4.5 كجم | المحاميد 79، الحرازات 80 | the price does not tell | "سمن شوكة وملعقة جالون 4.5 كجم" | pack of 4 |  |
+| 1090637 | شاي الكبوس فرط كيس 2 \* 5 كجم | كيلو 14 145، الحمدانية 145، الحرازات 142 | the price does not tell | "شاي الكبوس فرط كيس 5 كجم": 2.84 SAR per 100 g | pack of 2: 1.42 SAR per 100 g | 0.35 SAR per 100 g |
+| 0051829 | شاي الوزة 4 \* 2 كيلو جرام | الحرازات 114 | the price does not tell | "شاي الوزة 2 كيلو جرام": 5.70 SAR per 100 g | pack of 4: 1.43 SAR per 100 g | 1.00 SAR per 100 g |
+| 1091243 | شاي الوزه 1200جم 400جم \* 3 \*12 باكت | الحرازات 13 | the price does not tell | "شاي الوزه 1200جم 400جم \* 12 باكت" | pack of 3 |  |
+| 1090182 | شاي كتلي كيني 2 \* 5 كيلو | الحرازات 110 | the price does not tell | "شاي كتلي كيني 5 كيلو": 2.20 SAR per 100 g | pack of 2: 1.10 SAR per 100 g | 0.35 SAR per 100 g |
+| 0049472 | شاي ليبتون كيس 2 \* 5 كجم | كيلو 14 115 | the price does not tell | "شاي ليبتون كيس 5 كجم": 2.30 SAR per 100 g | pack of 2: 1.15 SAR per 100 g | 0.35 SAR per 100 g |
+| 0049501 | شاي هاي تي اسود 2 \* 5 كجم | كيلو 14 129 | the price does not tell | "شاي هاي تي اسود 5 كجم": 2.58 SAR per 100 g | pack of 2: 1.29 SAR per 100 g | 0.35 SAR per 100 g |
+| 1032762 | شبية جبنة الصافي 2 \* 500 جم | المحاميد 24.96، الحرازات 22 | the price does not tell | "شبية جبنة الصافي 500 جم": 4.40 SAR per 100 g | pack of 2: 2.20 SAR per 100 g | 2.92 SAR per 100 g |
+| 1030335 | شبيه جبنه موزريلا المستنير 4 \* 2.3 كجم | كيلو 14 58، الحمدانية 55.2، الحرازات 56 | the price does not tell | "شبيه جبنه موزريلا المستنير 2.3 كجم": 2.40 SAR per 100 g | pack of 4: 0.60 SAR per 100 g | 0.80 SAR per 100 g |
+| 1010362 | صابون اريال اخضر 2 \* 7 كيلو | كيلو 14 85، الحرازات 77 | the price does not tell | "صابون اريال اخضر 7 كيلو": 1.10 SAR per 100 g | pack of 2: 0.55 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010233 | صابون اريال اخضر 4 \* 5 كجم | المحاميد 53.5، كيلو 14 53.5 | the price does not tell | "صابون اريال اخضر 5 كجم": 1.07 SAR per 100 g | pack of 4: 0.27 SAR per 100 g | 0.62 SAR per 100 g |
+| 1093921 | صابون اريال اخضر 4 \* 5 كيلو | المحاميد 53.5، الحمدانية 53.5، الحرازات 46 | the price does not tell | "صابون اريال اخضر 5 كيلو": 0.92 SAR per 100 g | pack of 4: 0.23 SAR per 100 g | 0.62 SAR per 100 g |
+| 0045105 | صابون اريال اخضر اكياس 3 \* 7 كجم | المحاميد 58.5، كيلو 14 63، الحمدانية 65.5 | the price does not tell | "صابون اريال اخضر اكياس 7 كجم": 0.84 SAR per 100 g | pack of 3: 0.28 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010232 | صابون اريال ازرق 4 \* 5 كجم | المحاميد 53.5، كيلو 14 48، الحمدانية 53.5، الحرازات 46 | the price does not tell | "صابون اريال ازرق 5 كجم": 0.92 SAR per 100 g | pack of 4: 0.23 SAR per 100 g | 0.62 SAR per 100 g |
+| 0045104 | صابون اريال ازرق اكياس 3\*7 ك | المحاميد 58.42، كيلو 14 63، الحمدانية 65.5، الحرازات 58.42 | the price does not tell | "صابون اريال ازرق اكياس 7 ك": 0.83 SAR per 100 g | pack of 3: 0.28 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010292 | صابون اريال كيس اخضر 2 \* 9 كجم | كيلو 14 94، الحمدانية 98.5 | the price does not tell | "صابون اريال كيس اخضر 9 كجم": 1.04 SAR per 100 g | pack of 2: 0.52 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010316 | صابون اريال كيس ازرق 2 \* 9 كجم | المحاميد 94، كيلو 14 94، الحمدانية 94، الحرازات 94 | the price does not tell | "صابون اريال كيس ازرق 9 كجم": 1.04 SAR per 100 g | pack of 2: 0.52 SAR per 100 g | 0.62 SAR per 100 g |
+| 1014432 | صابون اكسترا وايت اخضر 2 \* 5 كجم | المحاميد 32.5، كيلو 14 34.5 | the price does not tell | "صابون اكسترا وايت اخضر 5 كجم": 0.65 SAR per 100 g | pack of 2: 0.33 SAR per 100 g | 0.41 SAR per 100 g |
+| 1013961 | صابون اكسترا وايت انتعاش الورد 2 \* 5 كجم | كيلو 14 32.5، الحمدانية 32.5، الحرازات 30 | the price does not tell | "صابون اكسترا وايت انتعاش الورد 5 كجم": 0.60 SAR per 100 g | pack of 2: 0.30 SAR per 100 g | 0.41 SAR per 100 g |
+| 1012013 | صابون الطاووس منوع شد 4 \* 125 جم | الحرازات 12 | the price does not tell | "صابون الطاووس منوع شد 125 جم": 9.60 SAR per 100 g | pack of 4: 2.40 SAR per 100 g | 6.09 SAR per 100 g |
+| 1010068 | صابون بودرة برسيل 2 \* 6.8 كجم | الحرازات 76.5 | the price does not tell | "صابون بودرة برسيل 6.8 كجم": 1.13 SAR per 100 g | pack of 2: 0.56 SAR per 100 g | 0.62 SAR per 100 g |
+| 0048277 | صابون بودرة داك عادي 2\*5 كجم | كيلو 14 42.5 | the price does not tell | "صابون بودرة داك عادي 5 كجم": 0.85 SAR per 100 g | pack of 2: 0.43 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010307 | صابون بونكس اكياس اخضر 3 \* 5 كيلو | الحرازات 54.95 | the price does not tell | "صابون بونكس اكياس اخضر 5 كيلو": 1.10 SAR per 100 g | pack of 3: 0.37 SAR per 100 g | 0.62 SAR per 100 g |
+| 0046065 | صابون بونكس ذهب وردي 3 \* 6 كجم | المحاميد 51، كيلو 14 51 | the price does not tell | "صابون بونكس ذهب وردي 6 كجم": 0.85 SAR per 100 g | pack of 3: 0.28 SAR per 100 g | 0.65 SAR per 100 g |
+| 0046066 | صابون بونكس لافندر اوتوميتك 3 \* 6 كجم | الحرازات 51 | the price does not tell | "صابون بونكس لافندر اوتوميتك 6 كجم": 0.85 SAR per 100 g | pack of 3: 0.28 SAR per 100 g | 0.65 SAR per 100 g |
+| 1010934 | صابون تايد اخضر سريع الذوبان الاصلي 3 \* 7 كجم | الحمدانية 63.5، الحرازات 57.5 | the price does not tell | "صابون تايد اخضر سريع الذوبان الاصلي 7 كجم": 0.82 SAR per 100 g | pack of 3: 0.27 SAR per 100 g | 0.62 SAR per 100 g |
+| 1011343 | صابون تايد ازرق سريع الذوبان الاصلي 3 \* 7 كجم | المحاميد 63.5، كيلو 14 57.5 | the price does not tell | "صابون تايد ازرق سريع الذوبان الاصلي 7 كجم": 0.82 SAR per 100 g | pack of 3: 0.27 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010281 | صابون تايد اوتوماتيك اخضر 2 \* 9 كجم | كيلو 14 82.5، الحمدانية 83، الحرازات 82.5 | the price does not tell | "صابون تايد اوتوماتيك اخضر 9 كجم": 0.92 SAR per 100 g | pack of 2: 0.46 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010356 | صابون تايد عادي 3 \* 5 كيلو | المحاميد 54 | the price does not tell | "صابون تايد عادي 5 كيلو": 1.08 SAR per 100 g | pack of 3: 0.36 SAR per 100 g | 0.62 SAR per 100 g |
+| 1010359 | صابون تايد عادي ازرق 2 \* 9 كيلو | المحاميد 82.5، كيلو 14 82.5، الحمدانية 83، الحرازات 82.5 | the price does not tell | "صابون تايد عادي ازرق 9 كيلو": 0.92 SAR per 100 g | pack of 2: 0.46 SAR per 100 g | 0.62 SAR per 100 g |
+| 0051756 | صابون فيري ليمون 4\*2.2 لتر | المحاميد 31، كيلو 14 32.5، الحمدانية 31.5، الحرازات 32.5 | the price does not tell | "صابون فيري ليمون 2.2 لتر": 1.41 SAR per 100 ml | pack of 4: 0.35 SAR per 100 ml | 0.83 SAR per 100 ml |
+| 1050216 | صدور دجاج طرية امريكانا 5 \* 2 كيلو | كيلو 14 56 | the price does not tell | "صدور دجاج طرية امريكانا 2 كيلو": 2.80 SAR per 100 g | pack of 5: 0.56 SAR per 100 g | 1.71 SAR per 100 g |
+| 0043542 | صلصة رانش بيدر 4 \* 3.7 لتر | كيلو 14 50، الحمدانية 50، الحرازات 46 | the price does not tell | "صلصة رانش بيدر 3.7 لتر" | pack of 4 |  |
+| 0051551 | صوف كناري 2 \* 80 جرام | الحرازات 5.75 | the price does not tell | "صوف كناري 80 جرام": 7.19 SAR per 100 g | pack of 2: 3.59 SAR per 100 g | 5.00 SAR per 100 g |
+| 0030025 | عجينة تمر الخماش 3 \* 5 كجم | المحاميد 25، كيلو 14 25 | the price does not tell | "عجينة تمر الخماش 5 كجم": 0.50 SAR per 100 g | pack of 3: 0.17 SAR per 100 g | 0.40 SAR per 100 g |
+| 1081625 | عسل الشفاء قوارير طبيعي 4 \* 3 كيلو | كيلو 14 189 | the price does not tell | "عسل الشفاء قوارير طبيعي 3 كيلو": 6.30 SAR per 100 g | pack of 4: 1.57 SAR per 100 g | 1.62 SAR per 100 g |
+| 1082789 | عسل سيدرا شهد 4\* 3 كجم | المحاميد 89.95، كيلو 14 89.95، الحمدانية 89.95 | the price does not tell | "عسل سيدرا شهد 3 كجم": 3.00 SAR per 100 g | pack of 4: 0.75 SAR per 100 g | 1.62 SAR per 100 g |
+| 1081637 | عسل نحل طبيعي كشمير 4 \* 2 كيلو | المحاميد 57.5، كيلو 14 57.5 | the price does not tell | "عسل نحل طبيعي كشمير 2 كيلو": 2.88 SAR per 100 g | pack of 4: 0.72 SAR per 100 g | 1.47 SAR per 100 g |
+| 1081656 | عسل نحل كشمير 4 \* 1.5 كيلو | المحاميد 46، الحمدانية 47، الحرازات 40.25 | the price does not tell | "عسل نحل كشمير 1.5 كيلو": 2.68 SAR per 100 g | pack of 4: 0.67 SAR per 100 g | 1.60 SAR per 100 g |
+| 1040704 | عصير بلومينج اناناس علب 4 \* 2 كجم | المحاميد 39.5، كيلو 14 39.5، الحرازات 39.5 | the price does not tell | "عصير بلومينج اناناس علب 2 كجم" | pack of 4 |  |
+| 1041369 | عصير بلومينج برتقال علب 4 \* 2 كجم | المحاميد 39.5، الحرازات 39.5 | the price does not tell | "عصير بلومينج برتقال علب 2 كجم" | pack of 4 |  |
+| 1041365 | عصير بلومينج فواكة استوائية علب 4 \* 2 كجم | كيلو 14 39.5، الحرازات 39.5 | the price does not tell | "عصير بلومينج فواكة استوائية علب 2 كجم" | pack of 4 |  |
+| 1041370 | عصير بلومينج ليمون علب 4 \* 2 كجم | المحاميد 39.5، كيلو 14 39.5، الحمدانية 41، الحرازات 39.5 | the price does not tell | "عصير بلومينج ليمون علب 2 كجم" | pack of 4 |  |
+| 1041372 | عصير بلومينج مانجو علب 4 \* 2 كجم | كيلو 14 39.5، الحرازات 39.5 | the price does not tell | "عصير بلومينج مانجو علب 2 كجم" | pack of 4 |  |
+| 1072583 | غندور يمامه كيك ماربل عائلة شوكولاتة 2 \* 230 جم | المحاميد 10، كيلو 14 11، الحمدانية 10.95، الحرازات 10 | the price does not tell | "غندور يمامه كيك ماربل عائلة شوكولاتة 230 جم": 4.35 SAR per 100 g | pack of 2: 2.17 SAR per 100 g | 3.75 SAR per 100 g |
+| 1010157 | فام كلاسيك ماكسي بالاجنحة كبير 2 \* 60 حبة | كيلو 14 25.5 | the price does not tell | "فام كلاسيك ماكسي بالاجنحة كبير 60 حبة": 0.42 SAR per piece | pack of 2: 0.21 SAR per piece | 0.83 SAR per piece |
+| 1071267 | فريرو روشية علب 24 تي \* 4 \* 300 جم | المحاميد 49.5، كيلو 14 49.5، الحمدانية 49.5 | the price does not tell | "فريرو روشية علب 24 تي \* 300 جم": 16.50 SAR per 100 g | pack of 4: 4.13 SAR per 100 g | 2.88 SAR per 100 g |
+| 0044450 | فلادلفيا جبنة كريم 4\*500 جم سادة الاصلي | الحمدانية 45 | the price does not tell | "فلادلفيا جبنة كريم 500 جم سادة الاصلي" | pack of 4 |  |
+| 1050808 | فلافل الكبير مجمد 5 \* 1 كيلو | الحرازات 34.5 | the price does not tell | "فلافل الكبير مجمد 1 كيلو": 3.45 SAR per 100 g | pack of 5: 0.69 SAR per 100 g | 1.85 SAR per 100 g |
+| 0039261 | فوط بيبي لايف مقاس 5 ماكسي 4 \* 36 حبة | الحمدانية 45 | the price does not tell | "فوط بيبي لايف مقاس 5 ماكسي 36 حبة": 1.25 SAR per piece | pack of 4: 0.31 SAR per piece | 0.42 SAR per piece |
+| 0052713 | فوط سوفي اليومية كلين اند بيور كبير 4\*114 فوط | كيلو 14 46.5 | the price does not tell | "فوط سوفي اليومية كلين اند بيور كبير 114 فوط": 0.41 SAR per piece | pack of 4: 0.10 SAR per piece | 0.067 SAR per piece |
+| 1021496 | فوط يومية سوفي بزيت الزيتون عادي 5 \* 80 حبة | المحاميد 39.5، كيلو 14 36.5 | the price does not tell | "فوط يومية سوفي بزيت الزيتون عادي 80 حبة": 0.46 SAR per piece | pack of 5: 0.091 SAR per piece | 0.067 SAR per piece |
+| 1014171 | فوط يومية سوفي كلين اند بيور غير معطر 5 \* 80 حبة | المحاميد 33، كيلو 14 34، الحمدانية 34.5، الحرازات 32 | the price does not tell | "فوط يومية سوفي كلين اند بيور غير معطر 80 حبة": 0.40 SAR per piece | pack of 5: 0.080 SAR per piece | 0.11 SAR per piece |
+| 1011300 | فوط يومية سوفي كلين اند بيور منعش 5 \* 80 حبة | كيلو 14 34، الحمدانية 34.5 | the price does not tell | "فوط يومية سوفي كلين اند بيور منعش 80 حبة": 0.42 SAR per piece | pack of 5: 0.085 SAR per piece | 0.11 SAR per piece |
+| 1015643 | فيري سائل بالليمون 2 \* 5 لتر | المحاميد 53.5 | the price does not tell | "فيري سائل بالليمون 5 لتر": 1.07 SAR per 100 ml | pack of 2: 0.53 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 0049333 | فينيش اقراص غسيل اطباق بولي 80 قرص 5\*835 جم | كيلو 14 46.51 | the price does not tell | "فينيش اقراص غسيل اطباق بولي 80 قرص 835 جم": 5.57 SAR per 100 g | pack of 5: 1.11 SAR per 100 g | 2.30 SAR per 100 g |
+| 1030938 | قشطة طازجة الصافي كامل الدسم 2 \* 100 جم | المحاميد 7، كيلو 14 7، الحرازات 7 | the price does not tell | "قشطة طازجة الصافي كامل الدسم 100 جم": 7.00 SAR per 100 g | pack of 2: 3.50 SAR per 100 g | 4.00 SAR per 100 g |
+| 1091373 | كبسولات قهوة نسكافية دولشي غوستو 3 \* 100.8 جم | كيلو 14 28 | the price does not tell | "كبسولات قهوة نسكافية دولشي غوستو 100.8 جم": 27.78 SAR per 100 g | pack of 3: 9.26 SAR per 100 g | 14.00 SAR per 100 g |
+| 1091375 | كبسولات قهوة نسكافية دولشي غوستو 3 \* 187.2 جم | كيلو 14 28 | the price does not tell | "كبسولات قهوة نسكافية دولشي غوستو 187.2 جم": 14.96 SAR per 100 g | pack of 3: 4.99 SAR per 100 g | 5.26 SAR per 100 g |
+| 1013164 | كريم شعر فاتيكا الحبة السوداء التركية 2 \* 140 مل | الحمدانية 11.5، الحرازات 11.25 | the price does not tell | "كريم شعر فاتيكا الحبة السوداء التركية 140 مل": 8.04 SAR per 100 ml | pack of 2: 4.02 SAR per 100 ml | 6.60 SAR per 100 ml |
+| 1013163 | كريم شعر فاتيكا صبار وجرجير 2 \* 140 مل | كيلو 14 11.95، الحرازات 12.5 | the price does not tell | "كريم شعر فاتيكا صبار وجرجير 140 مل": 8.54 SAR per 100 ml | pack of 2: 4.27 SAR per 100 ml | 6.60 SAR per 100 ml |
+| 1010932 | كريم شعر فاتيكا منز طبيعي مقاومة تساقط 2 \* 140 مل | الحرازات 12.5 | the price does not tell | "كريم شعر فاتيكا منز طبيعي مقاومة تساقط 140 مل": 8.93 SAR per 100 ml | pack of 2: 4.46 SAR per 100 ml | 6.60 SAR per 100 ml |
+| 1010635 | كلوركس للملابس الملونة رائحة الزهور 4 \* 3 لتر | كيلو 14 39 | the price does not tell | "كلوركس للملابس الملونة رائحة الزهور 3 لتر": 1.30 SAR per 100 ml | pack of 4: 0.33 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 1013939 | كلوركس للملابس الملونة عادي 4 \* 3 لتر | المحاميد 39، كيلو 14 39، الحرازات 41 | the price does not tell | "كلوركس للملابس الملونة عادي 3 لتر": 1.30 SAR per 100 ml | pack of 4: 0.33 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 1071571 | كورن فليكس كونتري نستله 5 \* 1 كجم | المحاميد 43، كيلو 14 44، الحمدانية 44، الحرازات 42.5 | the price does not tell | "كورن فليكس كونتري نستله 1 كجم": 4.25 SAR per 100 g | pack of 5: 0.85 SAR per 100 g | 1.06 SAR per 100 g |
+| 1072311 | كيك براوني شوكولاتة المراعي 4 \* 50 جم | الحمدانية 2.5 | the price does not tell | "كيك براوني شوكولاتة المراعي 50 جم": 5.00 SAR per 100 g | pack of 4: 1.25 SAR per 100 g | 3.33 SAR per 100 g |
+| 1030905 | لبنة المراعي فاخر 3 \* 180 جم | المحاميد 14، كيلو 14 14، الحمدانية 13.5، الحرازات 14 | the price does not tell | "لبنة المراعي فاخر 180 جم": 7.50 SAR per 100 g | pack of 3: 2.50 SAR per 100 g | 3.61 SAR per 100 g |
+| 1031016 | لبنة برايد سطل 4 \* 2.75 كجم | المحاميد 46، كيلو 14 54، الحمدانية 46، الحرازات 48 | the price does not tell | "لبنة برايد سطل 2.75 كجم": 1.67 SAR per 100 g | pack of 4: 0.42 SAR per 100 g | 0.80 SAR per 100 g |
+| 0048964 | لبنة بلدي 4\*2.750 كجم | كيلو 14 44.63 | the price does not tell | "لبنة بلدي 2.750 كجم": 1.62 SAR per 100 g | pack of 4: 0.41 SAR per 100 g | 0.80 SAR per 100 g |
+| 1030838 | لبنة تركي داري 4 \* 2750 جرام | كيلو 14 56، الحمدانية 56، الحرازات 58 | the price does not tell | "لبنة تركي داري 2750 جرام": 2.04 SAR per 100 g | pack of 4: 0.51 SAR per 100 g | 0.80 SAR per 100 g |
+| 1081073 | لبنة تركي غزال \ الواحة4 \* 2.75 كجم | كيلو 14 43.7 | the price does not tell | "لبنة تركي غزال \ الواحة2.75 كجم": 1.59 SAR per 100 g | pack of 4: 0.40 SAR per 100 g | 0.80 SAR per 100 g |
+| 0049939 | لبنة تركية ديلي 4\*2.75 كجم | كيلو 14 53.19 | the price does not tell | "لبنة تركية ديلي 2.75 كجم": 1.93 SAR per 100 g | pack of 4: 0.48 SAR per 100 g | 0.80 SAR per 100 g |
+| 1030978 | لبنة نادك 2 \* 200 جم | المحاميد 9 | the price does not tell | "لبنة نادك 200 جم": 4.50 SAR per 100 g | pack of 2: 2.25 SAR per 100 g | 3.38 SAR per 100 g |
+| 0052318 | لبنة ندي تركية 2\*410 جم | كيلو 14 16.5 | the price does not tell | "لبنة ندي تركية 410 جم": 4.02 SAR per 100 g | pack of 2: 2.01 SAR per 100 g | 3.14 SAR per 100 g |
+| 0052317 | لبنة ندي يونانية 2\*410 جم | كيلو 14 19.5 | the price does not tell | "لبنة ندي يونانية 410 جم": 4.76 SAR per 100 g | pack of 2: 2.38 SAR per 100 g | 3.14 SAR per 100 g |
+| 1072726 | لوزين كب كيك فانيلا 18 \* 30 جم | كيلو 14 13، الحرازات 13 | the price looks like the whole pack (pickup only for now) | "لوزين كب كيك فانيلا 30 جم": 43.33 SAR per 100 g | pack of 18: 2.41 SAR per 100 g | 3.64 SAR per 100 g |
+| 0042655 | مارجرين صديق الخباز للمعجنات والكرواسان 4 \* 5 كجم | كيلو 14 80، الحرازات 70.72 | the price does not tell | "مارجرين صديق الخباز للمعجنات والكرواسان 5 كجم" | pack of 4 |  |
+| 0043813 | مايونيز بيدر 4 \* 3.78 مل | الحمدانية 33.5، الحرازات 33.5 | the price does not tell | "مايونيز بيدر 3.78 مل" | pack of 4 |  |
+| 0048332 | مايونيز حياة جوالين 4 \* 3.78 لتر | الحرازات 25 | the price does not tell | "مايونيز حياة جوالين 3.78 لتر" | pack of 4 |  |
+| 0052425 | مايونيز ماما جوالين 4 \* 3.7 لتر | الحرازات 24 | the price does not tell | "مايونيز ماما جوالين 3.7 لتر" | pack of 4 |  |
+| 0047679 | مربي فراولة سوري ديلي 4 \* 4.75 كجم | كيلو 14 60 | the price does not tell | "مربي فراولة سوري ديلي 4.75 كجم": 1.26 SAR per 100 g | pack of 4: 0.32 SAR per 100 g | 0.64 SAR per 100 g |
+| 1050812 | مرتديلا بقري امريكانا 2\*5 كيلو | المحاميد 155، الحرازات 134.34 | the price does not tell | "مرتديلا بقري امريكانا 5 كيلو": 2.69 SAR per 100 g | pack of 2: 1.34 SAR per 100 g | 1.89 SAR per 100 g |
+| 0038666 | مرتديلا بقري بالزيتون امريكانا 2 \* 5 كجم | الحرازات 200 | the price does not tell | "مرتديلا بقري بالزيتون امريكانا 5 كجم": 4.00 SAR per 100 g | pack of 2: 2.00 SAR per 100 g | 1.89 SAR per 100 g |
+| 0038665 | مرتديلا بقري بالفلفل الاسود امريكانا 2 \* 5 كجم | الحرازات 200 | the price does not tell | "مرتديلا بقري بالفلفل الاسود امريكانا 5 كجم": 4.00 SAR per 100 g | pack of 2: 2.00 SAR per 100 g | 1.89 SAR per 100 g |
+| 1052890-2 | مرتديلا دجاج سادة نجم الطيب 4 \*2.5 كج | المحاميد 104.65 | the price does not tell | "مرتديلا دجاج سادة نجم الطيب 2.5 كج": 4.19 SAR per 100 g | pack of 4: 1.05 SAR per 100 g | 1.89 SAR per 100 g |
+| 1052887 | مرتديلا لحم بقري سادة نجم الطيب 4 \* 2.5كم | الحرازات 92 | the price does not tell | "مرتديلا لحم بقري سادة نجم الطيب 2.5كم": 3.68 SAR per 100 g | pack of 4: 0.92 SAR per 100 g | 1.89 SAR per 100 g |
+| 0052510 | مسحوق غسيل العمدة مع غطاء 3\*5 كجم | المحاميد 35.5، كيلو 14 33.95، الحرازات 38.5 | the price does not tell | "مسحوق غسيل العمدة مع غطاء 5 كجم": 0.68 SAR per 100 g | pack of 3: 0.23 SAR per 100 g | 0.54 SAR per 100 g |
+| 1015790 | مطهر برسيل جل لافندر 3 \* 4.8 لتر | الحمدانية 68 | the price does not tell | "مطهر برسيل جل لافندر 4.8 لتر": 1.42 SAR per 100 ml | pack of 3: 0.47 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 1015296 | مطهر ديتول سائل 3 \* 4 لتر | المحاميد 95، الحمدانية 103، الحرازات 98 | the price does not tell | "مطهر ديتول سائل 4 لتر": 2.38 SAR per 100 ml | pack of 3: 0.79 SAR per 100 ml | 0.67 SAR per 100 ml |
+| 0041158 | مكدوس باذنجان نصية بونكا 2 \* 7 كجم | الحرازات 142 | the price does not tell | "مكدوس باذنجان نصية بونكا 7 كجم": 2.03 SAR per 100 g | pack of 2: 1.01 SAR per 100 g | 1.20 SAR per 100 g |
+| 0052479 | مكدوس سوري ابن الخليج 2\*7 كجم | كيلو 14 135 | the price does not tell | "مكدوس سوري ابن الخليج 7 كجم": 1.93 SAR per 100 g | pack of 2: 0.96 SAR per 100 g | 1.20 SAR per 100 g |
+| 0048984 | مكدوس سوري شهرزاد 2\*7 كجم | كيلو 14 138.29 | the price does not tell | "مكدوس سوري شهرزاد 7 كجم": 1.98 SAR per 100 g | pack of 2: 0.99 SAR per 100 g | 1.20 SAR per 100 g |
+| 1013730 | مناديل بيبي جوي معطرة مبللة سميكة 2 \* 40 منديل | المحاميد 34، كيلو 14 34، الحمدانية 30.95 | the price does not tell | "مناديل بيبي جوي معطرة مبللة سميكة 40 منديل": 0.77 SAR per piece | pack of 2: 0.39 SAR per piece | 0.42 SAR per piece |
+| 0040104 | مناديل تنظيف جونسون التيميت 3 \* 48 قطعة | كيلو 14 10، الحمدانية 10 | the price does not tell | "مناديل تنظيف جونسون التيميت 48 قطعة": 0.21 SAR per piece | pack of 3: 0.069 SAR per piece | 0.13 SAR per piece |
+| 0047024 | مناديل سيفين هانج 5 \* 1800 مناديل | كيلو 14 13 | the price does not tell | "مناديل سيفين هانج 1800 مناديل": 0.0072 SAR per piece | pack of 5: 0.0014 SAR per piece | 0.0040 SAR per piece |
+| 0051071 | مناديل قوفي الطويلة ناعمة 5\*2000 منديل | كيلو 14 25، الحمدانية 24 | the price does not tell | "مناديل قوفي الطويلة ناعمة 2000 منديل": 0.012 SAR per piece | pack of 5: 0.0024 SAR per piece | 0.0040 SAR per piece |
+| 0039717 | مناديل مطبخ اونو بلس 3 \* 8 رول \* 45 منديل | كيلو 14 15.5 | the price does not tell | "مناديل مطبخ اونو بلس 8 رول \* 45 منديل": 1.94 SAR per piece | pack of 3: 0.65 SAR per piece | 1.40 SAR per piece |
+| 0049804 | مناديل نقي ناعمة معلقة 5\*1800 منديل | كيلو 14 15، الحرازات 13 | the price does not tell | "مناديل نقي ناعمة معلقة 1800 منديل": 0.0072 SAR per piece | pack of 5: 0.0014 SAR per piece | 0.0040 SAR per piece |
+| 0052481 | مناديل وايت كبير 5 \* 2000 منديل مفرد | كيلو 14 15.5، الحمدانية 14.75 | the price does not tell | "مناديل وايت كبير 2000 منديل مفرد": 0.0074 SAR per piece | pack of 5: 0.0015 SAR per piece | 0.0040 SAR per piece |
+| 1040018 | مياة نوفا جوالين 2 \* 12 لتر | المحاميد 10، كيلو 14 10، الحمدانية 10، الحرازات 10 | the price does not tell | "مياة نوفا جوالين 12 لتر": 0.083 SAR per 100 ml | pack of 2: 0.042 SAR per 100 ml | 0.036 SAR per 100 ml |
+| 1091452 | ميو مكس اكل بسس صغار مشكل 4 \* 1.43 ك | الحمدانية 41 | the price does not tell | "ميو مكس اكل بسس صغار مشكل 1.43 ك": 2.87 SAR per 100 g | pack of 4: 0.72 SAR per 100 g | 1.05 SAR per 100 g |
+| 1091016 | نستلة نسكافية كلاسيك 3 \* 1 اكياس 10 \* 30 \* 20 جم | كيلو 14 31 | the price does not tell | "نستلة نسكافية كلاسيك 1 اكياس 10 \* 30 \* 20 جم" | pack of 3 |  |
+| 1091287 | نسكافية نستلة 3 \* 1 كيس 10 \* 50 \* 20 جم | المحاميد 1.5، كيلو 14 2، الحرازات 1.5 | the price does not tell | "نسكافية نستلة 1 كيس 10 \* 50 \* 20 جم" | pack of 3 |  |
+| 1014237 | ورق حمام جلاكسي (11 سم \* 10 رول ) 4 \* 170 ورقة | الحمدانية 17.5 | the price does not tell | "ورق حمام جلاكسي (11 سم \* 10 رول ) 170 ورقة": 0.10 SAR per piece | pack of 4: 0.026 SAR per piece | 0.067 SAR per piece |
+| 1093612 | ورق مطبخ سندس كيتشن 4 \* 6 رول 26.5 سم | كيلو 14 10.5 | the price does not tell | "ورق مطبخ سندس كيتشن 6 رول 26.5 سم": 1.75 SAR per piece | pack of 4: 0.44 SAR per piece | 1.17 SAR per piece |
 
 ## 2. Hidden until the family checks them: 207 products
 
@@ -123,8 +297,8 @@ Two or more products with the same name (without the carton count) in one branch
 | 0052233 | بالون اليوم الوطني | ألعاب وأدوات مكتبية | كيلو 14 3 |
 | 0045066 | بسكويت اوريو شوكولاتة 12 \* 12 \* 36.8 جم | حلويات وسناكس | المحاميد 1.5، كيلو 14 1.5، الحرازات 1.5 |
 | 0045068 | بسكويت اوريو شوكولاتة 6 \* 24 \* 36.8 جم | حلويات وسناكس | الحمدانية 24.5، الحرازات 25.5 |
-| 1030391 | جبنة كرافت سائلة كاسات 12 \* 480 جم | ألبان وأجبان | المحاميد 17.5 |
 | 1030589 | جبنة كرافت سائلة كاسات 6 \* 2 \* 480 جم | ألبان وأجبان | المحاميد 35، كيلو 14 35.5، الحمدانية 37، الحرازات 35.5 |
+| 1030391 | جبنة كرافت سائلة كاسات 12 \* 480 جم | ألبان وأجبان | المحاميد 17.5 |
 | 1030468 | جبنة كرافت علب صغير ابو مفتاح 72 \* 50 جم | ألبان وأجبان | كيلو 14 3 |
 | 0044902 | جبنة كرافت علب صغير ابو مفتاح 9 \* 8 \* 50 جم | ألبان وأجبان | كيلو 14 26.5، الحرازات 26.5 |
 | 0052937 | ذرة حلوة جلوريا 24\*160 جم | معلبات وصلصات | كيلو 14 2.75، الحرازات 2.75 |
@@ -151,19 +325,19 @@ Two or more products with the same name (without the carton count) in one branch
 | 1030375 | شبية جبنة سائلة نادك ازرق كاسات 6 \* 900 جم | ألبان وأجبان | الحمدانية 21.95، الحرازات 21.95 |
 | 0043741 | شريط لاصق رصاصي 46 مم \* 10 ياردة \* 24 رول | ورقيات وبلاستيك | كيلو 14 2.5، الحمدانية 3 |
 | 0046342 | شريط لاصق رصاصي 46 مم \* 20 ياردة \* 24 رول | ورقيات وبلاستيك | كيلو 14 5 |
+| 0049655 | صابون لكسي 72\*4\*70 جم | مستلزمات الأطفال | المحاميد 2، كيلو 14 2 |
 | 99566913-2 | صابون لكسي 48 \* 70 جم | مستلزمات الأطفال | المحاميد 4، الحمدانية 4 |
 | 9956691 | صابون لكسي 48 \* 70 جم | مستلزمات الأطفال | كيلو 14 4 |
-| 0049655 | صابون لكسي 72\*4\*70 جم | مستلزمات الأطفال | المحاميد 2، كيلو 14 2 |
-| 0049345 | علب اجبان الاذواق العالية 250\*250 حبة | ورقيات وبلاستيك | كيلو 14 53.82 |
 | 0049344 | علب اجبان الاذواق العالية 800\*250 حبة | ورقيات وبلاستيك | كيلو 14 81.94 |
+| 0049345 | علب اجبان الاذواق العالية 250\*250 حبة | ورقيات وبلاستيك | كيلو 14 53.82 |
 | 0045687 | فوط سوفي بزيت الزيتون اليومية 5 \* 72 \* 190 مم | عناية شخصية وتجميل | كيلو 14 44 |
 | 0045685 | فوط سوفي بزيت الزيتون اليومية 5 \* 76 \* 175 مم | عناية شخصية وتجميل | كيلو 14 44 |
 | 0045686 | فوط سوفي بزيت الزيتون اليومية 8 \* 36 \* 190 مم | عناية شخصية وتجميل | المحاميد 19، كيلو 14 24، الحمدانية 24.5، الحرازات 24 |
 | 0045684 | فوط سوفي بزيت الزيتون اليومية 8 \* 38 \* 175 مم | عناية شخصية وتجميل | كيلو 14 24، الحمدانية 24.5، الحرازات 24 |
 | 0044948 | قصديرسانيتا عبوة اقتصادية 6 رول \* 300 مم \* 85 متر | ورقيات وبلاستيك | المحاميد 26، الحمدانية 28 |
 | 1021102 | قصديرسانيتا عبوة اقتصادية 6 رول \* 450 مم \* 85 متر | ورقيات وبلاستيك | كيلو 14 59، الحمدانية 65، الحرازات 60 |
-| 1013271 | قطن اعواد اذن ام فنتي 12 \* 100 حبة | عناية شخصية وتجميل | كيلو 14 2.5، الحمدانية 3، الحرازات 2.5 |
 | 1013519 | قطن اعواد اذن ام فنتي 12 \* 100 حبة | عناية شخصية وتجميل | المحاميد 2.5، كيلو 14 2.5، الحمدانية 1.95 |
+| 1013271 | قطن اعواد اذن ام فنتي 12 \* 100 حبة | عناية شخصية وتجميل | كيلو 14 2.5، الحمدانية 3، الحرازات 2.5 |
 | 1014815 | كريم شعر فاتيكا جوز الهند الاستوائي 12 \* 140 مل | عناية شخصية وتجميل | الحمدانية 5.75 |
 | 1013165 | كريم شعر فاتيكا جوز الهند الاستوائي 2 \* 140 مل | عناية شخصية وتجميل | الحمدانية 10.5، الحرازات 12.5 |
 | 0044112 | كريم كراميل المراعي 6 \* 100 جم | حلويات وسناكس | المحاميد 9.5، كيلو 14 10 |
@@ -172,8 +346,8 @@ Two or more products with the same name (without the carton count) in one branch
 | 0040548 | مشروب جيمي حمضيات 30 \* 240 مل | مشروبات ومياه | الحمدانية 1 |
 | 0040680 | مناديل جرينتس 5 \* 10 \* 200 منديل | ورقيات وبلاستيك | كيلو 14 12، الحمدانية 10.5، الحرازات 12 |
 | 0040678 | مناديل جرينتس 6 \* 5 \* 200 منديل | ورقيات وبلاستيك | كيلو 14 1.5، الحمدانية 1.5، الحرازات 1.5 |
-| 0042742 | مناديل ساندي شيت 5 \* 18 \* 150 منديل مفرد | ورقيات وبلاستيك | المحاميد 16، كيلو 14 15.95، الحمدانية 16 |
 | 1021555 | مناديل ساندي شيت 8 \* 10 \* 150 منديل مفرد | ورقيات وبلاستيك | المحاميد 1، كيلو 14 1، الحمدانية 1 |
+| 0042742 | مناديل ساندي شيت 5 \* 18 \* 150 منديل مفرد | ورقيات وبلاستيك | المحاميد 16، كيلو 14 15.95، الحمدانية 16 |
 | 0046633 | مياة سمايا 40 \* 330 مل | مشروبات ومياه | المحاميد 0.5، كيلو 14 0.5 |
 | 0045764 | مياة سمايا 20 \* 330 مل | مشروبات ومياه | كيلو 14 5، الحرازات 5 |
 | 0048053 | ندى زبادي يوناني سادة ك الدسم 6 \* 160 جم | ألبان وأجبان | كيلو 14 17.5 |
@@ -182,8 +356,8 @@ Two or more products with the same name (without the carton count) in one branch
 | 0052004 | وصلة قماش ماركة | أدوات كهربائية وخردوات | الحمدانية 17.5 |
 | 0052005 | وصلة قماش ماركة | أدوات كهربائية وخردوات | الحمدانية 11.5 |
 | 1070015 | ويفر مينو مربع نوغات 12 \* 30 \* 38 جرام | حلويات وسناكس | المحاميد 1.1، كيلو 14 1، الحمدانية 1.15 |
-| 0051407 | ويفر مينو مربع نوغات 24 \* 38 جرام | حلويات وسناكس | كيلو 14 1.5 |
 | 0051406 | ويفر مينو مربع نوغات 8 \* 30 \* 38 جرام | حلويات وسناكس | المحاميد 1.5، كيلو 14 1.5، الحرازات 1.5 |
+| 0051407 | ويفر مينو مربع نوغات 24 \* 38 جرام | حلويات وسناكس | كيلو 14 1.5 |
 | 1071080 | ويفر وافل الكراميل غندور 12 \* 24 \* 28 جم | حلويات وسناكس | المحاميد 1، كيلو 14 1، الحمدانية 1.15، الحرازات 1 |
 | 0051641 | ويفر وافل الكراميل غندور 12 \* 28 جم | حلويات وسناكس | كيلو 14 11 |
 

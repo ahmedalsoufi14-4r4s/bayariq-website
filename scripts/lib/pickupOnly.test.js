@@ -46,6 +46,17 @@ describe('isPickupOnly', () => {
     )
   })
 
+  it('marks a count of 12 or more kept because the price is for the whole carton', () => {
+    expect(
+      isPickupOnly(
+        product('لوزين كب كيك فانيلا 18 * 30 جم', 'piece', {
+          wholeCarton: true,
+        }),
+        NO_CHANGES,
+      ),
+    ).toBe(true)
+  })
+
   it('lets data/pickup-only.json add and remove products by POS code, over the rules', () => {
     const changes = { add: ['0001'], remove: ['1080021'] }
     expect(isPickupOnly(product('اندومي كرتون', 'carton'), changes)).toBe(false)

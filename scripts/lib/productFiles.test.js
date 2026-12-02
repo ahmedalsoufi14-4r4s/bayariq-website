@@ -2,12 +2,7 @@
 // branch files they come from (data-source/branches/).
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import {
-  BRANCH_FILES,
-  cleanName,
-  isShown,
-  matchesWebsiteName,
-} from './branchItems.js'
+import { BRANCH_FILES, cleanName, displayName, isShown } from './branchItems.js'
 import { readCount, stripCount } from './cartonCounts.js'
 import { hasCartonWord, isPickupOnly } from './pickupOnly.js'
 
@@ -87,25 +82,30 @@ describe('the product files', () => {
     }
   })
 
-  it('use the 22 Nov name, or the POS name with or without its leading carton count', () => {
+  it('use the POS name with or without its carton count (with the 22 Nov spacing when it is the same name)', () => {
+    // Spaces and brackets aside.
+    const spacing = (name) => cleanName(name).replace(/[\s()]/g, '')
     const otherNames = products.filter((product) => {
       const posName = posNames.get(product.id)
-      const websiteName = websiteNames[product.id]
-      if (hasCartonWord(posName) && readCount(posName)) {
-        return product.name !== cleanName(posName)
+      // Without a count, and cartons and packs, as before: the 22 Nov name when it is the same.
+      if (!readCount(posName) || product.pickupOnly) {
+        return (
+          product.name !== displayName(posName, websiteNames[product.id]) &&
+          product.name !== cleanName(posName)
+        )
       }
-      return matchesWebsiteName(posName, websiteName)
-        ? product.name !== cleanName(websiteName)
-        : product.name !== cleanName(posName) &&
-            product.name !== stripCount(posName)
+      return (
+        spacing(product.name) !== spacing(posName) &&
+        spacing(product.name) !== spacing(stripCount(posName))
+      )
     })
     expect(otherNames).toEqual([])
-    // The 22 Nov name: "حليب نيدو بودرة 6 * 1800 جم" in the POS.
+    expect(posNames.get('1030021')).toBe('حليب نيدو بودرة 6 * 1800 جم')
     expect(byId.get('1030021').name).toBe('حليب نيدو بودرة 1800 جم')
-    // New names: the rule drops a usual carton count, and keeps a pack count.
     expect(posNames.get('0052272')).toBe('مكرونة رجوة خواتم صغيرة 20*400 جم')
     expect(byId.get('0052272').name).toBe('مكرونة رجوة خواتم صغيرة 400 جم')
-    expect(byId.get('0047504').name).toBe('هاريبو روليت 12 * 24 * 25 جم')
+    // Three factors: the inner pack stays.
+    expect(byId.get('0047504').name).toBe('هاريبو روليت 24 * 25 جم')
   })
 
   it('never drop the count of a name that says كرتون', () => {
@@ -132,13 +132,18 @@ describe('the product files', () => {
     )
     const pickupOnly = products.filter((product) => product.pickupOnly)
     expect(pickupOnly.length).toBeGreaterThan(50)
-    // Exactly the products the rules pick, and nothing else.
+    // The products the rules pick, and the ones whose price is for a whole carton of 12 or more
+    // (their name keeps the count).
     for (const product of products) {
-      const expected = isPickupOnly(
-        { ...product, posName: posNames.get(product.id) },
-        pickupOverrides,
-      )
-      expect(Boolean(product.pickupOnly), product.id).toBe(expected)
+      const posName = posNames.get(product.id)
+      const byRules = isPickupOnly({ ...product, posName }, pickupOverrides)
+      if (byRules) expect(product.pickupOnly, product.id).toBe(true)
+      if (product.pickupOnly && !byRules) {
+        expect(
+          readCount(product.name)?.count,
+          product.id,
+        ).toBeGreaterThanOrEqual(12)
+      }
     }
     expect(units.get('1060381')).toBe('كرتون')
     expect(byId.get('1060381').pickupOnly).toBe(true)

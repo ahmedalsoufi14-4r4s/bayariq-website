@@ -100,17 +100,30 @@ test('the products hidden by hand and the ones the price checks flagged are not 
   expect(flagged.filter((id) => idsOnSite.has(id))).toEqual([])
 })
 
-test('price-check.md starts with a short list of carton counts for the family, from a rule that agrees 97% or more', () => {
+test('price-check.md starts with the carton counts the family should check, all on the site', () => {
   expect(countPart).toContain('## 1. Carton counts to decide')
-  const undecided = idsIn(countPart)
-  expect(undecided.length).toBeGreaterThan(0)
-  expect(undecided.length).toBeLessThan(150)
-  // They stay on the site, with the POS name.
-  expect(undecided.filter((id) => !idsOnSite.has(id))).toEqual([])
-  const agreement = Number(
-    countPart.match(/agreed with the 22 Nov website on ([\d.]+)%/)[1],
-  )
-  expect(agreement).toBeGreaterThanOrEqual(97)
+  const asked = idsIn(countPart)
+  expect(asked.length).toBeGreaterThan(0)
+  expect(asked.length).toBeLessThan(400)
+  // They stay on the site, with the POS name and its count.
+  expect(asked.filter((id) => !idsOnSite.has(id))).toEqual([])
+  const byId = new Map(allProducts.map((product) => [product.id, product]))
+  for (const id of asked) expect(byId.get(id).name, id).toMatch(/\d\s*\*/)
+})
+
+test('single pieces sold from a carton lose the carton count; the inner pack and cartons keep theirs', () => {
+  const byId = new Map(allProducts.map((product) => [product.id, product]))
+  const names = {
+    1040157: 'بيبسي علب 320 /315 مل', // "24 * 320 /315 مل" at 2.50
+    1040012: 'مياه صفاء مكة 600 مل', // "28 * 600 مل" at 1
+    1040014: 'مياه صفاء مكة 5 لتر', // "4 * 5 لتر" at 4
+    1030483: 'جبنة مثلثات البقرة الضاحكة 16قطع 240 جم', // "32 * 240 جم" at 9
+    1032814: 'حليب لونا مكثف محلى 2 * 395 جم', // "24 * 2 * 395 جم"
+    1080021: 'اندومي دجاج بلدي كرتون صغير 40*70 جم', // a carton, pickup only
+  }
+  for (const [id, name] of Object.entries(names)) {
+    expect(byId.get(id)?.name, id).toBe(name)
+  }
 })
 
 test('the 18 featured products are on the site, first in their categories, in two branches or more', () => {
