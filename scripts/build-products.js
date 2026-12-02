@@ -32,6 +32,7 @@ import {
 import {
   FAR,
   decideCount,
+  leansToOne,
   priceReadings,
   readCount,
   stripCount,
@@ -125,9 +126,10 @@ for (const product of candidates) {
       : displayName(product.posName, websiteNames[product.id])
     continue
   }
-  let { decision, reason, ask, count } = decideCount(product, usual)
+  let { decision, reason, ask, drop, count } = decideCount(product, usual)
   if (countAnswers.onePiece.includes(product.id)) {
     decision = 'strip'
+    drop = 1
     reason = 'family: one piece'
     ask = false
   }
@@ -138,7 +140,7 @@ for (const product of candidates) {
   }
   product.name =
     decision === 'strip'
-      ? stripCount(product.posName)
+      ? stripCount(product.posName, drop)
       : cleanName(product.posName)
   // The 22 Nov name, when it is this very name with better spaces and brackets ("رقم (2)").
   const websiteName = websiteNames[product.id]
@@ -316,6 +318,22 @@ for (const product of products) {
 
 // The carton counts the family should look at, for products on the site.
 const asked = products.filter((product) => askIds.has(product.id))
+// Important: the price is for the whole pack, or leans to one piece (the count shown may mislead
+// a customer). Optional: the rest, small packs where keeping the count is the safe default.
+function whyAsked(product) {
+  const { posName } = byId.get(product.id)
+  const { count, reason } = decideCount({ ...product, posName }, usual)
+  if (reason === 'price: whole') return 'whole'
+  return leansToOne(priceReadings({ ...product, posName }, count, usual))
+    ? 'leans'
+    : 'optional'
+}
+const askedImportant = asked.filter(
+  (product) => whyAsked(product) !== 'optional',
+)
+const askedOptional = asked.filter(
+  (product) => whyAsked(product) === 'optional',
+)
 function perUnit(price, kind) {
   if (price === undefined) return ''
   const shown = kind === 'g' || kind === 'ml' ? price * 100 : price
@@ -328,12 +346,15 @@ function countTable(list) {
     .map((product) => ({ product, ...byId.get(product.id) }))
     .sort((a, b) => a.product.name.localeCompare(b.product.name, 'ar'))
     .map(({ product, posName }) => {
-      const { count, reason } = decideCount({ ...product, posName }, usual)
+      const { count } = decideCount({ ...product, posName }, usual)
       const readings = priceReadings({ ...product, posName }, count, usual)
+      const asking = whyAsked(product)
       const why =
-        reason === 'price: whole'
+        asking === 'whole'
           ? `the price looks like the whole pack${product.pickupOnly ? ' (pickup only for now)' : ''}`
-          : 'the price does not tell'
+          : asking === 'leans'
+            ? 'the price leans to one piece, but the name shows the count'
+            : 'the price does not tell'
       const onePiece = [
         `"${markdownText(stripCount(posName))}"`,
         perUnit(readings?.forOne, count.kind),
@@ -359,13 +380,23 @@ writeFileSync(
 
 All prices are from the branch files in \`data-source/branches/\` and already include 15% VAT.
 
-## 1. Carton counts to decide: ${asked.length} products
+## 1. Carton counts to decide: ${asked.length} products (${askedImportant.length} important, ${askedOptional.length} optional)
 
 The POS often puts the carton count before the size: "بيبسي علب 24 * 320 مل" at 2.50 SAR is one can from a carton of 24. The rule in \`scripts/lib/cartonCounts.js\` dropped the count from ${stripped} names and kept it in ${kept} (cartons and packs that are pickup only stay as they were).
 
 These keep the count for now, with the POS name. Either the price looks like the whole pack (at least ${FAR} times the usual price of products of that size in the category; with a count of 12 or more the product is pickup only until the family answers), or it is a small pack (5 or fewer) whose price does not tell. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in \`data/checked-carton-counts.json\` and runs \`npm run products\`.
 
-${countTable(asked)}
+### Important: ${askedImportant.length}
+
+The price looks like the whole pack, or leans to one piece while the name shows the count. A wrong name here can mislead a customer.
+
+${countTable(askedImportant)}
+
+### Optional: ${askedOptional.length}
+
+Small packs the price cannot decide. Keeping the count is the safe default, so these can wait.
+
+${countTable(askedOptional)}
 
 ## 2. Hidden until the family checks them: ${flaggedIds.size} products
 
@@ -415,7 +446,7 @@ console.log(
   }`,
 )
 console.log(
-  `Carton counts: ${stripped} names without the count, ${kept} with it, ${asked.length} for the family. Why:`,
+  `Carton counts: ${stripped} names without the count, ${kept} with it, ${asked.length} for the family (${askedImportant.length} important, ${askedOptional.length} optional). Why:`,
   countReasons,
 )
 console.log(
