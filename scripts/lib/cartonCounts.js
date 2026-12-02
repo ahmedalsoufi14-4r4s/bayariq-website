@@ -2,7 +2,8 @@
 // before the size: "بيبسي علب 24 * 320 مل" at 2.50 SAR is one can, sold from a carton of 24. A
 // customer reads "24 * 320 مل" as the whole carton, so the count leaves the name, by this rule:
 // 1. Three or more factors ("24 * 2 * 395 جم"): only the first one goes ("2 * 395 جم", the pack
-//    a customer buys).
+//    a customer buys), unless the price fits a single piece clearly better than the inner pack
+//    ("12 * 24 * 25 جم" at 1.50 SAR is one 25 g roll): then only the last size stays ("25 جم").
 // 2. Two factors with a count of 6 or more ("24 * 320 مل"): the count goes. A count of 1 says
 //    nothing and goes too.
 // 3. Two factors with a count of 5 or less ("3 * 180 جم"): often a pack sold as one. The count
@@ -157,6 +158,7 @@ export function readCount(posName) {
       count: numbers[0],
       factors: numbers.length,
       inner,
+      numbers,
       size: inner * unit.size,
       kind: unit.kind,
       unitWord,
@@ -175,13 +177,17 @@ export function readCount(posName) {
   )
 }
 
-// The name without its carton count: "مياه 24 * 330 مل" -> "مياه 330 مل". Only the first number
-// goes; the inner pack stays ("مناديل 6 * 4 * 130 منديل" -> "مناديل 4 * 130 منديل").
-export function stripCount(posName) {
+// The name without its carton count: "مياه 24 * 330 مل" -> "مياه 330 مل". By default only the
+// first number goes; the inner pack stays ("مناديل 6 * 4 * 130 منديل" -> "مناديل 4 * 130 منديل").
+// With drop = 2 the numbers go until one is left ("12 * 24 * 25 جم" -> "25 جم").
+export function stripCount(posName, drop = 1) {
   const name = cleanName(posName)
   const count = readCount(name)
   if (!count) return name
-  const kept = count.text.replace(/^\d+\s*[*×]\s*/, '')
+  const kept = count.text.replace(
+    new RegExp(String.raw`^(?:\d+(?:\.\d+)?\s*[*×]\s*){${drop}}`),
+    '',
+  )
   return cleanName(
     name.slice(0, count.index) +
       kept +
@@ -258,16 +264,17 @@ export function usualPrice(usual, { category, kind, word, size }) {
 // The price per gram, milliliter or piece if the price is for one piece (forOne) and if it is for
 // the whole count (forWhole), and the usual price of that size. null when there is no unit or
 // no usual price.
-export function priceReadings(product, count, usual) {
-  if (count.kind === 'none' || !count.size) return null
+// size is what one piece holds; it is the whole inner pack unless a smaller one is asked for.
+export function priceReadings(product, count, usual, size = count.size) {
+  if (count.kind === 'none' || !size) return null
   const usualOne = usualPrice(usual, {
     category: product.category,
     kind: count.kind,
     word: firstWord(product.posName),
-    size: count.size,
+    size,
   })
   if (usualOne === undefined) return null
-  const forOne = lowestPrice(product) / count.size
+  const forOne = lowestPrice(product) / size
   return { forOne, forWhole: forOne / count.count, usual: usualOne }
 }
 
@@ -277,6 +284,8 @@ export const FAR = 10
 // than the other is at least twice as near.
 const NEAR = 0.5
 const CLEARLY = 2
+// A single piece fits the usual price when it is within this many times it, up or down.
+const FITS = 3
 
 // What the price says: 'whole' (it only makes sense for the whole pack: far above the usual
 // price for one piece, and near it or above it for the whole pack), 'one' (clearly nearer the
@@ -292,10 +301,40 @@ export function priceSays(readings) {
   return 'unsure'
 }
 
+// Whether the price fits a single piece (the last number alone: "25 جم") clearly better than
+// the inner pack ("24 * 25 جم"). The count has three or more factors.
+export function fitsSinglePiece(product, count, usual) {
+  const unitSize = count.size / count.inner
+  const single = priceReadings(
+    product,
+    count,
+    usual,
+    count.numbers.at(-1) * unitSize,
+  )
+  const pack = priceReadings(product, count, usual)
+  if (!single || !pack) return false
+  const away = (readings) =>
+    Math.abs(Math.log(readings.forOne / readings.usual))
+  // It has to fit: within FITS times the usual price, and clearly nearer than the inner pack.
+  return (
+    away(single) <= Math.log(FITS) &&
+    away(single) + Math.log(CLEARLY) <= away(pack)
+  )
+}
+
+// Whether the price leans to one piece: nearer the usual price for one piece than for the
+// whole pack. A name that keeps the count of such a product may mislead.
+export function leansToOne(readings) {
+  if (!readings) return false
+  const away = (price) => Math.abs(Math.log(price / readings.usual))
+  return away(readings.forOne) < away(readings.forWhole)
+}
+
 // The decision for a name with a carton count. product is { posName, category, prices }, usual
 // comes from usualPrices. Gives null without a count, else { decision: 'strip' | 'keep',
 // reason, count } and, when the family should look at it, ask: true. The reasons:
 //   'three+'       three factors or more: the first one goes
+//   'three+: single' three factors or more, and the price fits one piece: only the last size stays
 //   'six+'         a count of 6 or more goes
 //   'one'          a count of 1 says nothing and goes
 //   'price: one'   a small count whose price is for one piece goes
@@ -330,7 +369,17 @@ export function decideCount(product, usual) {
   if (says === 'whole' && count.count > 1) {
     return { decision: 'keep', reason: 'price: whole', ask: true, count }
   }
-  if (count.factors >= 3) return { decision: 'strip', reason: 'three+', count }
+  if (count.factors >= 3) {
+    // "numbers.slice(1)" is the inner pack; the price may fit its last number alone better.
+    return fitsSinglePiece(product, count, usual)
+      ? {
+          decision: 'strip',
+          reason: 'three+: single',
+          drop: count.factors - 1,
+          count,
+        }
+      : { decision: 'strip', reason: 'three+', drop: 1, count }
+  }
   if (count.count >= 6) return { decision: 'strip', reason: 'six+', count }
   if (count.count === 1) return { decision: 'strip', reason: 'one', count }
   if (says === 'one') return { decision: 'strip', reason: 'price: one', count }

@@ -87,6 +87,14 @@ describe('stripCount', () => {
   })
 })
 
+describe('stripCount with drop', () => {
+  it('drops more than one number', () => {
+    expect(stripCount('هاريبو روليت 12 * 24 * 25 جم', 2)).toBe(
+      'هاريبو روليت 25 جم',
+    )
+  })
+})
+
 describe('the usual price', () => {
   it('reads the size of names without a count', () => {
     expect(readSize('سكر 5 كجم')).toEqual({ kind: 'g', size: 5000 })
@@ -135,6 +143,29 @@ describe('decideCount', () => {
     expect(
       shownName('حليب لونا مكثف محلى 24 * 2 * 395 جم', 13.95, 'dairy'),
     ).toBe('حليب لونا مكثف محلى 2 * 395 جم')
+  })
+
+  it('drops down to one piece when the price fits it, for three factors', () => {
+    const sweets = (posName, price) => product(posName, price, 'sweets')
+    const candy = usualPrices(
+      ['أ', 'ب', 'ج', 'د', 'هـ', 'و'].map((brand) =>
+        sweets(`حلوى ${brand} 25 جم`, 1.5),
+      ),
+    )
+    const shown = (posName, price) => {
+      const { decision, drop } = decideCount(sweets(posName, price), candy)
+      return decision === 'strip' ? stripCount(posName, drop) : posName
+    }
+    // 1.50 SAR is one 25 g roll, not 24.
+    expect(shown('حلوى روليت 12 * 24 * 25 جم', 1.5)).toBe('حلوى روليت 25 جم')
+    // 36 SAR is the pack of 24 rolls: the inner pack stays.
+    expect(shown('حلوى روليت 12 * 24 * 25 جم', 36)).toBe(
+      'حلوى روليت 24 * 25 جم',
+    )
+    // No usual price to compare with: the inner pack stays.
+    expect(shownName('مناديل فاين 6 * 4 * 130 منديل', 12, 'paper')).toBe(
+      'مناديل فاين 4 * 130 منديل',
+    )
   })
 
   it('keeps the count of promo packs and of names with كرتون', () => {

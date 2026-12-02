@@ -96,7 +96,11 @@ describe('the product files', () => {
       }
       return (
         spacing(product.name) !== spacing(posName) &&
-        spacing(product.name) !== spacing(stripCount(posName))
+        // Three factors or more can also drop down to one piece ("12 * 24 * 25 جم" -> "25 جم").
+        ![1, 2, 3, 4].some(
+          (drop) =>
+            spacing(product.name) === spacing(stripCount(posName, drop)),
+        )
       )
     })
     expect(otherNames).toEqual([])
@@ -104,8 +108,8 @@ describe('the product files', () => {
     expect(byId.get('1030021').name).toBe('حليب نيدو بودرة 1800 جم')
     expect(posNames.get('0052272')).toBe('مكرونة رجوة خواتم صغيرة 20*400 جم')
     expect(byId.get('0052272').name).toBe('مكرونة رجوة خواتم صغيرة 400 جم')
-    // Three factors: the inner pack stays.
-    expect(byId.get('0047504').name).toBe('هاريبو روليت 24 * 25 جم')
+    // Three factors: the inner pack stays unless the price fits one piece (1.50 SAR is one 25 g roll).
+    expect(byId.get('0047504').name).toBe('هاريبو روليت 25 جم')
   })
 
   it('never drop the count of a name that says كرتون', () => {
