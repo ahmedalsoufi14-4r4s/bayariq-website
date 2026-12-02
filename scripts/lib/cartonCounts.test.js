@@ -1,13 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  checkCountRule,
-  countFeatures,
-  countLabel,
   decideCount,
-  learnCountRule,
+  priceSays,
   readCount,
   readSize,
   stripCount,
+  usualPrice,
   usualPrices,
 } from './cartonCounts.js'
 
@@ -18,126 +16,196 @@ const product = (posName, price, category = 'beverages') => ({
   prices: { 'kilo-14': price },
 })
 
+// The usual prices of a small shop: water, cans, cheese, labneh and juice without counts.
+const usual = usualPrices([
+  ...['صحة', 'نوفا', 'تانيا', 'بيرين', 'هنا'].map((brand) =>
+    product(`مياه ${brand} 600 مل`, 1),
+  ),
+  ...['كوكا', 'ميرندا', 'سفن', 'شاني', 'ديو'].map((brand) =>
+    product(`مشروب ${brand} 320 مل`, 2.5),
+  ),
+  ...['المراعي', 'نادك', 'الصافي', 'السعودية', 'بوك'].map((brand) =>
+    product(`جبنة ${brand} 240 جم`, 9, 'dairy'),
+  ),
+  ...['المراعي', 'نادك', 'الصافي', 'السعودية', 'بوك'].map((brand) =>
+    product(`لبنة ${brand} 180 جم`, 4.5, 'dairy'),
+  ),
+])
+
+// The name the site shows, by decideCount and stripCount.
+function shownName(posName, price, category) {
+  const { decision } = decideCount(product(posName, price, category), usual)
+  return decision === 'strip' ? stripCount(posName) : posName
+}
+
 describe('readCount', () => {
-  it('reads the leading count, the size of one piece and what follows it', () => {
+  it('reads the count, the size of one piece and its unit', () => {
     expect(readCount('مياه نوفا 24 * 330 مل')).toMatchObject({
       count: 24,
       factors: 2,
       size: 330,
       kind: 'ml',
-      unitWord: 'مل',
-      wordsAfter: 0,
       text: '24 * 330',
     })
     expect(readCount('عصير راني 12*1 لتر بلاستيك')).toMatchObject({
       count: 12,
       size: 1000,
       kind: 'ml',
-      wordsAfter: 1,
     })
-    expect(readCount('شاي ربيع 12 * 100 خيط')).toMatchObject({
-      kind: 'piece',
-      size: 100,
+    // One tea box holds 100 bags of 1.5 g.
+    expect(readCount('شاي ليبتون 12 * 100 * 1.5 جم')).toMatchObject({
+      factors: 3,
+      size: 150,
     })
-    expect(readCount('بسكويت 12 * 24 * 28 جم').factors).toBe(3)
+    expect(readCount('شاي ربيع 12 * 100 خيط').kind).toBe('piece')
+    // Tatweel, a second size after a slash, and a dot before the unit.
+    expect(readCount('حليب 24 * 200 مـــل').unitWord).toBe('مل')
+    expect(readCount('بيبسي علب 24 * 320 /315 مل').kind).toBe('ml')
+    expect(readCount('ايسكريم 24 *53.جم').kind).toBe('g')
+    expect(readCount('سكر الاسرة 5 كجم')).toBe(null)
   })
 
-  it('reads names with tatweel, and gives null without a count', () => {
-    expect(readCount('حليب 24 * 200 مـــل').unitWord).toBe('مل')
-    expect(readCount('سكر الاسرة 5 كجم')).toBe(null)
+  it('takes the count with a unit, outside brackets, when there are several', () => {
+    expect(readCount('بطاطس مقلية ( 9 * 9 ) 10 * 1 كجم').text).toBe('10 * 1')
+    expect(readCount('لب مانجو (4*250جم) 16 * 1 كجم').text).toBe('16 * 1')
+  })
+
+  it('never reads sizes or model numbers as a count', () => {
+    expect(readCount('سفرة الباشا 100 * 110 سم')).toBe(null)
+    expect(readCount('قفل رقم 266 * 63 مل')).toBe(null)
+    expect(readCount('دبابيس روكو مقاس 6*26')).toBe(null)
   })
 })
 
 describe('stripCount', () => {
-  it('removes only the leading count', () => {
+  it('removes only the first number of the count', () => {
     expect(stripCount('مياه نوفا 24 * 330 مل')).toBe('مياه نوفا 330 مل')
-    expect(stripCount('مناديل فاين 6 * 4 * 130 منديل')).toBe(
-      'مناديل فاين 4 * 130 منديل',
+    expect(stripCount('حليب لونا مكثف محلى 24 * 2 * 395 جم')).toBe(
+      'حليب لونا مكثف محلى 2 * 395 جم',
     )
     expect(stripCount('سكر 5 كجم')).toBe('سكر 5 كجم')
   })
 })
 
-describe('countLabel', () => {
-  it('tells whether the 22 Nov name dropped the count, kept it, or is something else', () => {
-    const posName = 'مياه نوفا 24 * 330 مل'
-    expect(countLabel(posName, 'مياه نوفا 330 مل')).toBe('strip')
-    expect(countLabel(posName, 'مياه نوفا 24*330 مل')).toBe('keep')
-    expect(countLabel(posName, 'مياه نوفا صغير')).toBe(null)
-    expect(countLabel(posName, undefined)).toBe(null)
-    expect(countLabel('سكر 5 كجم', 'سكر 5 كجم')).toBe(null)
-  })
-})
-
-describe('the price under both readings', () => {
+describe('the usual price', () => {
   it('reads the size of names without a count', () => {
     expect(readSize('سكر 5 كجم')).toEqual({ kind: 'g', size: 5000 })
     expect(readSize('مياه 24 * 330 مل')).toBe(null)
   })
 
-  it('says which reading gives a usual price for the category', () => {
-    // Water in this category costs 0.5 SAR for 330 ml.
-    const plain = ['صحة', 'نوفا', 'تانيا', 'بيرين', 'هنا'].map((brand) =>
-      product(`مياه ${brand} 330 مل`, 0.5),
+  it('is the median of products of a similar size, else of smaller ones', () => {
+    const water = { category: 'beverages', kind: 'ml', word: 'مياه' }
+    expect(usualPrice(usual, { ...water, size: 500 })).toBeCloseTo(1 / 600)
+    // No 5 L water of a similar size: the smaller water bottles.
+    expect(usualPrice(usual, { ...water, size: 5000 })).toBeCloseTo(1 / 600)
+    expect(usualPrice(usual, { ...water, size: 5000, category: 'toys' })).toBe(
+      undefined,
     )
-    const usual = usualPrices(plain)
-    expect(usual.get('beverages ml')).toBeCloseTo(0.5 / 330)
-    expect(countFeatures(product('مياه 24 * 330 مل', 0.5), usual).price).toBe(
-      'one',
-    )
-    expect(countFeatures(product('مياه 24 * 330 مل', 12), usual).price).toBe(
-      'whole',
-    )
-    expect(
-      countFeatures(product('مياه 24 * 330 مل', 12, 'toys'), usual).price,
-    ).toBe('unknown')
+  })
+
+  it('says whether a price is for one piece or the whole pack', () => {
+    const readings = (forOne, count) => ({
+      forOne,
+      forWhole: forOne / count,
+      usual: 1,
+    })
+    expect(priceSays(readings(1, 24))).toBe('one')
+    expect(priceSays(readings(24, 24))).toBe('whole')
+    // Five times the usual price could be a dear brand: not far enough to tell.
+    expect(priceSays(readings(5, 6))).toBe('unsure')
+    expect(priceSays(readings(1.3, 2))).toBe('unsure')
+    expect(priceSays(null)).toBe('unsure')
   })
 })
 
-describe('the classifier', () => {
-  const usual = new Map()
-  const example = (id, posName, label) => ({
-    id,
-    label,
-    features: countFeatures(product(posName, 1), usual),
-  })
-  // Water of 24 is always stripped; packs of 4 are always kept; 12 * ... حبة is mixed.
-  const examples = [
-    ...['10', '11', '12', '13', '14', '15'].map((id) =>
-      example(id, 'مياه صحة 24 * 330 مل', 'strip'),
-    ),
-    ...['20', '21', '22', '23', '24', '25'].map((id) =>
-      example(id, 'بسكويت ماري 4 * 93 جم', 'keep'),
-    ),
-    ...['30', '31', '32', '33', '34', '35'].map((id, index) =>
-      example(id, 'قفاز طبي 12 * 70 حبة', index % 2 ? 'strip' : 'keep'),
-    ),
-  ]
-  const guess = learnCountRule(examples)
-  const decide = (posName) =>
-    decideCount(guess(countFeatures(product(posName, 1), usual)))
-
-  it('follows what the most alike 22 Nov names did', () => {
-    expect(decide('مياه صحة 24 * 330 مل')).toBe('strip')
-    expect(decide('بسكويت جديد 4 * 93 جم')).toBe('keep')
+describe('decideCount', () => {
+  it('drops the count of single pieces sold from a carton', () => {
+    expect(shownName('مياه صفاء مكة 28 * 600 مل', 1)).toBe(
+      'مياه صفاء مكة 600 مل',
+    )
+    expect(shownName('بيبسي علب 24 * 320 مل', 2.5)).toBe('بيبسي علب 320 مل')
+    expect(
+      shownName('جبنة مثلثات البقرة الضاحكة 32 * 240 جم', 9, 'dairy'),
+    ).toBe('جبنة مثلثات البقرة الضاحكة 240 جم')
+    // A small count: the price of one 5 L bottle.
+    expect(shownName('مياه صفاء مكة 4 * 5 لتر', 4)).toBe('مياه صفاء مكة 5 لتر')
   })
 
-  it('is not sure when the alike names disagree or when there are too few', () => {
-    expect(decide('قفاز جديد 12 * 70 حبة')).toBe(null)
-    expect(decideCount({ strip: 0, keep: 0 })).toBe(null)
-    expect(decideCount({ strip: 17, keep: 3 })).toBe('strip')
-    expect(decideCount({ strip: 16, keep: 4 })).toBe(null)
+  it('keeps the inner pack of three factors', () => {
+    expect(
+      shownName('حليب لونا مكثف محلى 24 * 2 * 395 جم', 13.95, 'dairy'),
+    ).toBe('حليب لونا مكثف محلى 2 * 395 جم')
   })
 
-  it('groups the counts with few examples', () => {
-    // 4 has six examples, 3 none: "3 * 93 جم" falls back to the 2-factor names, which disagree.
-    expect(decide('بسكويت 3 * 93 جم')).toBe(null)
+  it('keeps the count of promo packs and of names with كرتون', () => {
+    expect(
+      decideCount(product('لبنة المراعي عرض 3 * 180 جم', 12, 'dairy'), usual),
+    ).toMatchObject({
+      decision: 'keep',
+      reason: 'promo',
+    })
+    expect(
+      decideCount(product('جبنة كيري 2 + 1 * 150 جم', 12, 'dairy'), usual),
+    ).toMatchObject({
+      decision: 'keep',
+      reason: 'promo',
+    })
+    expect(
+      decideCount(
+        product('اندومي دجاج كرتون صغير 40*70 جم', 48, 'canned'),
+        usual,
+      ),
+    ).toMatchObject({ decision: 'keep', reason: 'the word كرتون' })
   })
 
-  it('is checked on examples it has not learned from', () => {
-    const check = checkCountRule(examples, (id) => id.endsWith('5'))
-    expect(check.heldOut).toBe(3)
-    // The held-out water and biscuits are decided and agree; the gloves are not decided.
-    expect(check).toMatchObject({ decided: 2, agreed: 2, agreement: 1 })
+  it('asks the family about a small pack the price cannot decide', () => {
+    // 3 labneh of 180 g at 13.50: 3 times the usual price for one, the usual price for three.
+    expect(
+      decideCount(
+        product('لبنة المراعي فاخر 3 * 180 جم', 13.5, 'dairy'),
+        usual,
+      ),
+    ).toMatchObject({
+      decision: 'keep',
+      reason: 'unsure',
+      ask: true,
+    })
+  })
+
+  it('keeps the count, and asks, when the price is for the whole carton', () => {
+    expect(
+      decideCount(product('مشروب كوكا 24 * 320 مل', 60), usual),
+    ).toMatchObject({
+      decision: 'keep',
+      reason: 'price: whole',
+      ask: true,
+    })
+  })
+
+  it('keeps numbers with no unit, except a size of 100 or more in food and drink', () => {
+    expect(shownName('قدر المنيوم مصري 8*3', 10, 'housewares')).toBe(
+      'قدر المنيوم مصري 8*3',
+    )
+    expect(shownName('عصير صن بلس نكتار تفاح 27 * 200', 1)).toBe(
+      'عصير صن بلس نكتار تفاح 200',
+    )
+    expect(shownName('منشفة باكستاني 90 * 180', 18, 'clothing')).toBe(
+      'منشفة باكستاني 90 * 180',
+    )
+    expect(shownName('دجاج رضوى ثنائي 600*2', 24, 'frozen')).toBe(
+      'دجاج رضوى ثنائي 600*2',
+    )
+  })
+
+  it('never touches sizes, piece counts or model numbers', () => {
+    expect(decideCount(product('سفرة 100 * 110 سم', 5, 'paper'), usual)).toBe(
+      null,
+    )
+    expect(decideCount(product('جبنة مثلثات 16 قطعة', 9, 'dairy'), usual)).toBe(
+      null,
+    )
+    expect(
+      decideCount(product('قفل رقم 231 * 63 مل', 5, 'electrical'), usual),
+    ).toBe(null)
   })
 })
