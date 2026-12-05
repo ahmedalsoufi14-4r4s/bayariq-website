@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "build:e2e": "vite build --mode e2e --outDir dist-e2e",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write .",
@@ -13,7 +14,8 @@
     "test": "vitest run",
     "check": "playwright test",
     "images": "node scripts/make-images.js",
-    "products": "node scripts/build-products.js"
+    "products": "node scripts/build-products.js",
+    "sync-products": "node scripts/sync-products.js"
   },
   "dependencies": {
     "react": "^19.3.1",

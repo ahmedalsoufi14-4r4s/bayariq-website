@@ -1,0 +1,28 @@
+# Uploads the products and branch prices in public/data/ to Supabase (npm run sync-products),
+# the same as running it on Ahmed's computer. It never runs by itself: Actions tab > "Sync products
+# to Supabase" > Run workflow. It needs the repository secret SUPABASE_SECRET_KEY (Settings >
+# Secrets and variables > Actions > Secrets). GitHub keeps that secret hidden, even in the logs.
+# Afterwards, run `npm run sync-products -- --check` locally, or commit data/product-sync.json
+# from a local sync, so the build knows the database is up to date.
+name: Sync products to Supabase
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - run: npm run sync-products
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}

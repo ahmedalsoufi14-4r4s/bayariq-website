@@ -13,7 +13,9 @@ const PLAYWRIGHT_DEFAULT_WORKERS = Math.max(
 )
 
 // Browser checks run in Chromium against a fresh production build served by `vite preview`.
-// Port 4173 keeps them away from the dev server on port 5173.
+// Port 4173 keeps them away from the dev server on port 5173. The build is the e2e one: in its
+// own folder (dist-e2e/) and with the in-memory backend (.env.e2e), so tests never write orders
+// into the real database and the deploy builds the real site separately.
 export default defineConfig({
   testDir: './e2e',
   reporter: 'list',
@@ -46,7 +48,8 @@ export default defineConfig({
     },
   },
   webServer: {
-    command: 'npm run build && npm run preview -- --port 4173 --strictPort',
+    command:
+      'npm run build:e2e && npm run preview -- --outDir dist-e2e --port 4173 --strictPort',
     url: SITE_URL,
     reuseExistingServer: false,
   },

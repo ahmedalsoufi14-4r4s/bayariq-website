@@ -55,6 +55,7 @@
   "branches": [
     {
       "id": "al-mahamid",
+      "orderCode": "MH",
       "active": true,
       "name_ar": "أسواق بيارق الخير الاقتصادية",
       "name_en": "Aswaq Bayariq Al Khair",
@@ -83,6 +84,7 @@
     },
     {
       "id": "kilo-14",
+      "orderCode": "K14",
       "active": true,
       "name_ar": "أسواق بيارق الخير الاقتصادية",
       "name_en": "Aswaq Bayariq Al Khair",
@@ -119,6 +121,7 @@
     },
     {
       "id": "al-hamdaniyah",
+      "orderCode": "HD",
       "active": true,
       "name_ar": "أسواق بيارق الخير الاقتصادية",
       "name_en": "Aswaq Bayariq Al Khair",
@@ -147,6 +150,7 @@
     },
     {
       "id": "al-harazat",
+      "orderCode": "HZ",
       "active": true,
       "name_ar": "أسواق بيارق التوفيق التجارية",
       "name_en": "Aswaq Bayariq Al Tawfiq",

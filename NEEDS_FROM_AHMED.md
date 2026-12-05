@@ -19,6 +19,16 @@ Everything else is on the site. Until an item below is filled in, the site hides
 - **Permission from Rabea Tea and Abu Kass** (Family, only if the store photos don't work out): their own photos of شاي ربيع إكسبرس (25 خيط, id 1090535, [page](https://rabea.com/product/rabea-express-tea/)) and رز ابو كاس مزة 5 كيلو (id 1090253, [page](https://www.abukass.com/en/product/20237/abu-kass-mazza)) are all rights reserved. No usable open photo of these exact products exists (see `photo-check.md`, "The last search").
 - **Permission from other suppliers** (Family): Almarai, Puck, Tide (P&G) and Fine forbid using their website photos without written permission, so none are used. Two Almarai packshots that someone had uploaded to Open Food Facts were taken out too.
 
+## Control panel (Supabase)
+
+Each step is explained in `docs/admin-setup.md`. Until they are done the site works as before (WhatsApp orders, static settings) and nothing is saved.
+
+- **Turn off public sign-up** (Ahmed, dashboard): Authentication → Sign In / Providers → "Allow new users to sign up" off.
+- **Create the database** (Ahmed, terminal): `npx supabase login`, `npx supabase link --project-ref umvrwruvwmznbfwejjws` (asks for the database password), `npx supabase db push`.
+- **Upload the products** (Ahmed, terminal): paste the secret key (`sb_secret_…`) after `SUPABASE_SECRET_KEY=` in `.env.secret`, run `npm run sync-products`, then commit `data/product-sync.json` (or ask Claude to). Again after every `npm run products`, or the build stops.
+- **Make yourself the first owner** (Ahmed, dashboard): add your user (Auto Confirm), then the one SQL line in `docs/admin-setup.md` with your email.
+- **GitHub Actions variables** (Ahmed, GitHub): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Settings → Secrets and variables → Actions → Variables (values in `docs/admin-setup.md`). The GitHub CLI (`gh`) is not installed here, so Claude could not set them.
+
 ## Store details
 
 - **The company's English name** (Family): exactly as on the commercial registration, if it has one → `company_en` in `src/data/store.json`. The English footer shows "Bayariq Al Tawfiq Trading Company" for now, a translation of شركة بيارق التوفيق التجارية.

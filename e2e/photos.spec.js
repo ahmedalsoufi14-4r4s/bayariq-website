@@ -1,6 +1,6 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
-import { nameKey } from '../scripts/lib/branchItems.js'
+import { nameKey } from '../scripts/sources/stock-report/branchItems.js'
 import { categoryHash } from '../src/lib/routes.js'
 import {
   categories,
