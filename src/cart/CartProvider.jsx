@@ -131,9 +131,9 @@ function CartProvider({ children }) {
     setAnnouncement(t.cart.cleared)
   }
 
-  // Called when an order is sent: it becomes "your last order", so it can be ordered again.
-  // It stays in this browser only, like the cart.
-  function saveLastOrder() {
+  // Called when an order is sent: it becomes "your last order", so it can be ordered again (it
+  // stays in this browser only, like the cart), and the cart starts empty for the next one.
+  function finishOrder() {
     // The en-CA way of writing a date is YYYY-MM-DD, in the visitor's own time zone.
     const order = { ...cart, sentOn: new Date().toLocaleDateString('en-CA') }
     setLastOrder(order)
@@ -142,6 +142,7 @@ function CartProvider({ children }) {
     } catch {
       // Storage is blocked: the order just cannot be repeated next time.
     }
+    setCart(EMPTY_CART)
   }
 
   // "Order your last order again": its products join the cart (quantities add up), and its
@@ -175,7 +176,7 @@ function CartProvider({ children }) {
     setExtraItems,
     clear,
     lastOrder,
-    saveLastOrder,
+    finishOrder,
     reorder,
     announcement,
   }

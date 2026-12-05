@@ -61,6 +61,30 @@ Both are public by design (Row Level Security decides what that key may do), whi
 
 Optional: to run the upload from GitHub instead of your computer (Actions tab → **Sync products to Supabase** → Run workflow), add the secret key under the **Secrets** tab as `SUPABASE_SECRET_KEY`.
 
+## 6. Password reset links come back to the panel (dashboard, once)
+
+Supabase dashboard → **Authentication** → **URL Configuration**:
+
+- **Site URL**: `https://ahmedalsoufi14-4r4s.github.io/bayariq-website/admin.html`
+- **Redirect URLs** → **Add URL**, twice: the same address, and `http://localhost:5173/bayariq-website/admin.html` (the panel on your computer, with `npm run dev`).
+
+"Forgot password" in the panel sends a link to that page, where the person chooses a new password. Supabase only sends people back to addresses on this list.
+
+## 7. Add a branch manager (dashboard, until the users screen in Stage F)
+
+1. **Authentication** → **Users** → **Add user** → **Create new user**: their email and a temporary password, tick **Auto Confirm User**. Give them the password in person; they can change it with "forgot password".
+2. **SQL Editor**, with their email, name and branch (`al-mahamid`, `kilo-14`, `al-hamdaniyah` or `al-harazat`):
+   ```sql
+   insert into public.staff (user_id, role, branch_id, display_name)
+   select id, 'manager', 'al-mahamid', 'NAME' from auth.users where email = 'THEIR-EMAIL';
+   ```
+
+A manager sees only their branch's orders. To stop someone: `update public.staff set active = false where user_id = (select id from auth.users where email = 'THEIR-EMAIL');`
+
+## The panel
+
+`https://ahmedalsoufi14-4r4s.github.io/bayariq-website/admin.html` (on your computer: `http://localhost:5173/bayariq-website/admin.html`). No page of the shop links to it, and search engines are told not to list it. Keep it open on the branch's computer or phone: new orders appear by themselves, with a short sound (allowed by the browser after the first click on the page).
+
 ## Check the database without Supabase (optional)
 
 `supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 104 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:

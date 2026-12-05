@@ -20,7 +20,8 @@ function getSavedLanguage() {
 
 // title names this page's browser tab title in "meta" (ar.json, en.json). The shop leaves it
 // out: each of its pages sets its own title (usePageTitle.js).
-function LanguageProvider({ children, title = null }) {
+// texts replaces ar.json and en.json: the control panel (src/admin.jsx) adds its own texts.
+function LanguageProvider({ children, title = null, texts = translations }) {
   const [language, setLanguage] = useState(getSavedLanguage)
 
   // Runs before the browser paints, so the page never flashes in the wrong direction.
@@ -28,13 +29,13 @@ function LanguageProvider({ children, title = null }) {
     document.documentElement.lang = language
     document.documentElement.dir = language === 'ar' ? 'rtl' : 'ltr'
     // The browser tab title follows the language too. The HTML files start with the Arabic one.
-    if (title) document.title = translations[language].meta[title]
+    if (title) document.title = texts[language].meta[title]
     try {
       localStorage.setItem(STORAGE_KEY, language)
     } catch {
       // Storage is blocked: the site still works, the choice is just not remembered.
     }
-  }, [language, title])
+  }, [language, title, texts])
 
   function toggleLanguage() {
     setLanguage((current) => (current === 'ar' ? 'en' : 'ar'))
@@ -48,7 +49,7 @@ function LanguageProvider({ children, title = null }) {
 
   const value = {
     language,
-    t: translations[language],
+    t: texts[language],
     toggleLanguage,
     localize,
   }

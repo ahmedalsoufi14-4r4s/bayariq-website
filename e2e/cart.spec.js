@@ -156,6 +156,9 @@ for (const language of ['ar', 'en']) {
       const form = orderForm(page, language)
       await expect(form).toContainText(label)
       await form.getByLabel(text.order.name, { exact: true }).fill('أحمد')
+      await form
+        .getByLabel(text.order.phone, { exact: true })
+        .fill('0551234567')
       await form.getByRole('radio', { name: text.payment.card }).check()
 
       const whatsAppPage = context.waitForEvent('page')
@@ -205,6 +208,7 @@ test('payment is asked for: cash or card, and for cash only the notes above the 
   await openSite(page, 'ar', './#/cart')
   const form = orderForm(page)
   await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
+  await form.getByLabel(t.order.phone, { exact: true }).fill('0551234567')
 
   // Without a payment method the order is not sent.
   const cash = form.getByRole('radio', { name: t.payment.cash })
@@ -260,6 +264,7 @@ test('a cash order of the exact amount says so in the message, and card needs no
   const en = texts.en
   const form = orderForm(page, 'en')
   await form.getByLabel(en.order.name, { exact: true }).fill('Ahmed')
+  await form.getByLabel(en.order.phone, { exact: true }).fill('0551234567')
   await form.getByRole('radio', { name: en.payment.cash }).check()
   const change = form.getByRole('group', { name: en.payment.change })
   await expect(change.getByRole('radio')).toHaveCount(1)

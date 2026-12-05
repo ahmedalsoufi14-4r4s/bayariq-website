@@ -296,7 +296,7 @@
       "located": "Your location was found.",
       "forgetLocation": "Remove my location",
       "locationFailed": "Your location could not be found. You can order without it.",
-      "privacy": "We only use your location to measure the distance and to add its link to the WhatsApp message. We do not save it."
+      "privacy": "We use your location to measure the distance; its link is saved with your order and added to the WhatsApp message, so the branch can reach you."
     },
     "message": {
       "greeting": "Hello, I would like to order:",
@@ -322,14 +322,53 @@
       "card": "card",
       "cashExact": "cash, exact amount",
       "cashChange": "cash, needs change for {note} SAR",
-      "vatIncluded": "(15% VAT included)"
+      "vatIncluded": "(15% VAT included)",
+      "orderNumber": "Order number:",
+      "phone": "Mobile:"
     },
     "belowMinimumHint": "Your order is below the delivery minimum. Add products, or choose pickup at the branch.",
     "noBranch": "No branch chosen yet",
     "chooseBranchButton": "Choose a branch",
     "pickupOnlyHint": "This branch is pickup only for now. Choose pickup, or another branch for delivery.",
     "unavailableHint": "Remove the products this branch does not have to send the order, or choose another branch.",
-    "pickupOnlyItemsHint": "Your cart has pickup-only products: remove them or choose pickup."
+    "pickupOnlyItemsHint": "Your cart has pickup-only products: remove them or choose pickup.",
+    "phone": "Mobile number",
+    "phoneHint": "The branch contacts you on this number.",
+    "phonePlaceholder": "05XXXXXXXX",
+    "phoneInvalid": "Please write a Saudi mobile number, like 0551234567.",
+    "honeypot": "Leave this field empty",
+    "sending": "Sending your order…",
+    "errors": {
+      "order_refused": "We could not accept this order. Please try again, or contact the branch.",
+      "invalid_phone": "The mobile number is not valid. Write it like 0551234567.",
+      "invalid_name": "Please write your name (up to 60 letters).",
+      "text_too_long": "One of the fields is too long. Please shorten it and try again.",
+      "unknown_branch": "This branch is not available right now. Please choose another branch.",
+      "invalid_mode": "Please choose delivery or pickup.",
+      "branch_does_not_deliver": "Delivery from this branch is not available yet. Choose pickup, or another branch for delivery.",
+      "too_many_orders": "We received many orders from this number in a short time. Please wait a little and try again, or contact the branch.",
+      "invalid_items": "Something in the cart is not right. Please reload the page and try again.",
+      "empty_order": "The cart is empty. Add a product or write what you need.",
+      "too_many_items": "The order has more than 100 products. Please split it into two orders.",
+      "invalid_quantity": "Each product can be ordered 1 to 99 times.",
+      "item_not_available": "Some products are no longer available at this branch. Please reload the page and try again.",
+      "pickup_only_in_delivery": "The cart has cartons or packs that are pickup only. Remove them, or choose pickup.",
+      "below_minimum": "Your order is below the delivery minimum. Add products, or choose pickup.",
+      "invalid_distance": "We could not work out the distance. Remove your location and try again.",
+      "too_far": "Your location is outside this branch’s delivery area. Choose pickup, or a branch nearer to you.",
+      "invalid_payment": "Please choose how to pay: cash or card.",
+      "invalid_change": "Please choose the change you need again.",
+      "unknown": "We could not save the order. Please try again."
+    },
+    "confirmation": {
+      "title": "We received your order",
+      "number": "Your order number",
+      "saved": "Your order is saved at {branch}. Finish sending it in WhatsApp so the branch can contact you.",
+      "readyTitle": "Your order is ready in WhatsApp",
+      "ready": "Press Send in WhatsApp so your order reaches {branch}.",
+      "openWhatsApp": "Open WhatsApp",
+      "continue": "Continue shopping"
+    }
   },
   "payment": {
     "title": "Payment on delivery or pickup",
@@ -393,7 +432,7 @@
     },
     "privacy": {
       "title": "Privacy policy",
-      "intro": "You don’t need an account, and we don’t collect your data on a server.",
+      "intro": "You don’t need an account. We keep your order only when you send it, so the branch can prepare it.",
       "sections": [
         {
           "title": "What stays in your browser",
@@ -403,15 +442,19 @@
         },
         {
           "title": "Your location",
+          "draft": true,
           "text": [
-            "We only ask for your location when you press “Use my location”, and that is optional. The distance to our branches is worked out in your browser; your location is never saved or sent anywhere.",
-            "If you choose delivery and share your location, a link to it is added to your WhatsApp order message, which you send to the branch yourself."
+            "We only ask for your location when you press “Use my location”, and that is optional. The distance to our branches is worked out in your browser, and your location is not saved unless you send a delivery order.",
+            "If you choose delivery and share your location, its link and the distance are saved with your order and the link is added to the WhatsApp message, so the branch can reach you. We use it for nothing else."
           ]
         },
         {
-          "title": "Your order on WhatsApp",
+          "title": "Your order",
+          "draft": true,
           "text": [
-            "“Send order via WhatsApp” opens WhatsApp with a message listing your products, name, district and notes. Nothing is sent until you press send in WhatsApp, and it only goes to the number of the branch you chose."
+            "When you press “Send order via WhatsApp”, we save your order in the store’s order system: the products and quantities, your name, mobile number, district, preferred time, notes, how you pay, and your location link if you shared it. Then WhatsApp opens with a message listing the order and its number. Nothing is sent until you press send in WhatsApp, and it only goes to the number of the branch you chose.",
+            "We keep the order only so the branch can prepare it and contact you about it. Only the staff of the branch you chose and the store management see it; we never use it for marketing or share it with anyone else.",
+            "Order data is deleted automatically 12 months after the order. The order system is hosted by Supabase."
           ]
         },
         {
@@ -427,7 +470,8 @@
       "intro": "Reach your nearest branch directly on WhatsApp or by phone.",
       "socialTitle": "Our social media accounts",
       "branches": "Our branches’ locations and opening hours"
-    }
+    },
+    "draftSection": "Draft: this part is new. It is waiting for the store management’s approval and may change."
   },
   "chat": {
     "open": "Ask the Bayariq helper",

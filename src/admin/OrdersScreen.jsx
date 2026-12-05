@@ -1,0 +1,298 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { AlertIcon } from '../components/Icons.jsx'
+import { BUTTON_OUTLINE, TEXT_BUTTON } from '../components/styles.js'
+import store from '../data/store.json'
+import { useLanguage } from '../i18n/LanguageContext.js'
+import {
+  countNewOrders,
+  listOrders,
+  watchOrders,
+} from '../lib/backend/admin.js'
+import { STATUS_FILTERS, applyOrderChange } from '../lib/orderFilters.js'
+import { fillIn } from '../lib/text.js'
+import { playChime, unlockChime } from './chime.js'
+import { INPUT } from './fields.js'
+import OrderDetails from './OrderDetails.jsx'
+import OrderList from './OrderList.jsx'
+import { useAdminTitle } from './useAdminTitle.js'
+
+const DEFAULT_FILTERS = { branchId: '', status: 'open', from: '', to: '' }
+const SOUND_KEY = 'bayariq-admin-sound'
+
+function readSoundSetting() {
+  try {
+    return localStorage.getItem(SOUND_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+// The orders screen, the panel's home: the filters (branch for owners, status, dates), the list,
+// and live updates. A new order appears without reloading, with a short sound (when on), and the
+// number of orders waiting ("new") shows on a badge and in the tab title. A manager's login only
+// ever gets their own branch's orders (the database's rules), so they have no branch filter.
+function OrdersScreen({ staff }) {
+  const { t, localize } = useLanguage()
+  const texts = t.admin.orders
+  const isOwner = staff.role === 'owner'
+  const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  // Raised to load the list again (after the live connection came back, or "Try again").
+  const [reloadCount, setReloadCount] = useState(0)
+  // The list and which filters it belongs to: while they differ, the new list is loading.
+  const [loaded, setLoaded] = useState({ key: null, orders: [], failed: false })
+  const [newCount, setNewCount] = useState(0)
+  const [connection, setConnection] = useState('live')
+  const [openOrder, setOpenOrder] = useState(null)
+  const [isSoundOn, setIsSoundOn] = useState(readSoundSetting)
+  useAdminTitle(texts.title, newCount)
+
+  const query = useMemo(
+    () => (isOwner ? filters : { ...filters, branchId: staff.branchId }),
+    [filters, isOwner, staff.branchId],
+  )
+  const listKey = `${JSON.stringify(query)}#${reloadCount}`
+  const isLoading = loaded.key !== listKey
+
+  // The live updates need today's filters and sound setting without subscribing again.
+  const queryRef = useRef(query)
+  const soundRef = useRef(isSoundOn)
+  const connectionRef = useRef('live')
+  useEffect(() => {
+    queryRef.current = query
+    soundRef.current = isSoundOn
+  }, [query, isSoundOn])
+
+  useEffect(() => {
+    let isCurrent = true
+    listOrders(query)
+      .then((orders) => {
+        if (isCurrent) setLoaded({ key: listKey, orders, failed: false })
+      })
+      .catch(() => {
+        if (isCurrent) setLoaded({ key: listKey, orders: [], failed: true })
+      })
+    countNewOrders('')
+      .then((count) => isCurrent && setNewCount(count))
+      .catch(() => {})
+    return () => {
+      isCurrent = false
+    }
+  }, [query, listKey])
+
+  // Subscribes once. Each change goes into the list (or out of it, when it no longer matches the
+  // filters) and into the open dialog; a new order also plays the sound.
+  useEffect(() => {
+    // Sound is allowed once the person clicked on the page (signing in counts).
+    unlockChime()
+    window.addEventListener('pointerdown', unlockChime)
+    const stopWatching = watchOrders(
+      ({ type, order }) => {
+        setLoaded((current) => ({
+          ...current,
+          orders: applyOrderChange(current.orders, order, queryRef.current),
+        }))
+        setOpenOrder((current) => (current?.id === order.id ? order : current))
+        if (type === 'insert' && soundRef.current) playChime()
+        countNewOrders('')
+          .then(setNewCount)
+          .catch(() => {})
+      },
+      (status) => {
+        // Back after a break: load the list again, for the orders missed meanwhile.
+        if (status === 'live' && connectionRef.current === 'offline') {
+          setReloadCount((count) => count + 1)
+        }
+        connectionRef.current = status
+        setConnection(status)
+      },
+    )
+    return () => {
+      window.removeEventListener('pointerdown', unlockChime)
+      stopWatching()
+    }
+  }, [])
+
+  function changeFilter(event) {
+    const { name, value } = event.target
+    setFilters((current) => ({ ...current, [name]: value }))
+  }
+
+  function toggleSound(event) {
+    const isOn = event.target.checked
+    setIsSoundOn(isOn)
+    try {
+      localStorage.setItem(SOUND_KEY, isOn ? 'on' : 'off')
+    } catch {
+      // Storage is blocked: the choice lasts until the page is closed.
+    }
+  }
+
+  // "Open orders" and "All orders", then each status by its name.
+  const statusLabel = (status) =>
+    status === 'open' || status === 'all'
+      ? texts[status]
+      : t.admin.status[status]
+  const hasFilters = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS)
+
+  return (
+    <main className="mx-auto max-w-6xl space-y-5 px-4 pt-6 pb-16">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <h1 className="text-2xl font-bold">{texts.title}</h1>
+        {/* Read out when it changes. Red: new orders are what must catch the eye. */}
+        <p aria-live="polite" aria-atomic="true">
+          {newCount > 0 && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-accent px-3 py-1 text-sm font-bold text-on-accent motion-safe:animate-pop">
+              <AlertIcon className="size-4" />
+              {fillIn(texts.newOrders, { count: newCount })}
+            </span>
+          )}
+        </p>
+        <div className="ms-auto flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+          {/* Whether new orders arrive by themselves right now: a dot and words. */}
+          <p role="status" className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className={`size-2.5 rounded-full ${connection === 'live' ? 'bg-main motion-safe:animate-pulse' : 'bg-muted'}`}
+            />
+            {connection === 'live' ? texts.live : texts.reconnecting}
+          </p>
+          <label className="flex min-h-11 cursor-pointer items-center gap-2">
+            <input
+              type="checkbox"
+              checked={isSoundOn}
+              onChange={toggleSound}
+              className="size-4 accent-main-ink"
+            />
+            {texts.sound}
+          </label>
+        </div>
+      </div>
+
+      <fieldset className="grid gap-3 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
+        <legend className="sr-only">{texts.filters}</legend>
+        {isOwner && (
+          <div>
+            <label htmlFor="filter-branch" className="text-sm">
+              {texts.branch}
+            </label>
+            <select
+              id="filter-branch"
+              name="branchId"
+              value={filters.branchId}
+              onChange={changeFilter}
+              className={INPUT}
+            >
+              <option value="">{texts.allBranches}</option>
+              {store.branches.map((branch) => (
+                <option key={branch.id} value={branch.id}>
+                  {localize(branch, 'district')}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+        <div>
+          <label htmlFor="filter-status" className="text-sm">
+            {texts.status}
+          </label>
+          <select
+            id="filter-status"
+            name="status"
+            value={filters.status}
+            onChange={changeFilter}
+            className={INPUT}
+          >
+            {STATUS_FILTERS.map((status) => (
+              <option key={status} value={status}>
+                {statusLabel(status)}
+              </option>
+            ))}
+          </select>
+        </div>
+        <div>
+          <label htmlFor="filter-from" className="text-sm">
+            {texts.from}
+          </label>
+          <input
+            id="filter-from"
+            name="from"
+            type="date"
+            value={filters.from}
+            max={filters.to || undefined}
+            onChange={changeFilter}
+            className={INPUT}
+          />
+        </div>
+        <div>
+          <label htmlFor="filter-to" className="text-sm">
+            {texts.to}
+          </label>
+          <input
+            id="filter-to"
+            name="to"
+            type="date"
+            value={filters.to}
+            min={filters.from || undefined}
+            onChange={changeFilter}
+            className={INPUT}
+          />
+        </div>
+      </fieldset>
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p aria-live="polite" className="text-sm text-muted">
+          {isLoading
+            ? t.admin.loading
+            : fillIn(texts.count, { count: loaded.orders.length })}
+        </p>
+        {hasFilters && (
+          <button
+            type="button"
+            onClick={() => setFilters(DEFAULT_FILTERS)}
+            className={TEXT_BUTTON}
+          >
+            {texts.clearFilters}
+          </button>
+        )}
+      </div>
+
+      {!isLoading && loaded.failed && (
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line">
+          <p className="flex flex-1 items-start gap-2 font-bold">
+            <AlertIcon className="mt-0.5 size-5 shrink-0" />
+            {t.admin.errors.loadFailed}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadCount((count) => count + 1)}
+            className={`${BUTTON_OUTLINE} min-h-11 px-4`}
+          >
+            {t.admin.errors.retry}
+          </button>
+        </div>
+      )}
+      {!isLoading && !loaded.failed && loaded.orders.length === 0 && (
+        <p className="rounded-2xl bg-surface p-6 text-center text-muted shadow-sm ring-1 ring-line">
+          {texts.empty}
+        </p>
+      )}
+      {loaded.orders.length > 0 && (
+        <OrderList
+          orders={loaded.orders}
+          showBranch={isOwner}
+          onOpen={setOpenOrder}
+        />
+      )}
+
+      {openOrder && (
+        <OrderDetails
+          key={openOrder.id}
+          order={openOrder}
+          onClose={() => setOpenOrder(null)}
+        />
+      )}
+    </main>
+  )
+}
+
+export default OrdersScreen

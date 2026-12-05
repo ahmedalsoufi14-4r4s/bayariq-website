@@ -112,7 +112,7 @@ test('the footer and every info page give the company, its commercial registrati
   }
 })
 
-test('every info page is approved by the family: none says it is a draft', async ({
+test('the family approved every info page; only the privacy page’s new parts about saved orders say they are drafts', async ({
   page,
 }) => {
   for (const [language, word] of [
@@ -121,15 +121,23 @@ test('every info page is approved by the family: none says it is a draft', async
   ]) {
     await page.goto('about:blank')
     await openSite(page, language)
-    for (const address of [
-      './#/delivery',
-      './#/returns',
-      './#/privacy',
-      './#/contact',
-    ]) {
+    for (const address of ['./#/delivery', './#/returns', './#/contact']) {
       await page.goto(address)
       await page.locator('main h1').waitFor()
       await expect(page.locator('main'), address).not.toContainText(word)
+    }
+    // NEEDS-AHMED: waiting for the family's approval (NEEDS_FROM_AHMED.md).
+    await page.goto('./#/privacy')
+    const privacy = texts[language].info.privacy
+    const drafts = privacy.sections.filter((section) => section.draft)
+    expect(drafts.map((section) => section.title)).toHaveLength(2)
+    await expect(
+      page.locator('main').getByText(texts[language].info.draftSection),
+    ).toHaveCount(drafts.length)
+    for (const section of drafts) {
+      await expect(
+        page.getByRole('heading', { name: section.title }).locator('..'),
+      ).toContainText(texts[language].info.draftSection)
     }
   }
 })
@@ -224,6 +232,11 @@ test('the privacy page explains the location; the contact page lists every branc
   await openSite(page, 'ar', './#/privacy')
   await expect(page.getByRole('heading', { name: 'موقعك' })).toBeVisible()
   await expect(page.locator('main')).toContainText('لا نحفظ موقعك')
+  // Saved orders: what, why, who sees them, and the 12 months.
+  const order = page.getByRole('heading', { name: 'طلبك' }).locator('..')
+  for (const words of ['رقم جوالك', 'إلا العاملون', 'بعد 12 شهرًا']) {
+    await expect(order).toContainText(words)
+  }
 
   await page.goto('./#/contact')
   for (const branch of store.branches) {

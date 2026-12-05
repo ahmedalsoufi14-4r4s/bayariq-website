@@ -49,9 +49,19 @@ function InfoSection({ title, Icon, children }) {
 }
 
 // The sections written out in ar.json and en.json: a title and paragraphs, or a list.
+// NEEDS-AHMED: a section with "draft": true is new text waiting for the family's approval (the
+// privacy page's parts about saved orders, NEEDS_FROM_AHMED.md); it says so at its top. Remove
+// "draft" from the JSON once it is approved.
 function TextSections({ sections }) {
+  const { t } = useLanguage()
   return sections.map((section) => (
     <InfoSection key={section.title} title={section.title}>
+      {section.draft && (
+        <p className="flex items-start gap-2 rounded-xl border border-dashed border-line px-3 py-2 text-sm text-muted">
+          <DocumentIcon className="mt-0.5 size-5 shrink-0" />
+          {t.info.draftSection}
+        </p>
+      )}
       {section.text?.map((paragraph) => (
         <p key={paragraph}>{paragraph}</p>
       ))}
@@ -67,7 +77,7 @@ function TextSections({ sections }) {
 }
 
 // The title, the page's sections, and the company's legal details last. The family approved
-// every policy page.
+// every policy page; only the privacy page's new parts about saved orders wait (see above).
 function InfoLayout({ page, children }) {
   const { t } = useLanguage()
   const texts = t.info[page]

@@ -118,6 +118,12 @@ test('switching the whole order to pickup sends the carton to the branch, and th
   await expect(form.getByText(t.cart.pickupOnly.note)).toHaveCount(0)
 
   await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
+
+  await form
+
+    .getByLabel(t.order.phone, { exact: true })
+
+    .fill('0551234567')
   await form.getByRole('radio', { name: t.payment.card }).check()
   const whatsAppPage = context.waitForEvent('page')
   await form.getByRole('button', { name: t.order.send }).click()

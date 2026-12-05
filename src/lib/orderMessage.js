@@ -51,7 +51,9 @@ function paymentLine({ payment, change }, labels) {
 // branch is the chosen branch as text, like "فرع الحمدانية", in case branches share a number.
 // delivery is null for pickup (see deliveryLines above).
 // customer.payment is 'cash' or 'card', and for cash customer.change says about change (see
-// paymentLine above). Empty optional fields (district, time, notes) are left out.
+// paymentLine above). Empty optional fields (phone, district, time, notes) are left out.
+// orderNumber is the number the database gave the order ("MH-1024"), or null when it did not
+// answer: the order then goes out without one, as before.
 export function buildOrderMessage({
   lines,
   extraItems,
@@ -62,8 +64,10 @@ export function buildOrderMessage({
   labels,
   units,
   currency,
+  orderNumber = null,
 }) {
   const message = [labels.greeting]
+  if (orderNumber) message.push(`${labels.orderNumber} ${orderNumber}`)
   // A delivery never carries cartons and packs (pickupOnly): the cart asks to remove them or to
   // pick the order up before it can be sent, and this keeps them out of the message anyway.
   const orderLines = delivery
@@ -101,6 +105,9 @@ export function buildOrderMessage({
 
   message.push('', `${labels.branch} ${branch}`)
   message.push(`${labels.name} ${customer.name.trim()}`)
+  if ((customer.phone ?? '').trim() !== '') {
+    message.push(`${labels.phone} ${customer.phone.trim()}`)
+  }
   if (customer.district.trim() !== '') {
     message.push(`${labels.district} ${customer.district.trim()}`)
   }

@@ -1,5 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
+import ar from '../i18n/ar.json'
+import en from '../i18n/en.json'
 import {
   ORDER_ERROR_CODES,
   ORDER_LIMITS,
@@ -228,5 +230,13 @@ describe('ORDER_ERROR_CODES', () => {
       (match) => match[1],
     )
     expect(new Set(raised)).toEqual(new Set(ORDER_ERROR_CODES))
+  })
+
+  it('has a sentence for every code in both languages, and one for anything else', () => {
+    for (const texts of [ar, en]) {
+      expect(Object.keys(texts.order.errors).sort()).toEqual(
+        [...ORDER_ERROR_CODES, 'unknown'].sort(),
+      )
+    }
   })
 })
