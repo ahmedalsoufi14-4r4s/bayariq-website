@@ -61,7 +61,7 @@ Optional: to run the upload from GitHub instead of your computer (Actions tab â†
 
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 71 cases: what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 81 cases: what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite

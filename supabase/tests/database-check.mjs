@@ -22,9 +22,13 @@ await db.exec(`
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated, service_role;
   grant execute on function auth.uid() to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on tables to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on sequences to anon, authenticated, service_role;
-  alter default privileges in schema public grant all on functions to anon, authenticated, service_role;
+  -- Like the real project: no role gets any right on new tables or functions by default, so
+  -- every right must come from the migrations. (A default "grant all" here once hid a missing
+  -- grant: npm run sync-products got "permission denied for table product_import_rows".)
+  alter default privileges in schema public revoke execute on functions from public;
+  -- The worst case for the sync key: functions granted to it by default. The migrations must
+  -- take back all but the two sync functions.
+  alter default privileges in schema public grant execute on functions to service_role;
   create publication supabase_realtime;
 `)
 
@@ -449,8 +453,8 @@ r = await as(
 )
 r = await as('anon', null, 'select title_ar from public.offers')
 check(
-  'anon sees only running offers',
-  r.rows?.length === 1 && r.rows[0].title_ar === 'عرض',
+  'anon cannot read the offers table (running offers come with get_public_settings)',
+  r.error,
   r,
 )
 r = await as('anon', null, 'select * from public.staff')
@@ -467,6 +471,64 @@ r = await as(
 check('anon cannot start a sync', r.error, r)
 r = await as('anon', null, `select public.delete_old_orders()`)
 check('anon cannot delete old orders', r.error, r)
+
+// The rights of each role on the tables (20261205130000_table_grants.sql), exactly.
+r = await as('anon', null, 'select id from public.branches')
+check('anon has no table rights, not even on branches', r.error, r)
+r = await as('service_role', null, 'select * from public.orders')
+check('the sync key cannot read orders', r.error, r)
+r = await as('service_role', null, 'select * from public.staff')
+check('the sync key cannot read staff', r.error, r)
+r = await as(
+  'service_role',
+  null,
+  `insert into public.products (pos_code, name, category, unit, source, source_version) values ('x', 'x', 'x', 'x', 'x', 'x')`,
+)
+check(
+  'the sync key cannot write products directly (only through finish_product_sync)',
+  r.error,
+  r,
+)
+r = await as('service_role', null, 'select * from public.product_import_rows')
+check(
+  'the sync key only inserts upload rows, it does not read them',
+  r.error,
+  r,
+)
+r = await as('service_role', null, `select public.place_order('{}')`)
+check(
+  'the sync key cannot place orders',
+  r.error?.includes('permission denied'),
+  r,
+)
+r = await as('service_role', null, 'select public.delete_old_orders()')
+check('the sync key cannot run the cleanup', r.error, r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `insert into public.product_import_rows values (1, 'x', 'x', 'x', 'x', false, '{}')`,
+)
+check('a login cannot upload product rows', r.error, r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `update public.branches set delivers = false`,
+)
+check('a login cannot change branches directly', r.error, r)
+r = await as('authenticated', OWNER, `delete from public.order_status_history`)
+check('a login cannot erase order history', r.error, r)
+r = await as(
+  'authenticated',
+  STRANGER,
+  `insert into public.hidden_products (pos_code, branch_id) values ('milk', 'al-mahamid')`,
+)
+check('a login without a staff row cannot hide products', r.error, r)
+r = await as(
+  'authenticated',
+  STRANGER,
+  'select count(*)::int as n from public.products',
+)
+check('a login without a staff row sees no products', r.rows?.[0]?.n === 0, r)
 
 r = await as('anon', null, 'select public.get_public_settings() as s')
 const settings = r.rows?.[0]?.s

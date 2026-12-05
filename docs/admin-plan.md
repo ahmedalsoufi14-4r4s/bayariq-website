@@ -10,6 +10,7 @@ Setup commands for Ahmed: `docs/admin-setup.md`.
 - **Portable.** Every table, policy and function is in SQL migration files in `supabase/migrations/`. All data access in the app goes through one module, `src/lib/backend/`. Moving off Supabase means rewriting that module and the auth part, not the pages. `docs/database-export.md` (Stage F) explains `pg_dump` and the move.
 - **Customers never download admin code.** The panel is a separate page, `admin.html`, with its own bundle (a third input in `vite.config.js`, like `photo-credits.html`). It has `<meta name="robots" content="noindex, nofollow">` and no link from the shop. `@supabase/supabase-js` (approved) is used by the panel only; the shop calls the database with plain `fetch`.
 - **No secrets in the repo, the site or the chat.** The site gets only the project URL and the publishable key, from `.env.local` (git-ignored) and GitHub Actions variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). The secret key is used only by `npm run sync-products` (from the git-ignored `.env.secret`, or a GitHub secret) and by Edge Functions (a Supabase secret). Commands that need Ahmed's login or the database password are listed for Ahmed to run.
+- **Every right is granted in a migration.** The Supabase project gives no role any right on new tables or functions by default, so each one is granted on purpose (`20261205130000_table_grants.sql`): the sync key may only insert upload rows and call the two sync functions; visitors have no table rights at all (only `place_order` and `get_public_settings`); logged-in users get exactly what the RLS policies allow. `supabase/tests/database-check.mjs` starts from the same empty defaults.
 - **The server checks everything again.** The site's checks are for a friendly message; `place_order` and the panel functions repeat them, because a visitor can call the API directly.
 
 ## Product data source
@@ -84,7 +85,7 @@ All in the `public` schema, RLS on (`supabase/migrations/20261205120000_schema.s
 8. Payment cash or card; change from 50, 100, 200 or 500, larger than the most the order can cost.
 9. Prices and totals come from `product_prices`, never from the browser.
 
-The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 71 cases (RLS for visitors, managers and owners, every refusal, the sync, the cleanup).
+The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 81 cases (RLS for visitors, managers and owners, every refusal, the sync, the cleanup).
 
 ## Order status flow
 
