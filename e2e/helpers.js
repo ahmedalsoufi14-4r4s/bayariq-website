@@ -40,9 +40,23 @@ export function categoryProducts(id, branchId = TEST_BRANCH) {
   return forBranch(rawCategoryProducts(id), branchId)
 }
 
-// The products of one category in every branch, as the file holds them (prices per branch).
-export function rawCategoryProducts(id) {
+// The products of one category in every branch, as the file holds them, with the questions of the
+// panel's price review (prices per branch).
+export function allCategoryProducts(id) {
   return readJson(`../public/data/products/${id}.json`)
+}
+
+// A price flagged for the panel's review stays hidden on the site until an owner says it is right.
+export function isWaitingForReview(product) {
+  return product.review?.kind === 'price'
+}
+
+// The products of one category in every branch as the site shows them before anyone answered a
+// review question (prices per branch).
+export function rawCategoryProducts(id) {
+  return allCategoryProducts(id).filter(
+    (product) => !isWaitingForReview(product),
+  )
 }
 
 // A product with a photo that the test branch sells (most featured products have no photo yet).

@@ -49,6 +49,8 @@ The five setup steps are done (checked on 5 Dec 2026: migrations, sign-up off, p
 - **The 310 products in "منتجات متنوعة"** (Ahmed): products that no rule could place in a category. Better words in `data/category-rules.json` move them; run `npm run products` afterwards.
 - **`attara-moves.md`** (Ahmed): the 235 products on the site moved into "عطارة: بهارات ومكسرات وأعشاب". To undo one, delete its id from `data/attara-moves.json` and run `npm run products`.
 
+- **Apply the Stage E migration and sync the products** (Ahmed, terminal; needs your Supabase login and the database password): 1) `npx.cmd supabase db push --remote`, answer `Y`; 2) `npm.cmd run sync-products`; 3) commit and push `data/product-sync.json` (`git add data/product-sync.json`, `git commit`, `git push`). Until step 3 the deploy is red on purpose and the live site stays on the last good version. Then owners can use the Products screen (hide or show, and the price review of about 430 products, 168 prices and 265 carton counts).
+
 ## Later
 
 - **Delivery from Al Harazat** (Family, then Ahmed): the branch is pickup only for now, and the site says delivery from it is coming soon. When it starts, Ahmed sets `"delivers": true` for `al-harazat` in `src/data/store.json`. The branch dialog, the cart, the delivery page and the chat follow on their own.

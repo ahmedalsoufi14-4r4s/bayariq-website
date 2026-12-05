@@ -15,8 +15,10 @@ import { applyPublicSettings } from '../storeSettings.js'
 import { readMockOrders, saveMockOrders } from './mockOrders.js'
 import {
   readMockFeatured,
+  readMockHidden,
   readMockImages,
   readMockOffers,
+  readMockReviews,
   readMockSettings,
 } from './mockSettings.js'
 
@@ -147,7 +149,17 @@ export async function getPublicSettings() {
   const saved = Object.entries(readMockSettings())
   const offers = readMockOffers()
   const featured = readMockFeatured()
-  if (saved.length === 0 && offers === null && featured === null) return null
+  const hidden = readMockHidden()
+  const reviews = readMockReviews()
+  if (
+    saved.length === 0 &&
+    offers === null &&
+    featured === null &&
+    hidden === null &&
+    reviews === null
+  ) {
+    return null
+  }
 
   const today = getSaudiToday()
   return {
@@ -170,5 +182,12 @@ export async function getPublicSettings() {
         })),
       })),
     featured: featured ?? {},
+    hidden: hidden ?? {},
+    reviews: Object.fromEntries(
+      Object.entries(reviews ?? {}).map(([code, answer]) => [
+        code,
+        { decision: answer.decision, name: answer.name ?? null },
+      ]),
+    ),
   }
 }

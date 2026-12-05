@@ -4,11 +4,13 @@ import staticStore from '../data/store.json'
 import { getPublicSettings, offerImageSrc } from '../lib/backend/index.js'
 import { featuredFromSettings } from '../lib/featured.js'
 import { offersFromSettings } from '../lib/offers.js'
+import { productSettingsFromSettings } from '../lib/productSettings.js'
 import { applyPublicSettings } from '../lib/storeSettings.js'
 import { SettingsContext } from './SettingsContext.js'
 
 // Keeps what the panel changed: each branch's settings (whether it delivers, its hours, fees,
-// minimum order and free-delivery amount), the offers, and the featured products of each branch.
+// minimum order and free-delivery amount), the offers, the featured products of each branch, and
+// what the staff decided about products (hidden ones, price review answers).
 // The page starts at once with the static files (store.json, offers.json, the default featured
 // list); when the database answers, the pages switch to its values, and when it never answers they
 // stay as they are. The database is asked once when the page opens, and again after an order was
@@ -39,6 +41,7 @@ function SettingsProvider({ children }) {
       store: applyPublicSettings(staticStore, state.settings),
       offers: offersFromSettings(staticOffers, state.settings, offerImageSrc),
       featured: featuredFromSettings(state.settings),
+      productSettings: productSettingsFromSettings(state.settings),
       status: state.status,
       refresh,
     }),

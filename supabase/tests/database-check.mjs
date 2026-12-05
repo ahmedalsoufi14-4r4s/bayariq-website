@@ -1755,6 +1755,209 @@ r = (
 ).rows[0]
 check('null removes the picture', r.image === null, r)
 
+// ── Stage E: products waiting for a price review, review decisions, hiding ──────────────────
+await db.exec('delete from public.hidden_products where true')
+r = await as(
+  'service_role',
+  null,
+  `select public.start_product_sync('x', 'e', '${'e'.repeat(64)}', 3) as id`,
+)
+const syncE = r.rows[0].id
+await as(
+  'service_role',
+  null,
+  `insert into public.product_import_rows (sync_id, pos_code, name, category, unit, pickup_only, prices, needs_review) values
+   (${syncE}, 'milk', 'حليب', 'dairy', 'piece', false, '{"kilo-14": 18}', false),
+   (${syncE}, 'odd-price', 'منتج سعره غريب', 'dairy', 'piece', false, '{"kilo-14": 250}', true),
+   (${syncE}, 'odd-two', 'منتج آخر', 'dairy', 'piece', false, '{"kilo-14": 90}', true)`,
+)
+r = await as(
+  'service_role',
+  null,
+  `select public.finish_product_sync(${syncE}) as result`,
+)
+check(
+  'a sync with products to review finishes',
+  r.rows?.[0]?.result?.products === 3,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select pos_code from public.products where needs_review order by pos_code`,
+)
+check(
+  'the sync keeps the review mark',
+  JSON.stringify(r.rows?.map((row) => row.pos_code)) ===
+    '["odd-price","odd-two"]',
+  r,
+)
+const orderOf = (code, phone) =>
+  place(
+    order({
+      branchId: 'kilo-14',
+      phone,
+      items: [{ posCode: code, quantity: 1 }],
+    }),
+  )
+r = await orderOf('odd-price', '0561000001')
+check(
+  'a price still waiting for review cannot be ordered',
+  r.error === 'item_not_available',
+  r,
+)
+r = await orderOf('milk', '0561000002')
+check('a product with no mark is orderable', !r.error, r)
+
+// Who may decide.
+const decide = (sub, role, row) =>
+  as(
+    role,
+    sub,
+    `insert into public.product_reviews (pos_code, kind, decision, fixed_name, carton_answer)
+     values ($1, $2, $3, $4, $5)
+     on conflict (pos_code) do update set decision = excluded.decision,
+       fixed_name = excluded.fixed_name, carton_answer = excluded.carton_answer`,
+    [
+      row.code,
+      row.kind ?? 'price',
+      row.decision,
+      row.name ?? null,
+      row.carton ?? null,
+    ],
+  )
+r = await decide(MANAGER_K14, 'authenticated', {
+  code: 'odd-price',
+  decision: 'approved',
+})
+check('a manager cannot approve a price', r.error, r)
+r = await decide(null, 'anon', { code: 'odd-price', decision: 'approved' })
+check('a visitor cannot approve a price', r.error, r)
+r = await decide(OWNER, 'authenticated', {
+  code: 'odd-price',
+  decision: 'fixed',
+})
+check(
+  'a "fixed" decision must say what it fixed',
+  r.error?.includes('product_reviews_fixed_says_what'),
+  r,
+)
+
+// Approved: sold, and the database says who and when, whatever the client says.
+r = await as(
+  'authenticated',
+  OWNER,
+  `insert into public.product_reviews (pos_code, kind, decision, reviewed_by, reviewed_at)
+   values ('odd-price', 'price', 'approved', '${MANAGER_K14}', '2001-01-01')`,
+)
+check('an owner approves a price', !r.error, r)
+r = await db.query(
+  `select reviewed_by, reviewed_at > now() - interval '1 minute' as fresh
+   from public.product_reviews where pos_code = 'odd-price'`,
+)
+check(
+  'the decision records the login that decided and the time, not what the client sent',
+  r.rows[0]?.reviewed_by === OWNER && r.rows[0].fresh === true,
+  r.rows,
+)
+r = await orderOf('odd-price', '0561000003')
+check('an approved price can be ordered', !r.error, r)
+
+// Fixed name: the order line carries the fixed name.
+r = await decide(OWNER, 'authenticated', {
+  code: 'odd-two',
+  decision: 'fixed',
+  name: 'منتج سعره صحيح',
+})
+check('an owner fixes a name', !r.error, r)
+r = await orderOf('odd-two', '0561000004')
+check('a fixed product can be ordered', !r.error, r)
+r = await db.query(
+  `select i.name from public.order_items i join public.orders o on o.id = i.order_id
+   where i.pos_code = 'odd-two'`,
+)
+check(
+  'its order line has the fixed name',
+  r.rows[0]?.name === 'منتج سعره صحيح',
+  r.rows,
+)
+
+// Hidden by a decision, and hidden in one branch.
+r = await decide(OWNER, 'authenticated', {
+  code: 'odd-price',
+  decision: 'hidden',
+})
+r = await orderOf('odd-price', '0561000005')
+check(
+  'a hidden decision stops orders again',
+  r.error === 'item_not_available',
+  r,
+)
+r = await decide(OWNER, 'authenticated', {
+  code: 'milk',
+  kind: 'carton_count',
+  decision: 'fixed',
+  name: 'حليب حبة',
+  carton: 'onePiece',
+})
+check('the carton answer is saved with the name it gives', !r.error, r)
+r = await as('anon', null, 'select public.get_public_settings() as s')
+check(
+  'the public settings carry the decisions of the shop',
+  r.rows?.[0]?.s?.reviews?.milk?.name === 'حليب حبة' &&
+    r.rows[0].s.reviews['odd-price']?.decision === 'hidden',
+  r.rows?.[0]?.s?.reviews,
+)
+
+// A new sync clears the mark when the data no longer asks for the review, and keeps the decisions.
+r = await as(
+  'service_role',
+  null,
+  `select public.start_product_sync('x', 'f', '${'f'.repeat(64)}', 1) as id`,
+)
+const syncF = r.rows[0].id
+await as(
+  'service_role',
+  null,
+  `insert into public.product_import_rows (sync_id, pos_code, name, category, unit, pickup_only, prices, needs_review) values
+   (${syncF}, 'odd-price', 'منتج سعره غريب', 'dairy', 'piece', false, '{"kilo-14": 250}', false)`,
+)
+await as('service_role', null, `select public.finish_product_sync(${syncF})`)
+r = await db.query(
+  `select needs_review from public.products where pos_code = 'odd-price'`,
+)
+check(
+  'a new sync can clear the review mark',
+  r.rows[0]?.needs_review === false,
+  r,
+)
+r = await db.query(
+  `select count(*)::int as n from public.product_reviews where pos_code in ('odd-price', 'odd-two', 'milk')`,
+)
+check('decisions survive a sync', r.rows[0].n === 3, r)
+
+// Hiding records who hid it, and only for the manager's own branch.
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `insert into public.hidden_products (pos_code, branch_id) values ('odd-price', 'kilo-14')`,
+)
+check('a manager hides a product in their branch', !r.error, r)
+r = await db.query(
+  `select hidden_by from public.hidden_products where pos_code = 'odd-price'`,
+)
+check(
+  'the hidden product records the login that hid it',
+  r.rows[0]?.hidden_by === MANAGER_K14,
+  r.rows,
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `delete from public.hidden_products where pos_code = 'odd-price'`,
+)
+check('and shows it again', !r.error, r)
+
 await db.exec(
   `update public.orders set created_at = now() - interval '13 months' where number = 'MH-1001'`,
 )

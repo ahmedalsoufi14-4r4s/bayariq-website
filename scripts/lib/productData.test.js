@@ -41,6 +41,7 @@ describe('toSyncRows', () => {
         category: 'dairy',
         unit: 'piece',
         pickupOnly: false,
+        needsReview: false,
         prices: { 'al-harazat': 17, 'kilo-14': 16.5 },
       },
     ])
@@ -49,6 +50,16 @@ describe('toSyncRows', () => {
   it('keeps the "-2" of a POS code used for two products, so both stay apart', () => {
     expect(toSyncRows([cartonOfWater])[0].posCode).toBe('1040001-2')
     expect(toSyncRows([cartonOfWater])[0].pickupOnly).toBe(true)
+  })
+
+  it('marks a price that waits for the panel’s review, and only that', () => {
+    const odd = { ...milk, review: { kind: 'price', reason: 'veryHigh' } }
+    const carton = {
+      ...milk,
+      review: { kind: 'carton_count', important: true, onePieceName: 'x' },
+    }
+    expect(toSyncRows([odd])[0].needsReview).toBe(true)
+    expect(toSyncRows([carton])[0].needsReview).toBe(false)
   })
 
   it('sorts the rows and the branch prices', () => {
@@ -68,6 +79,11 @@ describe('hashProducts', () => {
   it('changes when a price changes', () => {
     const cheaper = { ...milk, prices: { ...milk.prices, 'kilo-14': 16 } }
     expect(hashProducts([cheaper])).not.toBe(hashProducts([milk]))
+  })
+
+  it('changes when a product starts waiting for a price review', () => {
+    const odd = { ...milk, review: { kind: 'price', reason: 'sameName' } }
+    expect(hashProducts([odd])).not.toBe(hashProducts([milk]))
   })
 
   it('does not change for a photo or a featured mark', () => {

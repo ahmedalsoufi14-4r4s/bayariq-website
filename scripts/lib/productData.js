@@ -21,6 +21,9 @@ export function toSyncRows(products) {
       category: product.category,
       unit: product.unit,
       pickupOnly: product.pickupOnly === true,
+      // A price that waits for the panel's review: the database does not sell it until an owner
+      // answers.
+      needsReview: product.review?.kind === 'price',
       prices: Object.fromEntries(
         Object.entries(product.prices).sort(([a], [b]) => byText(a, b)),
       ),
@@ -29,7 +32,7 @@ export function toSyncRows(products) {
 }
 
 // A fingerprint of the products (SHA-256 of their rows): it changes when any name, unit, category,
-// pickup-only mark or branch price changes, and only then. Photos and featured marks are not part
+// pickup-only mark, review mark or branch price changes, and only then. Photos and featured marks are not part
 // of it, because the database does not need them to price an order.
 export function hashProducts(products) {
   return createHash('sha256')

@@ -98,9 +98,19 @@ The third and fourth screens, **العروض** / **Offers** and **المنتجا
 - The shop picks both up the next time a page opens. Both screens need the Stage D migration first (`npx.cmd supabase db push --remote`, step 2).
 - **Offer pictures** need one more migration, `20261205170000_offer_images.sql` (also `npx.cmd supabase db push --remote`, answer `Y`): it creates the public bucket `offer-images` and its rules. Without it everything else works, and choosing a picture says the picture could not be saved.
 
+## Products and the price review (Stage E)
+
+The Products screen (hide or show a product in a branch; for owners also the price review) needs `20261205180000_products_review.sql` and a new product sync, in this order:
+
+1. `npx.cmd supabase db push --remote`, answer `Y`. It adds `needs_review` to the products, makes `place_order` refuse a price that is still waiting for the review, and makes the database stamp who decided and when.
+2. `npm.cmd run sync-products` (uploads the products with their review mark and writes `data/product-sync.json`).
+3. Commit and push `data/product-sync.json`. Until then the deploy stops on purpose (the site's files and the database differ), and the live site stays on the last good version.
+
+What staff decide here is kept by POS code, so it survives the next replacement of the product data.
+
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 285 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 308 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite

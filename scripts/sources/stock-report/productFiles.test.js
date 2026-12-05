@@ -167,6 +167,43 @@ describe('the product files', () => {
     expect(byId.get('1080100').name).toBe('اندومي خضار كوب 60 جم')
   })
 
+  it('carry the questions of the price review, kept out of the counts and the featured list', () => {
+    const reviewed = products.filter((product) => product.review)
+    expect(reviewed.length).toBeGreaterThan(100)
+    const kinds = new Set(reviewed.map((product) => product.review.kind))
+    expect([...kinds].sort()).toEqual(['carton_count', 'price'])
+    for (const { review, id } of reviewed) {
+      if (review.kind === 'price') {
+        expect(['sameName', 'branchGap', 'veryHigh'], id).toContain(
+          review.reason,
+        )
+      } else {
+        expect(typeof review.important, id).toBe('boolean')
+        expect(review.onePieceName, id).toBeTruthy()
+        expect(review.onePieceName, id).not.toBe(byId.get(id).name)
+      }
+    }
+    // A price that waits for an answer is not counted and not featured.
+    const waiting = (product) => product.review?.kind === 'price'
+    expect(catalog.featured.filter(waiting)).toEqual([])
+    for (const category of catalog.categories) {
+      const list = readJson(`public/data/${category.dataFile}`)
+      for (const branchId of Object.keys(category.counts)) {
+        expect(
+          list.filter(
+            (product) =>
+              !waiting(product) && product.prices[branchId] !== undefined,
+          ).length,
+          `${category.id} ${branchId}`,
+        ).toBe(category.counts[branchId])
+      }
+    }
+    // The panel's counter reads the list of codes.
+    expect(readJson('public/data/review.json').ids).toEqual(
+      reviewed.map((product) => product.id).sort(),
+    )
+  })
+
   it('keep Al Harazat items', () => {
     expect(catalog.counts['al-harazat']).toBeGreaterThan(5000)
   })

@@ -40,7 +40,10 @@ const branchIds = readJson('src/data/store.json').branches.map(
 )
 
 // Each product with its keys always in the same order, so the files only change when the data
-// does: { id, posCode?, name, category, unit, prices, featured?, pickupOnly?, image? }.
+// does: { id, posCode?, name, category, unit, prices, featured?, pickupOnly?, image?, review? }.
+// A product with `review` waits for the control panel's price review (see the source's build.js):
+// a flagged price is hidden on the site until an owner says it is right, so it is not counted and
+// never featured.
 const products = sourceProducts.map((product) => ({
   id: product.id,
   ...(product.posCode && { posCode: product.posCode }),
@@ -51,7 +54,9 @@ const products = sourceProducts.map((product) => ({
   ...(featuredIds.includes(product.id) && { featured: true }),
   ...(product.pickupOnly && { pickupOnly: true }),
   ...(product.image && { image: product.image }),
+  ...(product.review && { review: product.review }),
 }))
+const isUnderReview = (product) => product.review?.kind === 'price'
 
 // Checks every source must pass: each id once, every category known, prices only for our
 // branches.
@@ -84,7 +89,7 @@ if (unknownBranches.length > 0) {
 // none may be pickup only.
 const featured = featuredIds
   .map((id) => products.find((product) => product.id === id))
-  .filter(Boolean)
+  .filter((product) => product && !isUnderReview(product))
 const pickupOnlyFeatured = featured.filter((product) => product.pickupOnly)
 if (pickupOnlyFeatured.length > 0) {
   throw new Error(
@@ -107,11 +112,13 @@ rmSync(projectFile('public/data/products'), { recursive: true, force: true })
 mkdirSync(projectFile('public/data/products'), { recursive: true })
 
 const catalogCategories = categories.map((category) => {
-  const inCategory = products.filter((item) => item.category === category.id)
+  const all = products.filter((item) => item.category === category.id)
+  const inCategory = all.filter((item) => !isUnderReview(item))
   const dataFile = `products/${category.id}.json`
   writeJson(`public/data/${dataFile}`, [
     ...featured.filter((item) => item.category === category.id),
     ...inCategory.filter((item) => !item.featured),
+    ...all.filter(isUnderReview),
   ])
   return {
     id: category.id,
@@ -120,6 +127,15 @@ const catalogCategories = categories.map((category) => {
     counts: countPerBranch(inCategory),
     dataFile,
   }
+})
+
+// The codes of the products with a review question, for the panel's counter (not part of the hash:
+// the database does not need it).
+writeJson('public/data/review.json', {
+  ids: products
+    .filter((product) => product.review)
+    .map((product) => product.id)
+    .sort(),
 })
 
 const dataHash = hashProducts(products)
@@ -132,7 +148,7 @@ writeJson('public/data/catalog.json', {
   vatIncluded: true,
   vatRate: 0.15,
   productCount: products.length,
-  counts: countPerBranch(products),
+  counts: countPerBranch(products.filter((item) => !isUnderReview(item))),
   categories: catalogCategories,
   featured,
 })

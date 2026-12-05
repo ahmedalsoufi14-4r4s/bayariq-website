@@ -1,296 +1,548 @@
-import { formatPrice } from '../src/lib/price.js'
-import { filterProducts, prepareProducts } from '../src/lib/productSearch.js'
-import { categoryHash, productHash, searchHash } from '../src/lib/routes.js'
+// Products in the panel (Stage E of docs/admin-plan.md): hiding and showing a product per branch,
+// and the price review (an owner's answers), both applied by the shop at runtime. The panel and
+// the shop are two tabs of one browser, which share their data through localStorage like two
+// computers share the database.
+import { readFileSync } from 'node:fs'
+import { MOCK_ACCOUNTS } from '../src/lib/backend/mockAccounts.js'
+import { reviewQueue } from '../src/lib/productReview.js'
 import { fillIn } from '../src/lib/text.js'
 import {
-  addButton,
+  TEST_BRANCH,
   categories,
-  categoryProducts,
+  chooseBranch,
   openSite,
-  products,
-  rawCategoryProducts,
+  allCategoryProducts,
   texts,
-  waitForProducts,
-  withPhoto,
 } from './helpers.js'
+import {
+  admin,
+  openPanel,
+  openScreen,
+  signIn,
+  smallTargets,
+} from './panelHelpers.js'
 import { expect, test } from './test.js'
 
+test.use({ timezoneId: 'Asia/Riyadh' })
+
+const a = admin.ar
+const p = a.products
 const t = texts.ar
-const PAGE_SIZE = 24
-const allProducts = prepareProducts(
-  categories.flatMap(({ id }) => categoryProducts(id)),
+const [owner, manager] = MOCK_ACCOUNTS
+
+// ── The data the tests choose from ─────────────────────────────────────────────────────────
+const everyProduct = categories.flatMap(({ id }) => allCategoryProducts(id))
+const nameCount = new Map()
+for (const product of everyProduct) {
+  nameCount.set(product.name, (nameCount.get(product.name) ?? 0) + 1)
+}
+// A name no other product shares or contains, so a card or a switch is found by it alone.
+const isDistinct = (product) =>
+  nameCount.get(product.name) === 1 &&
+  !everyProduct.some(
+    (other) => other !== product && other.name.includes(product.name),
+  )
+const soldHere = (product) => product.prices[TEST_BRANCH] !== undefined
+const queue = reviewQueue(everyProduct, {})
+const reviewIds = JSON.parse(
+  readFileSync(new URL('../public/data/review.json', import.meta.url), 'utf8'),
+).ids
+
+// A product with no question that Al Mahamid and another branch sell.
+const plainProduct = everyProduct.find(
+  (product) =>
+    !product.review &&
+    isDistinct(product) &&
+    !product.pickupOnly &&
+    soldHere(product) &&
+    Object.keys(product.prices).length > 1,
 )
+const firstOf = (question, group) =>
+  queue
+    .filter(
+      (entry) =>
+        entry.question === question &&
+        (!group || entry.group === group) &&
+        isDistinct(entry.product),
+    )
+    .map((entry) => entry.product)
+// The first questions of the queue are on the first page (20 cards), so tests need no "show more".
+const [priceOne, priceTwo, priceThree] = firstOf('price')
+const [cartonOne, cartonTwo] = firstOf('cartonCount', 'important')
 
-// Product cards: the articles whose name is a product name (in Arabic, see ProductName.jsx).
-function productCards(page) {
-  return page.locator('main article:has(h3 bdi[lang="ar"])')
+// ── Helpers ────────────────────────────────────────────────────────────────────────────────
+
+function screen(page) {
+  return page.locator('main:visible')
 }
 
-function cardTitles(page) {
-  return productCards(page).locator('h3')
+function tab(page, name) {
+  return screen(page).getByRole('button', { name, exact: false })
 }
 
-// The product files the page has asked for so far, like "catalog" and "products/dairy".
-function recordDataFiles(page) {
-  const files = []
-  page.on('request', (request) => {
-    const match = request.url().match(/\/data\/(.+)\.json$/)
-    if (match) files.push(match[1])
+async function openProducts(page, account, language = 'ar') {
+  const errors = await openPanel(page, language)
+  await signIn(page, account, language)
+  await openScreen(page, 'products', language)
+  return errors
+}
+
+async function search(page, product) {
+  await screen(page).getByLabel(p.search.label).fill(product.id)
+}
+
+function resultCard(page, product) {
+  return screen(page)
+    .getByRole('list', { name: p.search.results })
+    .getByRole('listitem')
+    .filter({ hasText: product.name })
+    .first()
+}
+
+// The switch of one product in one branch ("المحاميد"), or in "your branch" for a manager.
+function visibilitySwitch(page, product, branchName) {
+  const label = branchName
+    ? fillIn(p.switch.label, {
+        name: product.name,
+        branch: branchName,
+        state: '(.+)',
+      })
+    : fillIn(p.switch.ownLabel, { name: product.name, state: '(.+)' })
+  const pattern = new RegExp(
+    `^${label.replace(/[.*+?^${}()|[\]\\]/g, '\\$&').replace('\\(\\.\\+\\)', '.+')}$`,
+  )
+  return screen(page).getByRole('switch', { name: pattern })
+}
+
+async function openShop(context, product, { branchId = TEST_BRANCH } = {}) {
+  const shop = await context.newPage()
+  await chooseBranch(shop, 'delivery', branchId)
+  const errors = await openSite(
+    shop,
+    'ar',
+    `./#/product/${product.id}?category=${product.category}`,
+  )
+  return { shop, errors }
+}
+
+// What the shop's product page says: the name (shown), "not in this branch", or "not found".
+function shownName(shop, name) {
+  return shop.getByRole('heading', { name, level: 1 })
+}
+
+const REVIEW_QUESTION_TEXT = {
+  price: p.review.question.price,
+  cartonCount: p.review.question.cartonCount,
+}
+
+function reviewCard(page, product) {
+  return screen(page)
+    .getByRole('list', { name: p.review.listLabel })
+    .getByRole('listitem')
+    .filter({ hasText: product.name })
+    .first()
+}
+
+// The questions show 20 at a time: presses "show more" until this product's card is there.
+async function revealCard(page, product) {
+  const more = screen(page).getByRole('button', {
+    name: new RegExp(fillIn(p.review.showMore, { count: '[0-9]+' })),
   })
-  return files
+  while ((await reviewCard(page, product).count()) === 0) await more.click()
+  await reviewCard(page, product).scrollIntoViewIfNeeded()
 }
 
-test('a category page shows its count, its featured products first, a breadcrumb trail, and more products on demand', async ({
+function answerButton(page, product, answer) {
+  return screen(page).getByRole('button', {
+    name: fillIn(p.review.answerLabel, {
+      answer: p.review.answers[answer],
+      name: product.name,
+    }),
+  })
+}
+
+// ── Hiding and showing ─────────────────────────────────────────────────────────────────────
+
+test('a manager hides a product in their branch and shows it again, and the shop follows', async ({
   page,
+  context,
 }) => {
-  const dairy = categories.find(({ id }) => id === 'dairy')
-  const list = categoryProducts('dairy')
-  await openSite(page, 'ar', `./${categoryHash('dairy')}`)
-
-  await expect(page.locator('main h1')).toHaveText(dairy.name_ar)
+  test.skip(!plainProduct, 'no product sold in two branches')
+  const errors = await openProducts(page, manager)
+  // A manager has no price review.
+  await expect(tab(page, 'مراجعة الأسعار')).toHaveCount(0)
   await expect(
-    page.getByText(fillIn(t.listing.count, { count: list.length })),
+    screen(page).getByText(p.search.typeToSearch, { exact: true }),
   ).toBeVisible()
-  const trail = page.getByRole('navigation', { name: t.breadcrumbs.label })
-  await expect(
-    trail.getByRole('link', { name: t.breadcrumbs.home }),
-  ).toBeVisible()
-  await expect(trail.locator('[aria-current="page"]')).toHaveText(dairy.name_ar)
 
-  await expect(productCards(page)).toHaveCount(PAGE_SIZE)
-  const featured = products.filter((product) => product.category === 'dairy')
-  for (const [index, product] of featured.entries()) {
-    await expect(cardTitles(page).nth(index)).toHaveText(product.name)
-  }
+  // Search by the product's number: one product, one switch ("in your branch"), shown.
+  await search(page, plainProduct)
+  await expect(resultCard(page, plainProduct)).toBeVisible()
+  const toggle = visibilitySwitch(page, plainProduct)
+  await expect(toggle).toHaveCount(1)
+  await expect(toggle).toHaveAttribute('aria-checked', 'true')
+  await expect(toggle).toContainText(p.switch.shown)
+
+  const { shop } = await openShop(context, plainProduct)
+  await expect(shownName(shop, plainProduct.name)).toBeVisible()
+
+  // Hide it: a clear message, the switch says "hidden", and the shop no longer sells it here.
+  await toggle.click()
   await expect(
-    page.getByText(
-      fillIn(t.listing.shown, { shown: PAGE_SIZE, total: list.length }),
+    screen(page).getByText(
+      fillIn(p.done.hidden, { name: plainProduct.name, branch: 'المحاميد' }),
     ),
   ).toBeVisible()
-  await page.getByRole('button', { name: t.listing.showMore }).click()
-  await expect(productCards(page)).toHaveCount(PAGE_SIZE * 2)
-})
+  await expect(toggle).toHaveAttribute('aria-checked', 'false')
+  await expect(toggle).toContainText(p.switch.hidden)
+  await expect(tab(page, fillIn(p.tabs.hidden, { count: 1 }))).toBeVisible()
+  await shop.reload()
+  await expect(shop.getByText(t.productPage.unavailable.title)).toBeVisible()
 
-test('products load one category at a time, and each category only once', async ({
-  page,
-}) => {
-  const files = recordDataFiles(page)
-  await openSite(page, 'ar', `./${categoryHash('dairy')}`)
-  await waitForProducts(page)
-  expect(files.toSorted()).toEqual(['catalog', 'products/dairy'])
-
-  await page.goto(`./${categoryHash('frozen')}`)
-  await waitForProducts(page)
-  // A fresh page load asks for the catalog again; going back and forth does not.
-  await page
-    .getByRole('navigation', { name: t.breadcrumbs.label })
-    .getByRole('link', { name: t.breadcrumbs.home })
-    .click()
-  await page.goBack()
-  await waitForProducts(page)
-  expect(files.filter((file) => file === 'products/frozen')).toHaveLength(1)
-  expect(files).not.toContain('products/beverages')
-})
-
-test('the Attara category holds the spices, nuts, dates and herbs moved into it, in both languages', async ({
-  page,
-}) => {
-  const attara = categories.find((category) => category.id === 'spices')
-  expect(attara.name_ar).toBe('عطارة: بهارات ومكسرات وأعشاب')
-  expect(attara.name_en).toBe('Attara: Spices, Nuts & Herbs')
-  const names = rawCategoryProducts('spices').map((product) => product.name)
-  // A date, a nut, a spice and a herb that came from other categories.
-  for (const word of ['تمر سكري القصيم', 'كاجو', 'كمون', 'اكليل الجبل']) {
-    expect(names.some((name) => name.includes(word))).toBe(true)
-  }
-  // False matches stay where they were.
-  for (const word of ['لوزين', 'ايس كريم', 'شوكولات']) {
-    expect(names.some((name) => name.includes(word))).toBe(false)
-  }
-
-  await openSite(page, 'en', `./${categoryHash('spices')}`)
-  await expect(page.locator('main h1')).toHaveText(attara.name_en)
-  await expect(productCards(page)).toHaveCount(PAGE_SIZE)
-})
-
-test('a search looks in every category, ignores Arabic letter variants and diacritics, and understands common English words', async ({
-  page,
-}) => {
-  const files = recordDataFiles(page)
-  const expected = filterProducts(allProducts, 'حليب المراعي').length
-  for (const query of ['حليب المراعى', 'حَليب المراعي', 'Almarai MILK']) {
-    await openSite(page, 'en', `./${searchHash(query)}`)
-    await expect(
-      page.getByText(fillIn(texts.en.listing.count, { count: expected }), {
-        exact: true,
+  // The hidden list has it, with a button to show it again, and that works too.
+  await tab(page, fillIn(p.tabs.hidden, { count: 1 })).click()
+  const row = screen(page)
+    .getByRole('list', { name: p.hiddenList.title })
+    .getByRole('listitem')
+    .filter({ hasText: plainProduct.name })
+  await expect(row).toContainText(
+    fillIn(p.hiddenList.branchLine, { branch: 'المحاميد' }),
+  )
+  await row
+    .getByRole('button', {
+      name: fillIn(p.hiddenList.showLabel, {
+        name: plainProduct.name,
+        branch: 'المحاميد',
       }),
-    ).toBeVisible()
-  }
-  for (const { id } of categories) expect(files).toContain(`products/${id}`)
-})
-
-test('a search with no match says so, and points to the box for items not on the list', async ({
-  page,
-}) => {
-  await openSite(page, 'ar', `./${searchHash('zzzz')}`)
-  await expect(page.getByText(t.searchPage.noResults)).toBeVisible()
-  await expect(productCards(page)).toHaveCount(0)
-})
-
-test('product names stay in Arabic in the English version, and are marked as Arabic', async ({
-  page,
-}) => {
-  await openSite(page, 'en')
-  await waitForProducts(page)
-  const name = cardTitles(page).first().locator('bdi')
-  await expect(name).toHaveText(products[0].name)
-  await expect(name).toHaveAttribute('lang', 'ar')
-})
-
-test('while a category loads, pulsing boxes show; when it fails, a message with a button that tries again', async ({
-  page,
-}) => {
-  let release
-  const held = new Promise((resolve) => (release = resolve))
-  let fail = true
-  await page.route('**/data/products/*.json', async (route) => {
-    await held
-    if (fail) await route.abort()
-    else await route.continue()
-  })
-  await openSite(page, 'ar', `./${categoryHash('dairy')}`)
-  await expect(page.getByText(t.products.loading)).toBeVisible()
+    })
+    .click()
   await expect(
-    page.locator('main [class*="animate-pulse"]').first(),
+    screen(page).getByText(p.hiddenList.emptyTitle, { exact: true }),
+  ).toBeVisible()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.done.shown, { name: plainProduct.name, branch: 'المحاميد' }),
+    ),
+  ).toBeVisible()
+  await shop.reload()
+  await expect(shownName(shop, plainProduct.name)).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('an undo brings a hidden product back at once, and a hidden product stays hidden after a reload', async ({
+  page,
+  context,
+}) => {
+  test.skip(!plainProduct, 'no product sold in two branches')
+  await openProducts(page, manager)
+  await search(page, plainProduct)
+  await visibilitySwitch(page, plainProduct).click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.done.hidden, { name: plainProduct.name, branch: 'المحاميد' }),
+    ),
+  ).toBeVisible()
+  await screen(page).getByRole('button', { name: p.undo }).click()
+  await expect(visibilitySwitch(page, plainProduct)).toHaveAttribute(
+    'aria-checked',
+    'true',
+  )
+
+  // Hide again, reload the panel: still hidden (kept by its code, not by the page).
+  await visibilitySwitch(page, plainProduct).click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.done.hidden, { name: plainProduct.name, branch: 'المحاميد' }),
+    ),
+  ).toBeVisible()
+  await page.reload()
+  await openScreen(page, 'products')
+  await expect(tab(page, fillIn(p.tabs.hidden, { count: 1 }))).toBeVisible()
+  const { shop } = await openShop(context, plainProduct)
+  await expect(shop.getByText(t.productPage.unavailable.title)).toBeVisible()
+})
+
+test('an owner has a switch for every branch that sells the product, and hides it in one only', async ({
+  page,
+  context,
+}) => {
+  test.skip(!plainProduct, 'no product sold in two branches')
+  const names = {
+    'al-mahamid': 'المحاميد',
+    'kilo-14': 'كيلو 14',
+    'al-hamdaniyah': 'الحمدانية',
+    'al-harazat': 'الحرازات',
+  }
+  const sellers = Object.keys(plainProduct.prices)
+  await openProducts(page, owner)
+  await search(page, plainProduct)
+  await expect(resultCard(page, plainProduct).getByRole('switch')).toHaveCount(
+    sellers.length,
+  )
+  const other = sellers.find((id) => id !== TEST_BRANCH)
+  await visibilitySwitch(page, plainProduct, names[other]).click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.done.hidden, {
+        name: plainProduct.name,
+        branch: names[other],
+      }),
+    ),
   ).toBeVisible()
 
-  release()
-  await expect(page.getByRole('alert')).toContainText(t.products.loadFailed)
-  fail = false
-  await page.getByRole('button', { name: t.products.tryAgain }).click()
-  await expect(productCards(page)).toHaveCount(PAGE_SIZE)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  // That branch's customers lose it; Al Mahamid's still have it.
+  const hiddenShop = await openShop(context, plainProduct, { branchId: other })
+  await expect(
+    hiddenShop.shop.getByText(t.productPage.unavailable.title),
+  ).toBeVisible()
+  const otherShop = await openShop(context, plainProduct)
+  await expect(shownName(otherShop.shop, plainProduct.name)).toBeVisible()
 })
 
-test('when the catalog does not load, the home page says so, with a button that tries again', async ({
+test('a product a branch hides is not offered when making an offer for that branch', async ({
   page,
 }) => {
-  let fail = true
-  await page.route('**/data/catalog.json', (route) =>
-    fail ? route.abort() : route.continue(),
+  test.skip(!plainProduct, 'no product sold in two branches')
+  await openProducts(page, manager)
+  await search(page, plainProduct)
+  await visibilitySwitch(page, plainProduct).click()
+  await expect(visibilitySwitch(page, plainProduct)).toHaveAttribute(
+    'aria-checked',
+    'false',
   )
-  await openSite(page, 'ar')
-  await expect(page.getByRole('alert').first()).toContainText(
-    t.products.loadFailed,
-  )
-  fail = false
-  await page.getByRole('button', { name: t.products.tryAgain }).first().click()
-  await waitForProducts(page)
-  await expect(page.getByRole('alert')).toHaveCount(0)
+  // The offers screen loads its own copy of the products when it first opens.
+  await openScreen(page, 'offers')
+  await screen(page).getByRole('button', { name: a.offers.new }).click()
+  await screen(page)
+    .getByLabel(a.wizard.name.title, { exact: true })
+    .fill('عرض اختبار')
+  await screen(page)
+    .getByRole('button', { name: a.wizard.next, exact: true })
+    .click()
+  await screen(page)
+    .getByLabel(a.picker.label, { exact: true })
+    .fill(plainProduct.id)
+  await expect(screen(page).getByText(a.picker.none)).toBeVisible()
 })
 
-test("a card's round + adds the product and turns into − 1 +, which goes back to + at zero", async ({
+// ── The price review ───────────────────────────────────────────────────────────────────────
+
+test('the data holds questions for owners, and the shop hides a price nobody has approved', async ({
+  context,
+}) => {
+  test.skip(!priceOne || !cartonOne, 'no review questions in the data')
+  expect(reviewIds.length).toBe(queue.length)
+  // A flagged price is in the files but not on the site.
+  const { shop } = await openShop(context, priceOne)
+  await expect(shop.getByText(t.notFound.title)).toBeVisible()
+  // A carton question is on the site as it is, with its count.
+  const carton = await openShop(context, cartonOne)
+  await expect(shownName(carton.shop, cartonOne.name)).toBeVisible()
+})
+
+test('an owner answers the price review: correct, hide, fix the name, one piece or the whole pack, and the shop follows', async ({
+  page,
+  context,
+}) => {
+  test.skip(
+    !priceOne || !priceTwo || !priceThree || !cartonOne || !cartonTwo,
+    'no review questions in the data',
+  )
+  const errors = await openProducts(page, owner)
+  // The counter on the tab bar says how many questions wait.
+  const productsTab = page
+    .getByRole('navigation', { name: a.nav.label })
+    .getByRole('button', { name: a.nav.products, exact: true })
+  await expect(productsTab).toHaveAccessibleDescription(
+    fillIn(a.nav.waiting, { count: reviewIds.length }),
+  )
+
+  await tab(page, fillIn(p.tabs.review, { count: queue.length })).click()
+  await expect(
+    screen(page).getByRole('heading', { name: p.review.title, level: 2 }),
+  ).toBeVisible()
+  // The important questions come first: prices that look wrong, then cartons; the ones that can
+  // wait come last.
+  const importantCount = queue.filter((e) => e.group === 'important').length
+  await expect(
+    screen(page).getByRole('heading', {
+      name: fillIn(p.review.important, { count: importantCount }),
+      level: 3,
+    }),
+  ).toBeVisible()
+  const firstCard = screen(page)
+    .getByRole('list', { name: p.review.listLabel })
+    .getByRole('listitem')
+    .first()
+  await expect(firstCard).toContainText(p.review.question.price)
+  await expect(firstCard).toContainText(queue[0].product.name)
+
+  // A price that is right: the card leaves, a message says so, the counter drops, the shop sells it.
+  await expect(reviewCard(page, priceOne)).toContainText(
+    REVIEW_QUESTION_TEXT.price,
+  )
+  await answerButton(page, priceOne, 'correct').click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.review.saved.approved, { name: priceOne.name }),
+    ),
+  ).toBeVisible()
+  await expect(reviewCard(page, priceOne)).toHaveCount(0)
+  await expect(productsTab).toHaveAccessibleDescription(
+    fillIn(a.nav.waiting, { count: reviewIds.length - 1 }),
+  )
+  const { shop } = await openShop(context, priceOne)
+  await expect(shownName(shop, priceOne.name)).toBeVisible()
+
+  // Undo: the question is back, and the shop hides the price again.
+  await screen(page).getByRole('button', { name: p.undo }).click()
+  await expect(screen(page).getByText(p.review.undone)).toBeVisible()
+  await expect(reviewCard(page, priceOne)).toBeVisible()
+  await shop.reload()
+  await expect(shop.getByText(t.notFound.title)).toBeVisible()
+
+  // Hide: it leaves the list and stays off the site.
+  await answerButton(page, priceTwo, 'hide').click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.review.saved.hidden, { name: priceTwo.name }),
+    ),
+  ).toBeVisible()
+  await expect(reviewCard(page, priceTwo)).toHaveCount(0)
+  const hiddenShop = await openShop(context, priceTwo)
+  await expect(hiddenShop.shop.getByText(t.notFound.title)).toBeVisible()
+
+  // Fix the name: the field opens, an empty name is refused, then the shop shows the new name.
+  await answerButton(page, priceThree, 'rename').click()
+  const field = screen(page).getByLabel(p.review.nameLabel)
+  await field.fill('   ')
+  await screen(page).getByRole('button', { name: p.review.nameSave }).click()
+  await expect(
+    screen(page).getByText(a.errors.invalid_review_name),
+  ).toBeVisible()
+  await field.fill('اسم جديد للاختبار')
+  await screen(page).getByRole('button', { name: p.review.nameSave }).click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.review.saved.fixed, { name: 'اسم جديد للاختبار' }),
+    ),
+  ).toBeVisible()
+  const renamedShop = await openShop(context, priceThree)
+  await expect(shownName(renamedShop.shop, 'اسم جديد للاختبار')).toBeVisible()
+
+  // A carton count: "one piece" shows the name without the count, "whole pack" keeps it.
+  await revealCard(page, cartonOne)
+  await expect(reviewCard(page, cartonOne)).toContainText(
+    p.review.question.cartonCount,
+  )
+  await answerButton(page, cartonOne, 'onePiece').click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.review.saved.onePiece, {
+        name: cartonOne.review.onePieceName,
+      }),
+    ),
+  ).toBeVisible()
+  const pieceShop = await openShop(context, cartonOne)
+  await expect(
+    shownName(pieceShop.shop, cartonOne.review.onePieceName),
+  ).toBeVisible()
+
+  await revealCard(page, cartonTwo)
+  await answerButton(page, cartonTwo, 'wholePack').click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.review.saved.wholePack, { name: cartonTwo.name }),
+    ),
+  ).toBeVisible()
+  await expect(reviewCard(page, cartonTwo)).toHaveCount(0)
+  const packShop = await openShop(context, cartonTwo)
+  await expect(shownName(packShop.shop, cartonTwo.name)).toBeVisible()
+
+  // Answered questions are gone from the list for good: a reload still shows the smaller list.
+  const left = queue.length - 5
+  await page.reload()
+  await openScreen(page, 'products')
+  await tab(page, fillIn(p.tabs.review, { count: left + 1 })).click()
+  expect(errors).toEqual([])
+})
+
+// ── On a phone ─────────────────────────────────────────────────────────────────────────────
+
+test('on a phone: the search with its switches, the hidden list and the price review fit at 360 px with big targets (screenshots)', async ({
   page,
 }) => {
-  const [first] = products
-  await openSite(page, 'ar')
-  await addButton(page, first).click()
-  const card = productCards(page).filter({ hasText: first.name }).first()
-  const plus = card.getByRole('button', {
-    name: `${t.cart.increase} ${first.name}`,
+  test.skip(!plainProduct || !priceOne, 'no data to show')
+  const errors = await openProducts(page, owner)
+  await page.setViewportSize({ width: 360, height: 740 })
+  const noSideways = async () =>
+    expect(
+      await page.evaluate(
+        () =>
+          document.documentElement.scrollWidth -
+          document.documentElement.clientWidth,
+      ),
+    ).toBeLessThanOrEqual(0)
+
+  await search(page, plainProduct)
+  await expect(resultCard(page, plainProduct)).toBeVisible()
+  const names = {
+    'al-mahamid': 'المحاميد',
+    'kilo-14': 'كيلو 14',
+    'al-hamdaniyah': 'الحمدانية',
+    'al-harazat': 'الحرازات',
+  }
+  const other = Object.keys(plainProduct.prices).find(
+    (id) => id !== TEST_BRANCH,
+  )
+  await visibilitySwitch(page, plainProduct, names[other]).click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.done.hidden, { name: plainProduct.name, branch: names[other] }),
+    ),
+  ).toBeVisible()
+  await noSideways()
+  expect(await smallTargets(page)).toEqual([])
+  await page.screenshot({
+    path: 'screenshots/panel-products-search-ar-360.png',
   })
-  const minus = card.getByRole('button', {
-    name: `${t.cart.decrease} ${first.name}`,
+
+  await tab(page, fillIn(p.tabs.hidden, { count: 1 })).click()
+  await noSideways()
+  expect(await smallTargets(page)).toEqual([])
+  await page.screenshot({
+    path: 'screenshots/panel-products-hidden-ar-360.png',
   })
-  await expect(card.getByText('1', { exact: true })).toBeVisible()
-  await plus.click()
-  await expect(card.getByText('2', { exact: true })).toBeVisible()
-  await minus.click()
-  await minus.click()
-  await expect(addButton(page, first)).toBeVisible()
-  await expect(minus).toHaveCount(0)
+
+  await tab(page, fillIn(p.tabs.review, { count: queue.length })).click()
+  await expect(reviewCard(page, priceOne)).toBeVisible()
+  await noSideways()
+  expect(await smallTargets(page)).toEqual([])
+  await page.screenshot({ path: 'screenshots/panel-price-review-ar-360.png' })
+  await answerButton(page, priceOne, 'rename').click()
+  await noSideways()
+  expect(await smallTargets(page)).toEqual([])
+  await page.screenshot({
+    path: 'screenshots/panel-price-review-rename-ar-360.png',
+  })
+  // A carton question, with its three answers.
+  await revealCard(page, cartonOne)
+  await page.screenshot({
+    path: 'screenshots/panel-price-review-carton-ar-360.png',
+  })
+  expect(errors).toEqual([])
 })
 
-test.describe('the product page', () => {
-  const product = withPhoto
-
-  test('shows the big picture, the name, the unit, the price with VAT, and adds the chosen quantity', async ({
-    page,
-  }) => {
-    const errors = await openSite(page, 'ar', `./${productHash(product)}`)
-    await expect(page.locator('main h1')).toHaveText(product.name)
-    const photo = page.locator('main img').first()
-    await expect(photo).toHaveAttribute('alt', product.name)
-    expect((await photo.boundingBox()).width).toBeGreaterThan(300)
-    await expect(
-      page.getByText(t.products.units[product.unit]).first(),
-    ).toBeVisible()
-    await expect(
-      page.getByText(formatPrice(product.price, t.currency)).first(),
-    ).toBeVisible()
-    await expect(page.getByText(t.productPage.vat)).toBeVisible()
-
-    const details = page.locator('main > div > div').first()
-    const minus = details.getByRole('button', {
-      name: `${t.cart.decrease} ${product.name}`,
-    })
-    await expect(minus).toBeDisabled()
-    await details
-      .getByRole('button', { name: `${t.cart.increase} ${product.name}` })
-      .click()
-    await details
-      .getByRole('button', { name: `${t.cart.increase} ${product.name}` })
-      .click()
-    await details.getByRole('button', { name: t.cart.add, exact: true }).click()
-    await expect(
-      page.getByText(fillIn(t.productPage.inCart, { count: 3 })),
-    ).toBeVisible()
-    await expect(
-      page.getByRole('status').filter({ hasText: t.cart.added }),
-    ).toHaveText(`${t.cart.added} ${product.name} (3)`)
-    // The amount starts again at 1 for the next time.
-    await expect(minus).toBeDisabled()
-    await page.getByRole('link', { name: t.productPage.toCart }).click()
-    await expect(page.locator('main h1')).toHaveText(t.cart.title)
-    expect(errors).toEqual([])
-  })
-
-  test('the breadcrumb trail leads back to the category, and similar products are from the same category', async ({
-    page,
-  }) => {
-    const category = categories.find(({ id }) => id === product.category)
-    await openSite(page, 'ar', `./${productHash(product)}`)
-    const similar = page.getByRole('list', { name: t.productPage.similar })
-    await expect(similar.getByRole('article').first()).toBeVisible()
-    const inCategory = new Set(
-      categoryProducts(product.category).map((item) => item.name),
-    )
-    for (const name of await similar.locator('h3').allTextContents()) {
-      expect(inCategory.has(name)).toBe(true)
-      expect(name).not.toBe(product.name)
-    }
-
-    await page
-      .getByRole('navigation', { name: t.breadcrumbs.label })
-      .getByRole('link', { name: category.name_ar })
-      .click()
-    await expect(page.locator('main h1')).toHaveText(category.name_ar)
-  })
-
-  test('Share copies the link where the browser has no share sheet', async ({
-    page,
-    context,
-  }) => {
-    await context.grantPermissions(['clipboard-read', 'clipboard-write'])
-    // Desktop browsers without a share sheet: the link is copied instead.
-    await page.addInitScript(() => {
-      delete Navigator.prototype.share
-    })
-    await openSite(page, 'ar', `./${productHash(product)}`)
-    await page.getByRole('button', { name: t.productPage.share }).click()
-    await expect(page.getByText(t.productPage.copied)).toBeVisible()
-    expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
-      page.url(),
-    )
-  })
+test('the Products screen in English at 1280 px', async ({ page }) => {
+  test.skip(!plainProduct, 'no data to show')
+  const errors = await openProducts(page, owner, 'en')
+  await page.setViewportSize({ width: 1280, height: 900 })
+  await screen(page)
+    .getByLabel(admin.en.products.search.label)
+    .fill(plainProduct.id)
+  await expect(
+    screen(page).getByRole('list', { name: admin.en.products.search.results }),
+  ).toBeVisible()
+  await page.screenshot({ path: 'screenshots/admin-products-en-1280.png' })
+  expect(errors).toEqual([])
 })

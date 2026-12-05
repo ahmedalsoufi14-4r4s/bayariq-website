@@ -16,6 +16,10 @@
 // not deliver them (pickupOnly.js, corrected by data/pickup-only.json). Their names stay as they
 // were before this rule.
 // It also writes attara-moves.md and price-check.md, for Ahmed and the family to check.
+// Products the price checks flag come with `review: { kind: 'price', reason }` and the carton
+// counts the family should decide with `review: { kind: 'carton_count', important, onePieceName }`
+// (the control panel's price review shows both; an owner's answers are applied by the site at
+// runtime, see src/lib/productSettings.js). The flagged prices stay hidden until an owner answers.
 import { readFileSync, writeFileSync } from 'node:fs'
 import {
   ATTARA,
@@ -177,9 +181,8 @@ export function buildProducts() {
     )
   }
 
-  const products = candidates
+  const listed = candidates
     .filter((product) => !hiddenByHand.has(product.id))
-    .filter((product) => !flaggedIds.has(product.id))
     .map(({ posName, ...product }) => ({
       ...product,
       ...(isPickupOnly(
@@ -191,6 +194,20 @@ export function buildProducts() {
       ...(hasPhoto({ ...product, posName }) && {
         image: `images/products/${product.id}.webp`,
       }),
+    }))
+  // The products the site shows, and the flagged ones, which wait for an owner's answer.
+  const products = listed.filter((product) => !flaggedIds.has(product.id))
+  const flagReason = (id) =>
+    flags.sameNameDifferentPrices.includes(id)
+      ? 'sameName'
+      : flags.branchPriceGaps.includes(id)
+        ? 'branchGap'
+        : 'veryHigh'
+  const underReview = listed
+    .filter((product) => flaggedIds.has(product.id))
+    .map((product) => ({
+      ...product,
+      review: { kind: 'price', reason: flagReason(product.id) },
     }))
 
   const branchIds = Object.values(BRANCH_FILES)
@@ -276,6 +293,15 @@ ${rows.join('\n')}`
   const askedOptional = asked.filter(
     (product) => whyAsked(product) === 'optional',
   )
+  // The panel asks the same question: is the price for one piece or the whole pack? The answer
+  // "one piece" gives the name without the count.
+  for (const product of asked) {
+    product.review = {
+      kind: 'carton_count',
+      important: whyAsked(product) !== 'optional',
+      onePieceName: stripCount(byId.get(product.id).posName, 1),
+    }
+  }
   function perUnit(price, kind) {
     if (price === undefined) return ''
     const shown = kind === 'g' || kind === 'ml' ? price * 100 : price
@@ -342,7 +368,7 @@ ${countTable(askedOptional)}
 
 ## 2. Hidden until the family checks them: ${flaggedIds.size} products
 
-These products are not on the site. When the family confirms a price, Ahmed adds the id to \`data/checked-prices.json\` (or corrects it in the POS) and runs \`npm run products\`.
+These products are hidden on the site. An owner answers in the control panel (Products, then Price review): correct, hide, or fix the name. Or, when the family confirms a price, Ahmed adds the id to \`data/checked-prices.json\` (or corrects it in the POS) and runs \`npm run products\`.
 
 ### Same name, clearly different prices in one branch: ${flags.sameNameDifferentPrices.length}
 
@@ -408,5 +434,5 @@ ${hiddenTable(flags.veryHighPrices)}
     `price-check.md: ${asked.length} carton counts to decide, ${flaggedIds.size} hidden`,
   )
 
-  return products
+  return [...products, ...underReview]
 }

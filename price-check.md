@@ -289,7 +289,7 @@ Small packs the price cannot decide. Keeping the count is the safe default, so t
 
 ## 2. Hidden until the family checks them: 207 products
 
-These products are not on the site. When the family confirms a price, Ahmed adds the id to `data/checked-prices.json` (or corrects it in the POS) and runs `npm run products`.
+These products are hidden on the site. An owner answers in the control panel (Products, then Price review): correct, hide, or fix the name. Or, when the family confirms a price, Ahmed adds the id to `data/checked-prices.json` (or corrects it in the POS) and runs `npm run products`.
 
 ### Same name, clearly different prices in one branch: 74
 

@@ -31,7 +31,12 @@ export const {
   getOfferImageUrl,
   listFeatured,
   saveFeatured,
+  listProductSettings,
+  setProductHidden,
+  saveReview,
+  clearReview,
+  listReviewedCodes,
 } = backend
 
 // The products of the site's own files, for the panel's pickers (the same files whichever backend).
-export { loadProducts } from './staticProducts.js'
+export { loadProducts, loadReviewIds } from './staticProducts.js'
