@@ -613,6 +613,323 @@ check(
   r.error ?? settings,
 )
 
+// ── Stage C: the panel saves branch settings, and place_order follows them at once ──────────
+const original = settings.branches.find((branch) => branch.id === 'al-mahamid')
+const settingsFor = (changes = {}) => ({
+  delivers: original.delivers,
+  deliveryOffMessage: original.deliveryOffMessage,
+  hours: original.hours,
+  zones: original.zones,
+  minimumOrder: original.minimumOrder,
+  freeFrom: original.freeFrom,
+  ...changes,
+})
+const save = (branch, value, sub = OWNER) =>
+  as('authenticated', sub, 'select public.save_branch_settings($1, $2) as r', [
+    branch,
+    JSON.stringify(value),
+  ])
+const branchRow = async (id) =>
+  (await db.query('select * from public.branches where id = $1', [id])).rows[0]
+const deliveryOrder = (phone, changes = {}) =>
+  order({
+    phone,
+    mode: 'delivery',
+    distanceKm: 2.4,
+    items: [{ posCode: 'milk', quantity: 2 }], // 33 SAR at Al Mahamid
+    ...changes,
+  })
+
+r = await as('anon', null, 'select public.save_branch_settings($1, $2)', [
+  'al-mahamid',
+  JSON.stringify(settingsFor()),
+])
+check('anon cannot save branch settings', r.error, r)
+r = await save('al-mahamid', settingsFor(), STRANGER)
+check(
+  'a login without a staff row cannot save them',
+  r.error === 'not_allowed',
+  r,
+)
+r = await save('al-mahamid', settingsFor(), MANAGER_K14)
+check('a manager cannot save another branch', r.error === 'not_allowed', r)
+r = await save('nowhere', settingsFor())
+check('an unknown branch is refused', r.error === 'unknown_branch', r)
+
+// can_see_branch is always true or false, never null: a null passes `if not can_see_branch(…)`.
+r = await as(
+  'authenticated',
+  STRANGER,
+  `select public.can_see_branch('al-mahamid') as a, public.can_see_branch(null) as b`,
+)
+check(
+  'can_see_branch is false (not null) for a login without a staff row',
+  r.rows?.[0]?.a === false && r.rows[0].b === false,
+  r,
+)
+// The same login cannot change an order's status either (the check set_order_status asks).
+r = await db.query(`select id from public.orders where number = 'MH-1001'`)
+const firstOrderId = r.rows[0].id
+r = await as(
+  'authenticated',
+  STRANGER,
+  `select public.set_order_status('${firstOrderId}', 'preparing')`,
+)
+check(
+  'a login without a staff row cannot change an order’s status',
+  r.error === 'order_not_found',
+  r,
+)
+// Nor can a disabled owner, for orders or for settings.
+await db.exec(
+  `insert into public.staff (user_id, role, active) values ('${STRANGER}', 'owner', false)`,
+)
+r = await as(
+  'authenticated',
+  STRANGER,
+  `select public.set_order_status('${firstOrderId}', 'preparing')`,
+)
+check(
+  'a disabled owner cannot change an order’s status',
+  r.error === 'order_not_found',
+  r,
+)
+r = await save('al-mahamid', settingsFor(), STRANGER)
+check('a disabled owner cannot save settings', r.error === 'not_allowed', r)
+await db.exec(`delete from public.staff where user_id = '${STRANGER}'`)
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.branch_settings_problem($1)',
+  [JSON.stringify(settingsFor())],
+)
+check('the helper checks are not callable from outside', r.error, r)
+
+// What is refused changes nothing.
+for (const [name, value, code] of [
+  ['not an object', null, 'invalid_settings'],
+  ['delivers as text', settingsFor({ delivers: 'yes' }), 'invalid_delivers'],
+  [
+    'message too long',
+    settingsFor({ deliveryOffMessage: { ar: 'ا'.repeat(301), en: '' } }),
+    'invalid_message',
+  ],
+  [
+    'no message keys',
+    settingsFor({ deliveryOffMessage: {} }),
+    'invalid_message',
+  ],
+  ['no hours', settingsFor({ hours: [] }), 'invalid_hours'],
+  ['hours not a list', settingsFor({ hours: 'always' }), 'invalid_hours'],
+  [
+    'hours with an empty text',
+    settingsFor({ hours: [{ ...original.hours[0], time_en: ' ' }] }),
+    'invalid_hours',
+  ],
+  ['no zones', settingsFor({ zones: [] }), 'invalid_zones'],
+  ['zones not a list', settingsFor({ zones: {} }), 'invalid_zones'],
+  [
+    'zones not growing',
+    settingsFor({
+      zones: [
+        { maxKm: 5, fee: 5, time_ar: 'x', time_en: 'x' },
+        { maxKm: 3, fee: 10, time_ar: 'x', time_en: 'x' },
+      ],
+    }),
+    'invalid_zones',
+  ],
+  [
+    'a negative fee',
+    settingsFor({
+      zones: [{ maxKm: 3, fee: -1, time_ar: 'x', time_en: 'x' }],
+    }),
+    'invalid_zones',
+  ],
+  [
+    'a distance as text',
+    settingsFor({
+      zones: [{ maxKm: '3', fee: 5, time_ar: 'x', time_en: 'x' }],
+    }),
+    'invalid_zones',
+  ],
+  [
+    'a zone without its time',
+    settingsFor({ zones: [{ maxKm: 3, fee: 5, time_ar: 'x' }] }),
+    'invalid_zones',
+  ],
+  ['a negative minimum', settingsFor({ minimumOrder: -1 }), 'invalid_minimum'],
+  ['a minimum as text', settingsFor({ minimumOrder: '20' }), 'invalid_minimum'],
+  [
+    'no free-delivery amount',
+    settingsFor({ freeFrom: null }),
+    'invalid_free_from',
+  ],
+  [
+    'free delivery below the minimum',
+    settingsFor({ minimumOrder: 50, freeFrom: 40 }),
+    'invalid_free_from',
+  ],
+]) {
+  r = await save('al-mahamid', value)
+  check(`refuses settings: ${name}`, r.error === code, r)
+}
+let row = await branchRow('al-mahamid')
+check(
+  'refused settings left the branch as it was',
+  row.delivers === true &&
+    Number(row.minimum_order) === 20 &&
+    row.zones.length === 2 &&
+    row.updated_by === null,
+  row,
+)
+
+// A raised minimum: the very next order is held to it.
+r = await save('al-mahamid', settingsFor({ minimumOrder: 40 }))
+check('an owner saves a branch', r.rows?.[0]?.r?.saved === true, r)
+row = await branchRow('al-mahamid')
+check(
+  'it records who saved and when',
+  row.updated_by === OWNER && Number(row.minimum_order) === 40,
+  row,
+)
+r = await place(deliveryOrder('0571111101'))
+check(
+  'a raised minimum refuses a smaller delivery order',
+  r.error === 'below_minimum',
+  r,
+)
+r = await place(
+  deliveryOrder('0571111102', { items: [{ posCode: 'milk', quantity: 3 }] }),
+)
+check(
+  'and accepts one that reaches it (49.5)',
+  r.rows?.[0]?.result?.subtotal == 49.5,
+  r,
+)
+r = await place(order({ phone: '0571111103' }))
+check(
+  'the minimum never holds back a pickup order',
+  r.rows?.[0]?.result?.total == 33,
+  r,
+)
+
+// A manager saves their own branch, with the texts trimmed and unknown keys dropped.
+r = await save(
+  'kilo-14',
+  {
+    ...settingsFor(),
+    hours: [
+      {
+        days_ar: '  كل يوم ',
+        days_en: 'Daily',
+        time_ar: '9–5',
+        time_en: '9–5',
+        evil: 'x',
+      },
+    ],
+    extra: 'ignored',
+  },
+  MANAGER_K14,
+)
+check('a manager saves their own branch', r.rows?.[0]?.r?.saved === true, r)
+row = await branchRow('kilo-14')
+check(
+  'texts are trimmed and unknown keys are not kept',
+  row.hours.length === 1 &&
+    row.hours[0].days_ar === 'كل يوم' &&
+    !('evil' in row.hours[0]),
+  row.hours,
+)
+
+// Delivery switched off: no delivery order, pickup still works.
+r = await save(
+  'al-mahamid',
+  settingsFor({
+    delivers: false,
+    deliveryOffMessage: { ar: 'مغلق مؤقتًا', en: 'Closed for now' },
+  }),
+)
+check('delivery is switched off', r.rows?.[0]?.r?.saved === true, r)
+r = await place(deliveryOrder('0571111104'))
+check(
+  'then a delivery order is refused',
+  r.error === 'branch_does_not_deliver',
+  r,
+)
+r = await place(order({ phone: '0571111105' }))
+check(
+  'and a pickup order is still accepted',
+  r.rows?.[0]?.result?.total == 33,
+  r,
+)
+r = await as('anon', null, 'select public.get_public_settings() as s')
+const offBranch = r.rows?.[0]?.s?.branches?.find((b) => b.id === 'al-mahamid')
+check(
+  'the public settings carry the new values',
+  offBranch?.delivers === false &&
+    offBranch.deliveryOffMessage.en === 'Closed for now' &&
+    // (this save brought the minimum back to the original 20)
+    Number(offBranch.minimumOrder) === 20,
+  offBranch,
+)
+
+// New fees and zones: the fee and the reach follow the saved zones.
+r = await save(
+  'al-mahamid',
+  settingsFor({
+    delivers: true,
+    minimumOrder: 20,
+    freeFrom: 100,
+    zones: [{ maxKm: 1, fee: 3, time_ar: 'قريب', time_en: 'near' }],
+  }),
+)
+check(
+  'delivery is back on with one small zone',
+  r.rows?.[0]?.r?.saved === true,
+  r,
+)
+r = await place(deliveryOrder('0571111106', { distanceKm: 0.8 }))
+check(
+  'the fee is the new zone’s (3)',
+  r.rows?.[0]?.result?.deliveryFee == 3 && r.rows[0].result.total == 36,
+  r,
+)
+r = await place(deliveryOrder('0571111107', { distanceKm: 2.4 }))
+check('a place beyond the new last zone is too far', r.error === 'too_far', r)
+r = await place(
+  deliveryOrder('0571111108', {
+    distanceKm: 0.8,
+    items: [{ posCode: 'milk', quantity: 7 }], // 115.5, above the new free-delivery amount
+  }),
+)
+check(
+  'free delivery starts at the new amount',
+  r.rows?.[0]?.result?.deliveryFee == 0 && r.rows[0].result.total == 115.5,
+  r,
+)
+// Change must be larger than the most the order can cost, with the new highest fee (3).
+r = await place(
+  deliveryOrder('0571111109', {
+    distanceKm: 0.8,
+    payment: 'cash',
+    change: 50,
+    items: [{ posCode: 'milk', quantity: 3 }], // 49.5 + 3 = 52.5, so 50 is too small
+  }),
+)
+check(
+  'a change note is checked against the new fee',
+  r.error === 'invalid_change',
+  r,
+)
+
+// Back to what the branch had, so the checks below start from the seed.
+r = await save('al-mahamid', settingsFor())
+check(
+  'the original settings can be saved back',
+  r.rows?.[0]?.r?.saved === true,
+  r,
+)
+
 // A second sync replaces everything and keeps the overrides.
 r = await as(
   'service_role',

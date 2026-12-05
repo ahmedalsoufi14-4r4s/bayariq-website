@@ -1,4 +1,3 @@
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
   findNearestDeliveringBranch,
@@ -11,10 +10,10 @@ import {
 } from '../lib/delivery.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
+import { useDelivery, useStore } from '../settings/SettingsContext.js'
 import { AlertIcon, ClockIcon, MapPinIcon, TruckIcon } from './Icons.jsx'
 import { BUTTON_OUTLINE, CARD, TEXT_BUTTON } from './styles.js'
 
-const { delivery } = store
 const ICON = 'mt-0.5 size-5 shrink-0 text-main-ink'
 
 // One line of the box: an icon and its text.
@@ -40,6 +39,8 @@ function DeliveryInfo({
   onChoosePickup,
 }) {
   const { t, language } = useLanguage()
+  const store = useStore()
+  const delivery = useDelivery()
   const texts = t.order.delivery
   const { place, status, locate, forget } = customerLocation
   const km = getMaxKm(delivery)
@@ -121,7 +122,7 @@ function DeliveryInfo({
       <Line Icon={ClockIcon} motion="motion-safe:card-active:animate-spin-once">
         <p>{texts.hours}</p>
         <ul className="text-muted">
-          {delivery.hours.map((row) => (
+          {store.delivery.hours.map((row) => (
             <li key={row.days_en}>
               {row[`days_${language}`]}: {row[`time_${language}`]}
             </li>

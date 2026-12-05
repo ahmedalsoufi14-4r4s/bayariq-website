@@ -3,7 +3,6 @@ import { placeOrder } from '../lib/backend/index.js'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useCart } from '../cart/CartContext.js'
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { getDeliveryAlternative } from '../lib/branchChoice.js'
 import { getSendHintKey } from '../lib/branches.js'
@@ -20,7 +19,13 @@ import { buildOrderMessage, buildWhatsAppUrl } from '../lib/orderMessage.js'
 import { buildOrderPayload, normalizePhone } from '../lib/orderValidation.js'
 import { getChangeNotes, getMostToPay } from '../lib/payment.js'
 import { formatPrice } from '../lib/price.js'
+import { getDeliveryOffMessage } from '../lib/storeSettings.js'
 import { fillIn } from '../lib/text.js'
+import {
+  useDelivery,
+  useRefreshSettings,
+  useStore,
+} from '../settings/SettingsContext.js'
 import DeliveryInfo from './DeliveryInfo.jsx'
 import FreeDeliveryProgress from './FreeDeliveryProgress.jsx'
 import {
@@ -39,8 +44,6 @@ import {
   BUTTON_OUTLINE,
   TEXT_BUTTON,
 } from './styles.js'
-
-const { delivery, payment } = store
 
 // The border darkens on hover; on focus it turns green and a soft ring fades in around it.
 // py-2.5 makes the one-line fields 46px tall, easy to tap.
@@ -98,6 +101,11 @@ function SumLine({ label, children, isTotal = false }) {
 function OrderForm({ onSent }) {
   const { t, language } = useLanguage()
   const branchLabel = useBranchLabel()
+  // The store with the panel's settings on top, and the delivery rules of the chosen branch.
+  const store = useStore()
+  const { payment } = store
+  const delivery = useDelivery()
+  const refreshSettings = useRefreshSettings()
   // Only the products the chosen branch sells go into the sums and the order.
   const {
     availableLines: lines,
@@ -257,6 +265,9 @@ function OrderForm({ onSent }) {
     if (result.status === 'refused') {
       whatsAppWindow?.close()
       setRefusal(result.code)
+      // The refusal may mean this page's settings are old (the minimum was raised, delivery was
+      // switched off): ask again, so the form follows the database.
+      refreshSettings()
       return
     }
     // Saved: the message carries the order number. No answer: it goes out without one.
@@ -329,6 +340,7 @@ function OrderForm({ onSent }) {
       <div aria-live="polite">
         {isPickupOnly && (
           <PickupOnlyNotice
+            message={getDeliveryOffMessage(branch, language)}
             alternative={getDeliveryAlternative({
               branch,
               place,

@@ -22,4 +22,6 @@ export const {
   getOrderDetails,
   watchOrders,
   setOrderStatus,
+  listBranchSettings,
+  saveBranchSettings,
 } = backend

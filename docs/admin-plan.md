@@ -71,7 +71,7 @@ All in the `public` schema, RLS on (`supabase/migrations/20261205120000_schema.s
 | `set_order_status(id, status, reason)`       | staff        | checks the branch and the step, updates, writes the history row (who and when).                                                                                   |
 | `start_product_sync` / `finish_product_sync` | service role | the two ends of `npm run sync-products`.                                                                                                                          |
 | `delete_old_orders()`                        | pg_cron      | the 12-month cleanup.                                                                                                                                             |
-| `save_branch_settings(branch, settings)`     | staff        | Stage C.                                                                                                                                                          |
+| `save_branch_settings(branch, settings)`     | staff        | Stage C: an owner saves any branch, a manager only their own; checks every value, saves, records who and when. See "Branch settings" below.                       |
 
 ### `place_order` checks
 
@@ -85,7 +85,19 @@ All in the `public` schema, RLS on (`supabase/migrations/20261205120000_schema.s
 8. Payment cash or card; change from 50, 100, 200 or 500, larger than the most the order can cost.
 9. Prices and totals come from `product_prices`, never from the browser.
 
-The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 104 cases (RLS for visitors, managers and owners, every refusal, the sync, the cleanup).
+The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 153 cases (RLS for visitors, managers and owners, every refusal, branch settings and `place_order` following them, the sync, the cleanup).
+
+### Branch settings (Stage C)
+
+`place_order` takes the branch's rules from the `branches` row on every order (`delivers`, `minimum_order`, `zones`, `free_from`), never from the site, so a saved setting is the rule for the very next order. `save_branch_settings(branch, settings)` is the only way a login changes that row (the table has no write right), and it refuses anything `place_order` could not work with:
+
+- `delivers` a real true or false; the message shown when delivery is off, up to 300 characters in each language (empty: the usual sentence);
+- 1 to 7 rows of hours, 1 to 5 zones (nearest first and strictly growing, up to 50 km, a fee from 0 to 100, the arrival time in both languages), a minimum order from 0 to 10000, and a free-delivery amount that is a number above 0 and never below the minimum (a `null` there would read as "free for everyone" on a site that compares a total with it);
+- an owner may save any branch, a manager only their own (`can_see_branch`), a disabled or unknown login nothing.
+
+The site's copy is `src/lib/branchSettings.js` (`validateBranchSettings`, so the panel can say what is wrong before asking; a unit test checks that its error codes are exactly the ones the SQL raises, and that each has a sentence in both languages). `openingHours` (for search engines) is not changed here: it is built into the pages from `store.json`.
+
+`can_see_branch` once answered `null` (not `false`) for a login with no staff row, which passed `if not can_see_branch(…)` in `set_order_status`: migration `20261205145000_can_see_branch_never_null.sql` fixes it, and `database-check.mjs` has a case for each function.
 
 ## Order status flow
 
@@ -103,14 +115,14 @@ The same rules are in SQL (`order_step_allowed`) and in `src/lib/orderStatus.js`
 - `rest.js` (the shop): `placeOrder(order)` → `saved` (with the number), `refused` (with the code) or `offline`; `getPublicSettings()` → the settings or null. Plain `fetch`, with time limits.
 - `mock.js`: the same in memory, for the Playwright build (`.env.e2e` sets `VITE_BACKEND=mock`); a test can make it answer `offline` or refuse with a code through localStorage.
 - `index.js`: the only import for pages and components.
-- `admin.js` (panel only, the panel's door): picks `adminSupabase.js` (`@supabase/supabase-js`, made on first use) or, in the Playwright build, `adminMock.js` (two test logins). From Stage B: sign in and out, the reset-password link, the staff row, orders with filters, the count of new orders, an order's items and history, live updates (Realtime, which applies the same RLS), and `set_order_status`. Later stages add settings, offers, featured, visibility, reviews and staff.
-- `mockOrders.js`: the in-memory orders, kept in localStorage, so the shop's mock and the panel's mock share them between tabs like two computers share the database.
+- `admin.js` (panel only, the panel's door): picks `adminSupabase.js` (`@supabase/supabase-js`, made on first use) or, in the Playwright build, `adminMock.js` (two test logins). From Stage B: sign in and out, the reset-password link, the staff row, orders with filters, the count of new orders, an order's items and history, live updates (Realtime, which applies the same RLS), and `set_order_status`. From Stage C: every branch's settings (`listBranchSettings`) and saving them (`saveBranchSettings`, the `save_branch_settings` function). Later stages add offers, featured, visibility, reviews and staff.
+- `mockOrders.js`, `mockSettings.js`: the in-memory orders and branch settings, kept in localStorage, so the shop's mock and the panel's mock share them between tabs like two computers share the database. The shop's mock refuses like `place_order` (delivery from a branch that stopped delivering, below the minimum, too far). `mockAccounts.js` holds the two test logins.
 
 ## How the public site changes
 
 - **Order form (Stage B):** a required phone field and a hidden honeypot field.
 - **Send order (Stage B):** save with `place_order` (up to 6 seconds), then open WhatsApp with the order number in the message, then show the number on a confirmation screen. If the database does not answer, WhatsApp still goes out without a number. If it refuses, the customer sees why. WhatsApp is opened so the browser does not block it after the wait.
-- **Runtime settings (Stages C to E):** `get_public_settings()` once on load, without blocking the page; the static files until it answers or when it fails. `index.html` gets a `preconnect` to Supabase.
+- **Runtime settings (Stage C, then D and E):** `SettingsProvider` (`src/settings/`) asks `get_public_settings()` once when the page opens, without blocking it, and again after the database refused an order (the page's copy may be out of date). Until it answers, or when it never does, every value comes from `store.json`; a value from the database that is not usable is ignored (`src/lib/storeSettings.js`). From Stage C each branch carries its own rules (`branch.delivery`: zones, minimum, free amount) and whether it delivers, its hours and its delivery-off message: the cart, the progress bar, the order form, the branch chooser, the delivery page, the top strip, the banner and the chat use the chosen branch's (or, before one is chosen, the first delivering branch's). A saved delivery choice from a branch that stopped delivering no longer fits, and the visitor chooses again. The hours of delivery stay in `store.json`.
 - **Price-check products (Stage E):** built with a review flag and hidden unless the database says "approved" or "fixed". Without the database they stay hidden, as now.
 
 ## Panel screens (`admin.html`)
@@ -119,7 +131,7 @@ Arabic first, RTL, English toggle, works on a phone. The site's colours and font
 
 1. **Login:** email and password; "forgot password" sends a reset link.
 2. **Orders (home):** live list (new orders appear without refresh, with a short sound and a badge, also in the tab title). Filters: branch (owners), status, dates. Details: items, totals, customer, phone (call or WhatsApp), delivery or pickup, location link, notes, payment and change, history. Buttons for the next allowed step; cancel asks for a reason.
-3. **Branch settings:** delivery on or off, the message when off (ar/en), hours, zones and fees, minimum order, free-delivery threshold.
+3. **Branch settings (Stage C):** the second screen, next to Orders (the orders screen stays on the page, hidden, so new orders keep their sound, badge and title). An owner picks the branch; a manager has theirs. Delivery on or off, the message when off (ar/en), zones and fees, minimum order, free-delivery amount, hours; checked before saving and again by the database.
 4. **Offers:** create and edit (titles and details ar/en, dates, branches, picture, products, including the POS's own offer items). **Featured:** per branch, search and order; no pickup-only products.
 5. **Products:** search; per branch shown or hidden. **Price review:** a simple queue from `price-check.md`: approve, hide, or fix the name or carton answer. Codes no longer in the data (`orphan_overrides`) are listed for review.
 6. **Users (owners only):** invite a manager (email, name, branch), change the branch, disable or enable. Inviting and disabling run in the `invite-staff` and `set-staff-active` Edge Functions, which check that the caller is an owner.
@@ -130,7 +142,7 @@ Each stage: lint, format:check, build, `npm test`, `npm run check` green, then c
 
 - **A. Database and backend module (done):** the product source split, migrations (tables, RLS, helpers, `place_order`, `set_order_status`, `get_public_settings`, the sync functions, the cleanup job, the branch seed), `npm run sync-products` with the build check and the deploy check, `src/lib/backend/` (config, rest, mock), `orderValidation.js`, `orderStatus.js`, `orderNumber.js` with unit tests, the PGlite database check, `.env.local`, the e2e build in `dist-e2e/` with the mock backend, and the real build in the deploy job.
 - **B. Orders (done):** the mobile and honeypot fields, save then WhatsApp with the number (the window opens during the tap), the confirmation screen (the cart empties and becomes "your last order"), a sentence for every refusal; `admin.html` (`noindex`) with sign-in, "forgot password", the live orders screen (filters, badge, tab title, sound, connection state) and the order dialog (call or WhatsApp the customer, status steps, cancel with a reason, history with who and when). Because orders are saved from this stage on, the privacy page's sections "طلبك" and "موقعك" were rewritten here (from Stage F) and carry a draft note until the family approves them. Playwright tests for both against the mocks (`e2e/orders.spec.js`, `e2e/admin.spec.js`).
-- **C. Branch settings:** the screen, `save_branch_settings`, the site reads them at runtime with the static fallback.
+- **C. Branch settings (done):** the screen, `save_branch_settings` (and `branch_settings_problem`), the site reads the settings at runtime with the static fallback (`SettingsProvider`), each branch with its own rules, `place_order` and the shop's mock following them, and the `can_see_branch` fix. Tests: `branchSettings` and `storeSettings` unit tests, new database cases for `save_branch_settings` and for `place_order` following the settings, `e2e/settings.spec.js` (11 tests: the saved values reaching the shop, a stale page being refused, validation, a manager, 360 and 1280 screenshots).
 - **D. Offers and featured:** the screens, the site reads them at runtime with the static fallback.
 - **E. Products:** hide and show per branch, the simple price review queue, review-flagged products in the build, runtime hiding and decisions, orphan overrides.
 - **F. Users, privacy, docs:** the users screen and the two Edge Functions, the privacy page's final text after the family's answer (its draft sections came in Stage B), `docs/database-export.md` (pg_dump and the move).

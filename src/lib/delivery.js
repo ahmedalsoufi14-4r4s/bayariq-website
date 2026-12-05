@@ -1,4 +1,5 @@
-// The delivery rules. All their numbers come from "delivery" in store.json:
+// The delivery rules. All their numbers come from "delivery" in store.json, or from a branch's own
+// settings (its `delivery`, saved in the panel), which have the same shape:
 //   zones         [{ maxKm: 3, fee: 5 }, { maxKm: 5, fee: 10 }], nearest zone first
 //   minimumOrder  the smallest order that can be delivered, in SAR
 //   freeFrom      orders from this total are delivered for free
@@ -66,12 +67,16 @@ export function getDeliveryFee({ total, distanceKm, delivery }) {
   return isFree ? 0 : zone.fee
 }
 
-// The nearest branch that can deliver to this place, or null when all are too far.
+// The nearest branch that can deliver to this place, or null when all are too far. Each branch
+// delivers as far as its own zones reach (`branch.delivery`, see src/lib/storeSettings.js);
+// delivery gives the rules of a branch that has none of its own.
 export function findNearestDeliveringBranch(place, branches, delivery) {
   const reachable = branches
     .filter((branch) => branch.delivers === true)
     .map((branch) => ({ branch, distanceKm: getDistanceKm(place, branch) }))
-    .filter(({ distanceKm }) => getZone(distanceKm, delivery))
+    .filter(({ distanceKm, branch }) =>
+      getZone(distanceKm, branch.delivery ?? delivery),
+    )
     .sort((a, b) => a.distanceKm - b.distanceKm)
   return reachable[0]?.branch ?? null
 }

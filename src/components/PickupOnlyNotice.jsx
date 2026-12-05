@@ -8,9 +8,12 @@ import { BUTTON_OUTLINE, CARD } from './styles.js'
 // ("delivers": false in store.json): the store's message, and one tap to pick the order up at
 // that branch instead, or to have it delivered by alternative, the nearest branch that delivers
 // (getDeliveryAlternative in src/lib/branchChoice.js; null when none reaches the customer).
+// message is the sentence the branch's staff saved in the panel for this language, or null for
+// the usual one.
 // Like every warning it has an icon and clear text, never color alone. It is a box, so it lifts
 // and glows under the pointer, and its icon wiggles.
 function PickupOnlyNotice({
+  message = null,
   alternative,
   onPickup,
   onChooseBranch,
@@ -24,7 +27,7 @@ function PickupOnlyNotice({
     <div className={`space-y-3 p-4 text-sm ${CARD} ${className}`}>
       <p className="flex items-start gap-2 font-bold">
         <AlertIcon className="mt-0.5 size-5 shrink-0 text-main-ink motion-safe:card-active:animate-wiggle" />
-        {texts.message}
+        {message ?? texts.message}
       </p>
       <div className="flex flex-wrap gap-2">
         <button

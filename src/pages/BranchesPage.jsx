@@ -2,14 +2,15 @@ import BranchCard from '../components/BranchCard.jsx'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import PageTitle from '../components/PageTitle.jsx'
 import { reveal } from '../components/reveal.js'
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
+import { useStore } from '../settings/SettingsContext.js'
 import { usePageTitle } from '../router/usePageTitle.js'
 
 // "Our branches" (#/branches): one card for each active branch in store.json, with its hours,
 // address, phone, WhatsApp and map.
 function BranchesPage() {
   const { t } = useLanguage()
+  const store = useStore()
   usePageTitle(t.contact.title)
 
   return (

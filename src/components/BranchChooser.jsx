@@ -1,7 +1,6 @@
 import { useLayoutEffect, useRef, useState } from 'react'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import { useBranchLabel } from '../branch/useBranchLabel.js'
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
   getDeliveryAlternative,
@@ -10,7 +9,9 @@ import {
   suggestBranch,
 } from '../lib/branchChoice.js'
 import { formatDistance } from '../lib/delivery.js'
+import { getDeliveryOffMessage } from '../lib/storeSettings.js'
 import { fillIn } from '../lib/text.js'
+import { useStore } from '../settings/SettingsContext.js'
 import {
   AlertIcon,
   CloseIcon,
@@ -44,6 +45,7 @@ const CHOICE =
 function BranchChooser() {
   const { t, language, localize } = useLanguage()
   const branchLabel = useBranchLabel()
+  const store = useStore()
   const { choice, saveChoice, closeChooser, customerLocation } =
     useBranchChoice()
   const { place, status, locate } = customerLocation
@@ -250,6 +252,7 @@ function BranchChooser() {
             {isPickupOnly && (
               <PickupOnlyNotice
                 className="mt-3"
+                message={getDeliveryOffMessage(selected, language)}
                 alternative={getDeliveryAlternative({
                   branch: selected,
                   place,

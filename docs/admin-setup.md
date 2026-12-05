@@ -85,9 +85,13 @@ A manager sees only their branch's orders. To stop someone: `update public.staff
 
 `https://ahmedalsoufi14-4r4s.github.io/bayariq-website/admin.html` (on your computer: `http://localhost:5173/bayariq-website/admin.html`). No page of the shop links to it, and search engines are told not to list it. Keep it open on the branch's computer or phone: new orders appear by themselves, with a short sound (allowed by the browser after the first click on the page).
 
+### Branch settings
+
+The second screen, **إعدادات الفرع** / **Branch settings**: an owner chooses the branch, a manager has their own. Delivery on or off (and the message shown instead, in Arabic and English), the fees and the reach of each delivery zone, the minimum order, the amount from which delivery is free, and the opening hours. **Save** checks the values and tells you what is wrong. What is saved shows on the shop within moments of the next page load, and the database holds every new order to it: a delivery order below the new minimum, from a branch that stopped delivering, or farther than the last zone is refused (the customer sees why). The screen needs the migrations of Stage C (`npx supabase db push`, step 2) first.
+
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 104 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 153 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite

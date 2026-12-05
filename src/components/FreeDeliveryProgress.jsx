@@ -1,18 +1,16 @@
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { getFreeDeliveryProgress } from '../lib/delivery.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
+import { useDelivery } from '../settings/SettingsContext.js'
 import { CheckIcon, TruckIcon } from './Icons.jsx'
 
 // "باقي 35 ر.س للتوصيل المجاني" with a bar that fills up as the cart grows. The bar grows with
 // scale (from the start side), which phones animate smoothly, and jumps with less motion.
 function FreeDeliveryProgress({ total }) {
   const { t } = useLanguage()
-  const { missing, ratio, isFree } = getFreeDeliveryProgress(
-    total,
-    store.delivery,
-  )
+  const delivery = useDelivery()
+  const { missing, ratio, isFree } = getFreeDeliveryProgress(total, delivery)
 
   return (
     <div>
@@ -32,8 +30,8 @@ function FreeDeliveryProgress({ total }) {
         role="progressbar"
         aria-label={t.cart.freeDeliveryProgress}
         aria-valuemin={0}
-        aria-valuemax={store.delivery.freeFrom}
-        aria-valuenow={Math.min(total, store.delivery.freeFrom)}
+        aria-valuemax={delivery.freeFrom}
+        aria-valuenow={Math.min(total, delivery.freeFrom)}
         className="mt-2 h-2.5 overflow-hidden rounded-full bg-main-soft"
       >
         <div

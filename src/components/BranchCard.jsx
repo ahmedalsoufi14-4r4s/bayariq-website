@@ -83,9 +83,9 @@ function BranchCard({ branch }) {
             <p className={MUTED}>{t.comingSoon}</p>
           ) : (
             <dl className="mt-2 space-y-2">
-              {branch.hours.map((row) => (
+              {branch.hours.map((row, index) => (
                 <div
-                  key={row.days_en}
+                  key={index}
                   className="flex justify-between gap-4 border-b border-line pb-2"
                 >
                   <dt>{localize(row, 'days')}</dt>

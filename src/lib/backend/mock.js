@@ -7,10 +7,12 @@
 //   "slow"                       answers after 1.5 seconds (to see "Sending…")
 //   "refuse:item_not_available"  as if the database refused the order with that code
 import store from '../../data/store.json'
-import { getDeliveryFee } from '../delivery.js'
+import { getDeliveryFee, getZone } from '../delivery.js'
 import { formatOrderNumber } from '../orderNumber.js'
 import { normalizePhone, validateOrder } from '../orderValidation.js'
+import { applyPublicSettings } from '../storeSettings.js'
 import { readMockOrders, saveMockOrders } from './mockOrders.js'
+import { readMockSettings } from './mockSettings.js'
 
 function testBehaviour() {
   try {
@@ -58,7 +60,9 @@ export async function placeOrder(order) {
   if (behaviour.startsWith('refuse:')) {
     return { status: 'refused', code: behaviour.slice(7), detail: null }
   }
-  const branch = store.branches.find((item) => item.id === order.branchId)
+  // Like place_order, it reads the branch's settings as saved in the panel on every order.
+  const { branches } = applyPublicSettings(store, await getPublicSettings())
+  const branch = branches.find((item) => item.id === order.branchId)
   const [code] = validateOrder(order, branch)
   if (code) return { status: 'refused', code, detail: null }
 
@@ -66,12 +70,23 @@ export async function placeOrder(order) {
   const number = formatOrderNumber(branch.orderCode, 1001 + orders.length)
   const items = priceItems(order)
   const subtotal = items.reduce((sum, item) => sum + item.lineTotal, 0)
+  // The checks of place_order that need the prices and the branch's rules: the minimum order, and
+  // a place farther than the last zone.
+  if (order.mode === 'delivery') {
+    const { delivery } = branch
+    if (subtotal < delivery.minimumOrder) {
+      return { status: 'refused', code: 'below_minimum', detail: null }
+    }
+    if (order.distanceKm !== null && !getZone(order.distanceKm, delivery)) {
+      return { status: 'refused', code: 'too_far', detail: null }
+    }
+  }
   const deliveryFee =
     order.mode === 'delivery'
       ? getDeliveryFee({
           total: subtotal,
           distanceKm: order.distanceKm,
-          delivery: store.delivery,
+          delivery: branch.delivery,
         })
       : 0
   const now = new Date().toISOString()
@@ -113,7 +128,11 @@ export async function placeOrder(order) {
   return { status: 'saved', number, total: subtotal + (deliveryFee ?? 0) }
 }
 
-// No runtime settings yet: the site uses its static files, as when the database does not answer.
+// What the panel saved for the branches (adminMock.js), in the shape of get_public_settings(), or
+// null while nothing was saved: the site then uses its static files, as when the database does
+// not answer.
 export async function getPublicSettings() {
-  return null
+  const saved = Object.entries(readMockSettings())
+  if (saved.length === 0) return null
+  return { branches: saved.map(([id, settings]) => ({ id, ...settings })) }
 }

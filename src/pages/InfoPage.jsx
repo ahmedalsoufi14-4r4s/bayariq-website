@@ -23,8 +23,9 @@ import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import Link from '../router/Link.jsx'
 import { usePageTitle } from '../router/usePageTitle.js'
+import { useStore } from '../settings/SettingsContext.js'
 
-const { delivery, payment } = store
+const { payment } = store
 
 const PAGE_ICONS = {
   delivery: TruckIcon,
@@ -111,8 +112,10 @@ function DeliveryPolicy() {
   const branchLabel = useBranchLabel()
   const texts = t.info.delivery
   const price = (amount) => formatPrice(amount, t.currency)
-  const deliveringBranches = store.branches.filter((branch) => branch.delivers)
-  const pickupOnlyBranches = store.branches.filter(
+  // The fees, minimum and free amount are the ones the panel saved, like the cart charges.
+  const { branches, delivery } = useStore()
+  const deliveringBranches = branches.filter((branch) => branch.delivers)
+  const pickupOnlyBranches = branches.filter(
     (branch) => branch.delivers === false,
   )
   // "50 أو 100 أو 200 أو 500": the notes a branch gives change for.
