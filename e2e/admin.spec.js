@@ -214,6 +214,11 @@ test('an owner sees every branch, filters by branch, status and date, and signs 
     fillIn(a.pageTitleWithNew, { screen: a.orders.title, count: 1 }),
   )
 
+  // The two quick buttons cover open and all orders; the rest is folded under one line.
+  await expect(
+    page.getByRole('button', { name: a.orders.open, exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true')
+  await page.getByText(a.orders.moreFilters).click()
   await page.getByLabel(a.orders.branch).selectOption('kilo-14')
   await expect(orderButton(page, 'MH-1001')).toHaveCount(0)
   await expect(orderButton(page, 'K14-1002')).toBeVisible()
@@ -254,7 +259,8 @@ test('an order sent on the shop appears live in the panel, with the badge and th
 }) => {
   await openPanel(page)
   await signIn(page, owner)
-  await expect(page.getByText(a.orders.empty)).toBeVisible()
+  await expect(page.getByText(a.orders.emptyOpenTitle)).toBeVisible()
+  await expect(page.getByText(a.orders.emptyOpen)).toBeVisible()
   await expect(page.getByRole('status')).toHaveText(a.orders.live)
 
   // The customer, in another tab of the same browser.

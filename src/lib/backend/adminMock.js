@@ -29,12 +29,15 @@ import {
 import { MOCK_ACCOUNTS } from './mockAccounts.js'
 import {
   readMockFeatured,
+  readMockImages,
   readMockOffers,
   readMockSettings,
   saveMockFeatured,
+  saveMockImage,
   saveMockOffers,
   saveMockSettings,
 } from './mockSettings.js'
+import { OFFER_IMAGE } from '../offerImage.js'
 import { loadProducts } from './staticProducts.js'
 
 const SESSION_KEY = 'bayariq-mock-session'
@@ -273,6 +276,17 @@ export async function saveOffer(offer) {
     return product && isSoldBy(product, clean.branchIds, BRANCH_IDS)
   }
   if (!clean.items.every(isSold)) return { ok: false, code: 'invalid_items' }
+  // A picture must be in a folder this login may use: a manager's own branch, an owner's "all"
+  // or any branch (as offer_problem checks).
+  if (clean.image) {
+    const folder = clean.image.split('/')[0]
+    const { role, branchId } = account.staff
+    const isAllowed =
+      role === 'owner'
+        ? folder === 'all' || BRANCH_IDS.includes(folder)
+        : folder === branchId
+    if (!isAllowed) return { ok: false, code: 'invalid_image' }
+  }
   if (!canEditOffer(account.staff, clean)) {
     return { ok: false, code: 'not_allowed' }
   }
@@ -283,8 +297,11 @@ export async function saveOffer(offer) {
   if (old && !canEditOffer(account.staff, old)) {
     return { ok: false, code: 'not_allowed' }
   }
+  // A save that does not mention the picture keeps the one it has (as save_offer does).
+  const image = 'image' in offer ? clean.image : (old?.image ?? null)
   const saved = {
     ...clean,
+    image,
     id: clean.id ?? crypto.randomUUID(),
     itemCategories: Object.fromEntries(
       clean.items.map((code) => [code, products.get(code).category]),
@@ -297,6 +314,37 @@ export async function saveOffer(offer) {
       : [...offers, saved],
   )
   return { ok: true, id: saved.id }
+}
+
+// Like the storage bucket: a login may put a picture only in its own folder (an owner in "all" or
+// a branch's), and only a small WebP or JPEG. The picture is kept in localStorage as a data
+// address, which the shop's mock reads back (offerImageSrc in mock.js).
+export async function uploadOfferImage(path, blob) {
+  const account = currentAccount()
+  if (!account) return { ok: false, code: 'not_allowed' }
+  const folder = path.split('/')[0]
+  const { role, branchId } = account.staff
+  const isAllowed =
+    role === 'owner'
+      ? folder === 'all' || BRANCH_IDS.includes(folder)
+      : folder === branchId
+  if (!isAllowed) return { ok: false, code: 'not_allowed' }
+  if (blob.size > OFFER_IMAGE.maxUploadBytes)
+    return { ok: false, code: 'image_too_big' }
+  if (!['image/webp', 'image/jpeg'].includes(blob.type)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  const dataUrl = await new Promise((resolve) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result)
+    reader.readAsDataURL(blob)
+  })
+  saveMockImage(path, dataUrl)
+  return { ok: true }
+}
+
+export function getOfferImageUrl(path) {
+  return path ? (readMockImages()[path] ?? null) : null
 }
 
 export async function deleteOffer(id) {

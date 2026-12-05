@@ -1,27 +1,35 @@
 import { useEffect, useMemo, useState } from 'react'
-import { BUTTON_ACCENT, BUTTON_OUTLINE } from '../components/styles.js'
+import {
+  BUTTON_ACCENT,
+  BUTTON_MAIN,
+  BUTTON_OUTLINE,
+} from '../components/styles.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { listFeatured, saveFeatured } from '../lib/backend/admin.js'
 import { OFFER_LIMITS, validateFeatured } from '../lib/offerSettings.js'
 import { fillIn } from '../lib/text.js'
 import { INPUT } from './fields.js'
-import { FormMessage } from './LoginScreen.jsx'
-import ProductChooser from './ProductChooser.jsx'
+import MessageArea from './MessageArea.jsx'
+import ProductPicker from './ProductPicker.jsx'
 import { useCatalog } from './useCatalog.js'
 
-const SECTION =
-  'space-y-4 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line'
-
-// One branch's featured list as a form: the chosen products in order. It starts from `initial` and
-// keeps its own draft; the screen gives it a new key for each branch. Only products this branch
-// sells, and that are not pickup only, can be chosen (the database checks again).
-function FeaturedForm({ branchId, initial, catalog, onSaved }) {
-  const { t } = useLanguage()
+// One branch's featured list: the products customers see first on the home page, in order. It
+// starts from `saved` (what the database holds) and keeps its own draft; the screen gives it a new
+// key for each branch. Only products this branch sells, and that are not pickup only, can be
+// chosen (the database checks again). Saving says so and can be undone; "Delete all" asks first.
+function FeaturedForm({ branchId, saved, catalog, onSaved, onDirtyChange }) {
+  const { t, localize } = useLanguage()
   const texts = t.admin.featured
-  const [codes, setCodes] = useState(initial)
+  const [codes, setCodes] = useState(saved)
   const [isSaving, setIsSaving] = useState(false)
-  const [message, setMessage] = useState({ error: null, done: null })
+  const [isConfirmingClear, setIsConfirmingClear] = useState(false)
+  const [message, setMessage] = useState(null)
+  const isDirty = JSON.stringify(codes) !== JSON.stringify(saved)
+
+  useEffect(() => {
+    onDirtyChange(isDirty)
+  }, [isDirty, onDirtyChange])
 
   const candidates = useMemo(
     () =>
@@ -31,50 +39,84 @@ function FeaturedForm({ branchId, initial, catalog, onSaved }) {
       ),
     [catalog.products, branchId],
   )
+  const branch = store.branches.find((item) => item.id === branchId)
 
   function change(next) {
     setCodes(next)
-    setMessage({ error: null, done: null })
+    setIsConfirmingClear(false)
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault()
-    const problem = validateFeatured(codes)
+  // Saves a list (the draft, or the one before for "Undo") and says what happened.
+  async function persist(list, makeMessage) {
+    const problem = validateFeatured(list)
     if (problem) {
-      setMessage({ error: t.admin.errors[problem], done: null })
-      return
+      setMessage({ tone: 'error', text: t.admin.errors[problem] })
+      return false
     }
     setIsSaving(true)
-    const result = await saveFeatured(branchId, codes)
+    const result = await saveFeatured(branchId, list)
     setIsSaving(false)
     if (!result.ok) {
       setMessage({
-        error: t.admin.errors[result.code] ?? t.admin.errors.unknown,
-        done: null,
+        tone: 'error',
+        text: t.admin.errors[result.code] ?? t.admin.errors.unknown,
       })
-      return
+      return false
     }
+    setMessage(makeMessage())
+    onSaved(branchId, list)
+    return true
+  }
+
+  async function handleSave() {
+    const before = saved
+    await persist(codes, () => ({
+      tone: 'done',
+      text:
+        codes.length === 0
+          ? texts.savedDefault
+          : fillIn(texts.saved, {
+              branch: branch ? localize(branch, 'district') : '',
+            }),
+      action: {
+        label: texts.undo,
+        onClick: async () => {
+          const ok = await persist(before, () => ({
+            tone: 'done',
+            text: texts.undone,
+          }))
+          if (ok) setCodes(before)
+        },
+      },
+    }))
+  }
+
+  function handleClear() {
+    const before = codes
+    setCodes([])
+    setIsConfirmingClear(false)
     setMessage({
-      error: null,
-      done: codes.length === 0 ? texts.savedDefault : texts.saved,
+      tone: 'done',
+      text: texts.cleared,
+      action: {
+        label: texts.undo,
+        onClick: () => {
+          setCodes(before)
+          setMessage(null)
+        },
+      },
     })
-    onSaved(branchId, codes)
   }
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5">
-      <section className={SECTION}>
-        {codes.length === 0 ? (
-          <p>{texts.noChoice}</p>
-        ) : (
-          <p className="font-bold">
-            {fillIn(texts.count, {
-              count: codes.length,
-              max: OFFER_LIMITS.featured,
-            })}
+    <div className="space-y-5">
+      <section className="space-y-4 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line">
+        {codes.length === 0 && saved.length === 0 && (
+          <p className="rounded-xl bg-main-soft p-4 font-bold text-main-ink">
+            {texts.noChoice}
           </p>
         )}
-        <ProductChooser
+        <ProductPicker
           idPrefix="featured"
           catalog={catalog}
           candidates={candidates}
@@ -83,31 +125,73 @@ function FeaturedForm({ branchId, initial, catalog, onSaved }) {
           max={OFFER_LIMITS.featured}
           priceBranchIds={[branchId]}
         />
-        {codes.length > 0 && (
-          <div>
-            <button
-              type="button"
-              onClick={() => change([])}
-              className={`${BUTTON_OUTLINE} min-h-11 px-5`}
-            >
-              {texts.clear}
-            </button>
-            <p className="mt-1 text-sm text-muted">{texts.clearHint}</p>
+        {codes.length > 0 && !isConfirmingClear && (
+          <button
+            type="button"
+            onClick={() => setIsConfirmingClear(true)}
+            className={`${BUTTON_OUTLINE} min-h-11 px-5`}
+          >
+            {texts.clear}
+          </button>
+        )}
+        {isConfirmingClear && (
+          <div
+            role="alertdialog"
+            aria-label={texts.confirmClear}
+            className="space-y-3 rounded-xl border border-line bg-canvas p-3"
+          >
+            <p className="font-bold">{texts.confirmClear}</p>
+            <div className="flex flex-wrap gap-2">
+              <button
+                type="button"
+                onClick={handleClear}
+                className={`${BUTTON_MAIN} min-h-11 px-5`}
+              >
+                {texts.confirmYes}
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsConfirmingClear(false)}
+                className={`${BUTTON_OUTLINE} min-h-11 px-5`}
+              >
+                {texts.confirmNo}
+              </button>
+            </div>
           </div>
         )}
       </section>
 
-      <div className="space-y-2">
-        <button
-          type="submit"
-          disabled={isSaving}
-          className={`${BUTTON_ACCENT} min-h-11 px-6`}
-        >
-          {isSaving ? texts.saving : texts.save}
-        </button>
-        <FormMessage error={message.error} done={message.done} />
+      <MessageArea message={message} />
+
+      {/* On a phone the bottom bar of the panel is 4rem tall, so this one sits above it. */}
+      <div className="sticky bottom-16 z-20 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur md:bottom-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 text-sm font-bold">
+            {isDirty ? texts.unsaved : texts.nothingToSave}
+          </p>
+          {isDirty && (
+            <button
+              type="button"
+              onClick={() => {
+                setCodes(saved)
+                setMessage(null)
+              }}
+              className={`${BUTTON_OUTLINE} min-h-12 px-5`}
+            >
+              {texts.discard}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving || !isDirty}
+            className={`${BUTTON_ACCENT} min-h-12 px-8 text-lg`}
+          >
+            {isSaving ? texts.saving : texts.save}
+          </button>
+        </div>
       </div>
-    </form>
+    </div>
   )
 }
 
@@ -122,6 +206,8 @@ function FeaturedScreen({ staff }) {
   // null while loading, 'failed', or { 'al-mahamid': ['code', …], … }.
   const [lists, setLists] = useState(null)
   const [chosenId, setChosenId] = useState(store.branches[0].id)
+  // Whether the form has changes that are not saved: the owner may not switch branch meanwhile.
+  const [isDirty, setIsDirty] = useState(false)
   const branchId = isOwner ? chosenId : staff.branchId
 
   useEffect(() => {
@@ -148,18 +234,22 @@ function FeaturedScreen({ staff }) {
   return (
     <main className="mx-auto max-w-4xl space-y-5 px-4 pt-6 pb-16">
       <h1 className="text-2xl font-bold">{texts.title}</h1>
-      <p className="text-muted">{texts.intro}</p>
+      <p className="text-muted">
+        {fillIn(texts.intro, { max: OFFER_LIMITS.featured })}
+      </p>
 
       {isOwner && (
         <div className="max-w-xs">
-          <label htmlFor="featured-branch" className="text-sm font-bold">
+          <label htmlFor="featured-branch" className="font-bold">
             {texts.branch}
           </label>
           <select
             id="featured-branch"
             value={chosenId}
             onChange={(event) => setChosenId(event.target.value)}
-            className={INPUT}
+            disabled={isDirty}
+            aria-describedby="featured-branch-hint"
+            className={`${INPUT} min-h-12`}
           >
             {store.branches.map((branch) => (
               <option key={branch.id} value={branch.id}>
@@ -167,18 +257,28 @@ function FeaturedScreen({ staff }) {
               </option>
             ))}
           </select>
+          {isDirty && (
+            <p id="featured-branch-hint" className="mt-1 text-sm text-muted">
+              {texts.branchLocked}
+            </p>
+          )}
         </div>
       )}
 
       {lists === null && <p>{t.admin.loading}</p>}
-      {lists === 'failed' && <p role="alert">{texts.loadFailed}</p>}
+      {lists === 'failed' && (
+        <p role="alert" className="font-bold">
+          {texts.loadFailed}
+        </p>
+      )}
       {lists && lists !== 'failed' && (
         <FeaturedForm
           key={branchId}
           branchId={branchId}
-          initial={lists[branchId] ?? []}
+          saved={lists[branchId] ?? []}
           catalog={catalog}
           onSaved={handleSaved}
+          onDirtyChange={setIsDirty}
         />
       )}
     </main>

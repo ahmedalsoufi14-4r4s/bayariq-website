@@ -9,7 +9,7 @@ import {
   startOfDay,
   startOfNextDay,
 } from '../orderFilters.js'
-import { backendKey, backendUrl } from './config.js'
+import { backendKey, backendUrl, offerImageUrl } from './config.js'
 import { readRefusal } from './rest.js'
 
 let client = null
@@ -314,6 +314,7 @@ function toOffer(row) {
     endsOn: row.ends_on,
     branchIds: row.branch_ids,
     active: row.active,
+    image: row.image,
     items: items.map((item) => item.pos_code),
     updatedAt: row.updated_at,
   }
@@ -325,7 +326,7 @@ export async function listOffers() {
   const { data, error } = await db()
     .from('offers')
     .select(
-      'id, title_ar, title_en, details_ar, details_en, starts_on, ends_on, branch_ids, active, updated_at, offer_items(pos_code, position)',
+      'id, title_ar, title_en, details_ar, details_en, image, starts_on, ends_on, branch_ids, active, updated_at, offer_items(pos_code, position)',
     )
   if (error) return null
   return data.map(toOffer)
@@ -340,6 +341,31 @@ export async function saveOffer(offer) {
     ok: false,
     code: error.message ? readRefusal(error).code : 'offline',
   }
+}
+
+// Puts an offer's picture, already made ready in the browser (src/admin/prepareOfferImage.js),
+// in the storage bucket at `path` (the database's policy decides who may use which folder, and
+// the bucket takes only small WebP or JPEG files). { ok: true } or { ok: false, code }.
+export async function uploadOfferImage(path, blob) {
+  const { error } = await db().storage.from('offer-images').upload(path, blob, {
+    contentType: blob.type,
+    // A file name is never reused, so the browser may keep the picture for a year.
+    cacheControl: '31536000',
+    upsert: false,
+  })
+  if (!error) return { ok: true }
+  const status = Number(error.statusCode ?? error.status)
+  if (status === 413) return { ok: false, code: 'image_too_big' }
+  if (status === 400 || status === 401 || status === 403) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  // No status at all: the request never got an answer.
+  return { ok: false, code: status ? 'unknown' : 'offline' }
+}
+
+// Where an uploaded picture can be seen (the bucket is public to read).
+export function getOfferImageUrl(path) {
+  return path ? offerImageUrl(path) : null
 }
 
 export async function deleteOffer(id) {

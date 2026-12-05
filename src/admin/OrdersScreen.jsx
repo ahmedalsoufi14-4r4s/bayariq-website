@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { AlertIcon } from '../components/Icons.jsx'
+import { FilterIcon } from '../components/Icons.jsx'
 import { BUTTON_OUTLINE, TEXT_BUTTON } from '../components/styles.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
@@ -36,6 +37,8 @@ function OrdersScreen({ staff }) {
   const texts = t.admin.orders
   const isOwner = staff.role === 'owner'
   const [filters, setFilters] = useState(DEFAULT_FILTERS)
+  // Whether the folded filters (branch, one status, dates) are open: only the person decides.
+  const [areFiltersOpen, setAreFiltersOpen] = useState(false)
   // Raised to load the list again (after the live connection came back, or "Try again").
   const [reloadCount, setReloadCount] = useState(0)
   // The list and which filters it belongs to: while they differ, the new list is loading.
@@ -168,76 +171,104 @@ function OrdersScreen({ staff }) {
         </div>
       </div>
 
-      <fieldset className="grid gap-3 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line sm:grid-cols-2 lg:grid-cols-4">
-        <legend className="sr-only">{texts.filters}</legend>
-        {isOwner && (
+      {/* The two lists a shop needs all day are one tap; the rest (branch, a single status, dates) is folded away. */}
+      <div
+        role="group"
+        aria-label={texts.quick}
+        className="flex flex-wrap gap-2"
+      >
+        {['open', 'all'].map((status) => (
+          <button
+            key={status}
+            type="button"
+            onClick={() => setFilters((current) => ({ ...current, status }))}
+            aria-pressed={filters.status === status}
+            className={`${BUTTON_OUTLINE} min-h-12 px-6 text-lg font-bold ${filters.status === status ? 'bg-main-soft ring-2 ring-main-ink' : ''}`}
+          >
+            {texts[status]}
+          </button>
+        ))}
+      </div>
+      <details
+        open={areFiltersOpen}
+        onToggle={(event) => setAreFiltersOpen(event.currentTarget.open)}
+        className="rounded-2xl bg-surface shadow-sm ring-1 ring-line"
+      >
+        <summary className="flex min-h-12 cursor-pointer items-center gap-2 px-4 font-bold">
+          <FilterIcon className="size-5" />
+          {texts.moreFilters}
+        </summary>
+        <fieldset className="grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
+          <legend className="sr-only">{texts.filters}</legend>
+          {isOwner && (
+            <div>
+              <label htmlFor="filter-branch" className="text-sm">
+                {texts.branch}
+              </label>
+              <select
+                id="filter-branch"
+                name="branchId"
+                value={filters.branchId}
+                onChange={changeFilter}
+                className={INPUT}
+              >
+                <option value="">{texts.allBranches}</option>
+                {store.branches.map((branch) => (
+                  <option key={branch.id} value={branch.id}>
+                    {localize(branch, 'district')}
+                  </option>
+                ))}
+              </select>
+            </div>
+          )}
           <div>
-            <label htmlFor="filter-branch" className="text-sm">
-              {texts.branch}
+            <label htmlFor="filter-status" className="text-sm">
+              {texts.status}
             </label>
             <select
-              id="filter-branch"
-              name="branchId"
-              value={filters.branchId}
+              id="filter-status"
+              name="status"
+              value={filters.status}
               onChange={changeFilter}
               className={INPUT}
             >
-              <option value="">{texts.allBranches}</option>
-              {store.branches.map((branch) => (
-                <option key={branch.id} value={branch.id}>
-                  {localize(branch, 'district')}
+              {STATUS_FILTERS.map((status) => (
+                <option key={status} value={status}>
+                  {statusLabel(status)}
                 </option>
               ))}
             </select>
           </div>
-        )}
-        <div>
-          <label htmlFor="filter-status" className="text-sm">
-            {texts.status}
-          </label>
-          <select
-            id="filter-status"
-            name="status"
-            value={filters.status}
-            onChange={changeFilter}
-            className={INPUT}
-          >
-            {STATUS_FILTERS.map((status) => (
-              <option key={status} value={status}>
-                {statusLabel(status)}
-              </option>
-            ))}
-          </select>
-        </div>
-        <div>
-          <label htmlFor="filter-from" className="text-sm">
-            {texts.from}
-          </label>
-          <input
-            id="filter-from"
-            name="from"
-            type="date"
-            value={filters.from}
-            max={filters.to || undefined}
-            onChange={changeFilter}
-            className={INPUT}
-          />
-        </div>
-        <div>
-          <label htmlFor="filter-to" className="text-sm">
-            {texts.to}
-          </label>
-          <input
-            id="filter-to"
-            name="to"
-            type="date"
-            value={filters.to}
-            min={filters.from || undefined}
-            onChange={changeFilter}
-            className={INPUT}
-          />
-        </div>
-      </fieldset>
+          <div>
+            <label htmlFor="filter-from" className="text-sm">
+              {texts.from}
+            </label>
+            <input
+              id="filter-from"
+              name="from"
+              type="date"
+              value={filters.from}
+              max={filters.to || undefined}
+              onChange={changeFilter}
+              className={INPUT}
+            />
+          </div>
+          <div>
+            <label htmlFor="filter-to" className="text-sm">
+              {texts.to}
+            </label>
+            <input
+              id="filter-to"
+              name="to"
+              type="date"
+              value={filters.to}
+              min={filters.from || undefined}
+              onChange={changeFilter}
+              className={INPUT}
+            />
+          </div>
+        </fieldset>
+      </details>
 
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p aria-live="polite" className="text-sm text-muted">
@@ -272,9 +303,23 @@ function OrdersScreen({ staff }) {
         </div>
       )}
       {!isLoading && !loaded.failed && loaded.orders.length === 0 && (
-        <p className="rounded-2xl bg-surface p-6 text-center text-muted shadow-sm ring-1 ring-line">
-          {texts.empty}
-        </p>
+        <div className="space-y-3 rounded-2xl bg-surface p-6 text-center shadow-sm ring-1 ring-line">
+          <p className="text-lg font-bold">
+            {hasFilters ? texts.empty : texts.emptyOpenTitle}
+          </p>
+          <p className="text-muted">
+            {hasFilters ? texts.emptyHint : texts.emptyOpen}
+          </p>
+          {hasFilters && (
+            <button
+              type="button"
+              onClick={() => setFilters(DEFAULT_FILTERS)}
+              className={`${BUTTON_OUTLINE} min-h-11 px-5`}
+            >
+              {texts.clearFilters}
+            </button>
+          )}
+        </div>
       )}
       {loaded.orders.length > 0 && (
         <OrderList

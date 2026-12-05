@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import staticOffers from '../data/offers.json'
 import staticStore from '../data/store.json'
-import { getPublicSettings } from '../lib/backend/index.js'
+import { getPublicSettings, offerImageSrc } from '../lib/backend/index.js'
 import { featuredFromSettings } from '../lib/featured.js'
 import { offersFromSettings } from '../lib/offers.js'
 import { applyPublicSettings } from '../lib/storeSettings.js'
@@ -37,7 +37,7 @@ function SettingsProvider({ children }) {
   const value = useMemo(
     () => ({
       store: applyPublicSettings(staticStore, state.settings),
-      offers: offersFromSettings(staticOffers, state.settings),
+      offers: offersFromSettings(staticOffers, state.settings, offerImageSrc),
       featured: featuredFromSettings(state.settings),
       status: state.status,
       refresh,

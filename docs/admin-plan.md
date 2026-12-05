@@ -87,7 +87,7 @@ All in the `public` schema, RLS on (`supabase/migrations/20261205120000_schema.s
 8. Payment cash or card; change from 50, 100, 200 or 500, larger than the most the order can cost.
 9. Prices and totals come from `product_prices`, never from the browser.
 
-The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 241 cases (RLS for visitors, managers and owners, every refusal, branch settings and `place_order` following them, the sync, the cleanup).
+The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 285 cases (RLS for visitors, managers and owners, every refusal, branch settings and `place_order` following them, the sync, the cleanup).
 
 ### Branch settings (Stage C)
 
@@ -110,7 +110,11 @@ No special prices in version 1: an offer picks products, each shown at the price
 
 The site's copy of these rules is `src/lib/offerSettings.js` (`validateOffer`, `validateFeatured`; a unit test checks that its error codes are exactly the ones the SQL raises, and that each has a sentence in both languages). `get_public_settings` now gives the products of an offer and of a featured list as `{ id, category }`. On the shop, `SettingsProvider` turns them into `useVisibleOffers()` (running today, for the chosen branch) and `usePublicFeatured()`; the offers band and the chat use the first, `ProductsProvider` the second (`chooseFeatured`: the staff's list once every category file it needs has loaded, until then the default one). The panel's pickers search the site's own product files (`loadProducts` in `src/lib/backend/staticProducts.js`: the same files the sync uploads), so Arabic spelling variants and English search words work.
 
-Known limits: an offer's picture cannot be set in the panel (it needs a Supabase Storage bucket: NEEDS_FROM_AHMED.md); the shop checks an offer's days in the visitor's own time zone, the database in Saudi time (the same for visitors in Saudi Arabia); a hidden product is not yet taken out of a featured list or an offer (Stage E does it when it adds hiding).
+**Offer pictures:** the public Storage bucket `offer-images` (migration `20261205170000_offer_images.sql`) has one policy, insert: an owner may upload into the folder `all` or any branch's folder, a manager only into their own branch's folder, only `.webp` or `.jpg` files, at most 2 MB; reading is public and nobody can update or delete through the API. The browser makes the picture ready first (cut to 16 to 9, at most 1280 px wide, saved again as WebP, which drops the EXIF and GPS data) and uploads it as soon as it is chosen, so the preview shows it. `save_offer` accepts an `image` path only in the same shape (`<folder>/<uuid>.webp` or `.jpg`) and the same folders: an owner `all` or an active branch, a manager their own branch (`invalid_image`), so an offer cannot show a picture from another branch's folder. A picture replaced or left by a cancelled wizard stays in the bucket (it is not worth a clean-up job, and "Undo" after a delete needs it).
+
+**Days:** the shop and the panel read the date in Saudi time (`getSaudiToday`, Asia/Riyadh), the same as the database, whatever the visitor's computer says.
+
+Known limits: the products of an offer cannot be dragged (Up and Down buttons instead); the product search finds the POS code but the data holds no other barcode; a hidden product is not yet taken out of a featured list or an offer (Stage E does it when it adds hiding).
 
 ## Order status flow
 
@@ -146,9 +150,9 @@ Arabic first, RTL, English toggle, works on a phone. The site's colours and font
 1. **Login:** email and password; "forgot password" sends a reset link.
 2. **Orders (home):** live list (new orders appear without refresh, with a short sound and a badge, also in the tab title). Filters: branch (owners), status, dates. Details: items, totals, customer, phone (call or WhatsApp), delivery or pickup, location link, notes, payment and change, history. Buttons for the next allowed step; cancel asks for a reason.
 3. **Branch settings (Stage C):** the second screen, next to Orders (the orders screen stays on the page, hidden, so new orders keep their sound, badge and title). An owner picks the branch; a manager has theirs. Delivery on or off, the message when off (ar/en), zones and fees, minimum order, free-delivery amount, hours; checked before saving and again by the database.
-4. **Offers (Stage D):** create, edit, pause and delete (titles and details ar/en, first and last day, branches, an on/off switch, products picked by search and put in order, including the POS's own offer items); the list shows each offer as running, scheduled, paused or ended. **Featured products (Stage D):** per branch, search, order and remove; no pickup-only products. The picture of an offer is not editable yet.
-5. **Products:** search; per branch shown or hidden. **Price review:** a simple queue from `price-check.md`: approve, hide, or fix the name or carton answer. Codes no longer in the data (`orphan_overrides`) are listed for review.
-6. **Users (owners only):** invite a manager (email, name, branch), change the branch, disable or enable. Inviting and disabling run in the `invite-staff` and `set-staff-active` Edge Functions, which check that the caller is an owner.
+4. **Offers (Stage D):** create, edit, pause and delete (titles and details ar/en, first and last day, branches, an on/off switch, products picked by search and put in order, including the POS's own offer items); the list shows each offer as running, scheduled, paused or ended. **Featured products (Stage D):** per branch, search, order and remove; no pickup-only products. The picture of an offer is chosen in the first step (see below).
+
+**Reworked for shop managers (before Stage E):** the three screens were redone for people who are not technical. Offers are made in five steps (name, products, days on a calendar, branches, preview, then publish), the products are chosen with one search box that suggests from the second letter, English texts are optional, every save says so, every error says what to do, deleting and clearing ask first and can be undone, and the panel has a bottom tab bar on phones. 5. **Products:** search; per branch shown or hidden. **Price review:** a simple queue from `price-check.md`: approve, hide, or fix the name or carton answer. Codes no longer in the data (`orphan_overrides`) are listed for review. 6. **Users (owners only):** invite a manager (email, name, branch), change the branch, disable or enable. Inviting and disabling run in the `invite-staff` and `set-staff-active` Edge Functions, which check that the caller is an owner.
 
 ## Stages
 

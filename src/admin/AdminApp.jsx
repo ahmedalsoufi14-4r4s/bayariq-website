@@ -1,4 +1,10 @@
 import { useEffect, useState } from 'react'
+import {
+  CartIcon,
+  HeartIcon,
+  StoreIcon,
+  TagIcon,
+} from '../components/Icons.jsx'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
   getMyStaff,
@@ -60,9 +66,17 @@ function StaffGate({ user, children }) {
 // badge and the tab title. The other screens load only when first opened, and then stay.
 const SCREENS = {
   orders: OrdersScreen,
-  settings: SettingsScreen,
   offers: OffersScreen,
   featured: FeaturedScreen,
+  settings: SettingsScreen,
+}
+
+// The icon above each name in the bottom bar of a phone.
+const SCREEN_ICONS = {
+  orders: CartIcon,
+  offers: TagIcon,
+  featured: HeartIcon,
+  settings: StoreIcon,
 }
 
 function Screens({ staff }) {
@@ -80,36 +94,45 @@ function Screens({ staff }) {
 
   return (
     <>
+      {/* A phone's bottom bar like an app's (icon over name, 64px tall); from md up a bar under the header. */}
       <nav
         aria-label={t.admin.nav.label}
-        className="border-b border-line bg-surface"
+        className="fixed inset-x-0 bottom-0 z-30 h-16 border-t border-line bg-surface md:static md:h-auto md:border-t-0 md:border-b"
       >
-        <div className="mx-auto flex max-w-6xl flex-wrap gap-2 px-4 py-2">
-          {Object.keys(SCREENS).map((name) => (
-            <button
-              key={name}
-              type="button"
-              onClick={() => show(name)}
-              aria-current={screen === name ? 'page' : undefined}
-              className={`min-h-11 rounded-full px-4 font-bold transition duration-150 ease-out motion-safe:active:scale-96 ${
-                screen === name
-                  ? 'bg-main-soft text-main-ink ring-1 ring-main-ink'
-                  : 'hover:bg-main-soft'
-              }`}
-            >
-              {t.admin.nav[name]}
-            </button>
-          ))}
+        <div className="mx-auto grid h-full max-w-6xl grid-cols-4 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
+          {Object.keys(SCREENS).map((name) => {
+            const Icon = SCREEN_ICONS[name]
+            const isCurrent = screen === name
+            return (
+              <button
+                key={name}
+                type="button"
+                onClick={() => show(name)}
+                aria-current={isCurrent ? 'page' : undefined}
+                className={`flex flex-col items-center justify-center gap-0.5 text-sm font-bold transition duration-150 ease-out motion-safe:active:scale-95 md:min-h-11 md:flex-row md:gap-2 md:rounded-full md:px-4 md:text-base ${
+                  isCurrent
+                    ? 'bg-main-soft text-main-ink md:ring-1 md:ring-main-ink'
+                    : 'text-muted hover:bg-main-soft hover:text-ink'
+                }`}
+              >
+                <Icon className="size-6" />
+                {t.admin.nav[name]}
+              </button>
+            )
+          })}
         </div>
       </nav>
-      {opened.map((name) => {
-        const Screen = SCREENS[name]
-        return (
-          <div key={name} hidden={screen !== name}>
-            <Screen staff={staff} />
-          </div>
-        )
-      })}
+      {/* Room for the phone's bottom bar. */}
+      <div className="pb-20 md:pb-0">
+        {opened.map((name) => {
+          const Screen = SCREENS[name]
+          return (
+            <div key={name} hidden={screen !== name}>
+              <Screen staff={staff} />
+            </div>
+          )
+        })}
+      </div>
     </>
   )
 }

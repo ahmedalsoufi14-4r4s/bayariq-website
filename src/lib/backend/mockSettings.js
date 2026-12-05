@@ -46,6 +46,24 @@ export function saveMockOffers(offers) {
   localStorage.setItem(MOCK_OFFERS_KEY, JSON.stringify(offers))
 }
 
+// The pictures of offers the panel uploaded: { 'kilo-14/<id>.webp': 'data:image/webp;base64,…' },
+// so the shop's mock can show them (the real shop reads them from the storage bucket).
+export const MOCK_IMAGES_KEY = 'bayariq-mock-images'
+
+export function readMockImages() {
+  const images = readJson(MOCK_IMAGES_KEY)
+  return images && typeof images === 'object' && !Array.isArray(images)
+    ? images
+    : {}
+}
+
+export function saveMockImage(path, dataUrl) {
+  localStorage.setItem(
+    MOCK_IMAGES_KEY,
+    JSON.stringify({ ...readMockImages(), [path]: dataUrl }),
+  )
+}
+
 export function readMockFeatured() {
   const featured = readJson(MOCK_FEATURED_KEY)
   return featured && typeof featured === 'object' && !Array.isArray(featured)

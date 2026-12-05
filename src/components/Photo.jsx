@@ -8,6 +8,15 @@ import { useState } from 'react'
 // so the visitor sees that something is coming. animate-pulse only changes opacity.
 // loading is 'lazy' (the default) or 'eager' for a photo that is on screen at once, and
 // fetchPriority 'high' asks the browser to fetch it before anything else.
+// A photo from the site's own files is a path inside public/ (it needs the site's base path in
+// front); one that is already an address (an offer's picture in storage, or a data address in the
+// browser tests) is used as it is.
+function pictureAddress(src) {
+  return /^(https?:|data:|blob:)/.test(src)
+    ? src
+    : import.meta.env.BASE_URL + src
+}
+
 function Photo({
   src,
   alt,
@@ -30,8 +39,7 @@ function Photo({
 
   return (
     <img
-      // Photos go in public/, so their path must start with the site's base path.
-      src={import.meta.env.BASE_URL + src}
+      src={pictureAddress(src)}
       alt={alt}
       width={width}
       height={height}
