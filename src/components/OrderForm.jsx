@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { placeOrder } from '../lib/backend/index.js'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useCart } from '../cart/CartContext.js'
@@ -16,6 +17,7 @@ import {
   reachesMinimum,
 } from '../lib/delivery.js'
 import { buildOrderMessage, buildWhatsAppUrl } from '../lib/orderMessage.js'
+import { buildOrderPayload, normalizePhone } from '../lib/orderValidation.js'
 import { getChangeNotes, getMostToPay } from '../lib/payment.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
@@ -89,9 +91,11 @@ function SumLine({ label, children, isTotal = false }) {
 
 // The order part of the cart page: delivery or pickup and the branch (the visitor's choice, see
 // BranchChoiceProvider.jsx), the sums with the delivery fee, how the customer pays (cash, with
-// the change they need, or card), their details, and "Send order", which opens WhatsApp with the
-// whole order for the chosen branch.
-function OrderForm() {
+// the change they need, or card), their details, and "Send order": it saves the order in the
+// database (place_order), then opens WhatsApp with the whole order and its number for the chosen
+// branch, and onSent shows the confirmation. Without an answer from the database the WhatsApp
+// order still goes out, without a number; when the database refuses, the form says why.
+function OrderForm({ onSent }) {
   const { t, language } = useLanguage()
   const branchLabel = useBranchLabel()
   // Only the products the chosen branch sells go into the sums and the order.
@@ -102,12 +106,14 @@ function OrderForm() {
     hasUnavailable,
     pickupOnlyLines,
     removePickupOnly,
-    saveLastOrder,
   } = useCart()
   const { choice, branch, saveChoice, openChooser, customerLocation } =
     useBranchChoice()
   const [customer, setCustomer] = useState({
     name: '',
+    phone: '',
+    // The honeypot: a field people never see, so only robots fill it in (place_order refuses).
+    website: '',
     district: '',
     payment: '',
     change: '',
@@ -118,6 +124,9 @@ function OrderForm() {
   // While it is still the current choice, the form shows why (PickupOnlyNotice.jsx); a new choice
   // (pickup, or another branch) is a new object, so the notice goes by itself.
   const [askedDeliveryFor, setAskedDeliveryFor] = useState(null)
+  // While the database is asked (at most 6 seconds), and why it refused the last try.
+  const [isSending, setIsSending] = useState(false)
+  const [refusal, setRefusal] = useState(null)
 
   // Delivery only from a branch that delivers ("delivers": true in store.json).
   const branchDelivers = branch?.delivers === true
@@ -184,12 +193,13 @@ function OrderForm() {
   // One handler for every field: the input's name says which value to update.
   function handleChange(event) {
     const { name, value } = event.target
+    // A mobile number marked as wrong is checked again on the next send.
+    if (name === 'phone') event.target.setCustomValidity('')
     setCustomer((current) => ({ ...current, [name]: value }))
   }
 
-  function handleSubmit(event) {
-    event.preventDefault()
-    const message = buildOrderMessage({
+  function buildMessage(orderNumber) {
+    return buildOrderMessage({
       lines,
       extraItems,
       customer: { ...customer, method, change },
@@ -208,14 +218,59 @@ function OrderForm() {
       labels: t.order.message,
       units: t.products.units,
       currency: t.currency,
+      orderNumber,
     })
-    window.open(
-      buildWhatsAppUrl(branch.whatsapp, message),
-      '_blank',
-      'noopener,noreferrer',
+  }
+
+  async function handleSubmit(event) {
+    event.preventDefault()
+    if (isSending) return
+    // The browser already checked the required fields; the mobile number needs our own check
+    // (05…, +966…, Arabic digits), shown the same way as the browser's.
+    const phoneField = event.currentTarget.elements.phone
+    if (!normalizePhone(customer.phone)) {
+      phoneField.setCustomValidity(t.order.phoneInvalid)
+      phoneField.reportValidity()
+      return
+    }
+
+    // Opened now, while the tap still counts as the customer's own: a window opened after
+    // waiting for the database would be blocked as a popup. It gets its address below.
+    const whatsAppWindow = window.open('', '_blank')
+    setIsSending(true)
+    setRefusal(null)
+    const result = await placeOrder(
+      buildOrderPayload({
+        lines,
+        extraItems,
+        customer: { ...customer, change },
+        method,
+        branchId: branch.id,
+        distanceKm: method === 'delivery' ? distanceKm : null,
+        locationUrl:
+          method === 'delivery' && place ? getLocationUrl(place) : null,
+        language,
+      }),
     )
-    // Remembered as "your last order", so it can be ordered again next time.
-    saveLastOrder()
+    setIsSending(false)
+
+    if (result.status === 'refused') {
+      whatsAppWindow?.close()
+      setRefusal(result.code)
+      return
+    }
+    // Saved: the message carries the order number. No answer: it goes out without one.
+    const orderNumber = result.status === 'saved' ? result.number : null
+    const whatsAppUrl = buildWhatsAppUrl(
+      branch.whatsapp,
+      buildMessage(orderNumber),
+    )
+    if (whatsAppWindow) {
+      // The WhatsApp page gets no way back into this one.
+      whatsAppWindow.opener = null
+      whatsAppWindow.location.href = whatsAppUrl
+    }
+    onSent({ orderNumber, whatsAppUrl, branch })
   }
 
   let feeText = t.order.message.freeDelivery
@@ -454,6 +509,29 @@ function OrderForm() {
       </div>
 
       <div>
+        <label htmlFor="order-phone">{t.order.phone}</label>
+        {/* Numbers read left to right, also in Arabic (dir="ltr"); the number still sits on the
+            same side as the other fields: the right in Arabic, the left in English. */}
+        <input
+          id="order-phone"
+          name="phone"
+          type="tel"
+          inputMode="tel"
+          dir="ltr"
+          value={customer.phone}
+          onChange={handleChange}
+          required
+          autoComplete="tel"
+          placeholder={t.order.phonePlaceholder}
+          aria-describedby="order-phone-hint"
+          className={`${INPUT} ${language === 'ar' ? 'text-end' : 'text-start'}`}
+        />
+        <p id="order-phone-hint" className="mt-1 text-sm text-muted">
+          {t.order.phoneHint}
+        </p>
+      </div>
+
+      <div>
         <label htmlFor="order-district">{t.order.district}</label>
         <input
           id="order-district"
@@ -489,15 +567,37 @@ function OrderForm() {
         />
       </div>
 
+      {/* The honeypot: hidden from people and screen readers, and out of the Tab order. */}
+      <div aria-hidden="true" className="sr-only">
+        <label htmlFor="order-website">{t.order.honeypot}</label>
+        <input
+          id="order-website"
+          name="website"
+          value={customer.website}
+          onChange={handleChange}
+          tabIndex={-1}
+          autoComplete="off"
+        />
+      </div>
+
       <button
         type="submit"
-        disabled={sendHintKey !== null}
+        disabled={sendHintKey !== null || isSending}
         aria-describedby={sendHintKey ? 'send-hint' : undefined}
         className={`${BUTTON_ACCENT} w-full px-5 py-3`}
       >
         <ChatIcon className="size-5" />
-        {t.order.send}
+        {isSending ? t.order.sending : t.order.send}
       </button>
+      {/* Why the database refused the order: read out at once, with an icon, never color alone. */}
+      <div role="alert">
+        {refusal && (
+          <p className="flex items-start gap-2 rounded-xl border border-line bg-canvas p-3 text-sm font-bold">
+            <AlertIcon className="mt-0.5 size-5 shrink-0" />
+            {t.order.errors[refusal] ?? t.order.errors.unknown}
+          </p>
+        )}
+      </div>
       {/* Why the button is off. A warning never relies on color alone: an icon and clear text. */}
       {sendHintKey && (
         <p

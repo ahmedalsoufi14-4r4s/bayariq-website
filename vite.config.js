@@ -91,8 +91,11 @@ export default defineConfig({
     productDataMatchesDatabase(),
   ],
   build: {
-    // The site has two pages: the shop and the photo credits. Each has its own HTML file.
-    rolldownOptions: { input: ['index.html', 'photo-credits.html'] },
+    // Three pages, each with its own HTML file: the shop, the photo credits, and the control
+    // panel (admin.html, for staff, see docs/admin-plan.md).
+    rolldownOptions: {
+      input: ['index.html', 'photo-credits.html', 'admin.html'],
+    },
   },
   test: {
     // Vitest unit tests live next to the code in src/. The Playwright tests in e2e/ run with `npm run check`.

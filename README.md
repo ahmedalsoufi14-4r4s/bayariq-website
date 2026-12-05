@@ -20,8 +20,10 @@ The online supermarket of a neighborhood store with four branches in Jeddah: Al 
 - Category pages with a brand filter (brands read from the start of the product names), price ranges, sorting (featured and photos first, price both ways, name), the count and "show more". Product pages with a big picture, the size and brand read from the name, a quantity stepper, Add to cart, a heart, a share button and similar products.
 - Product cards with a small round "+" that becomes a "− qty +" stepper. Products without a photo show a light grey drawing of what their name says (a sack for rice, a mug for tea), never something misleading.
 - Favorites, and "order your last order again".
-- Delivery rules by distance: 5 SAR up to 3 km (about 5 to 10 minutes), 10 SAR up to 5 km (about 15 minutes), from 20 SAR, free from 200 SAR, with a progress bar to free delivery in the cart. A branch that only offers pickup says so, and asking for delivery from it offers pickup or the nearest branch that delivers. The location is never saved or sent, except as a map link in the customer's own WhatsApp message.
+- Delivery rules by distance: 5 SAR up to 3 km (about 5 to 10 minutes), 10 SAR up to 5 km (about 15 minutes), from 20 SAR, free from 200 SAR, with a progress bar to free delivery in the cart. A branch that only offers pickup says so, and asking for delivery from it offers pickup or the nearest branch that delivers. The location is never saved or sent, except as a map link with a delivery order the customer sends (saved with the order and put in its WhatsApp message).
 - The cart page: steppers, a note for items that are not listed, the subtotal, the delivery fee, the total (prices include VAT), payment at the door (cash, with the change needed, or card), and "Send order via WhatsApp", which opens WhatsApp with a ready message for the chosen branch.
+- Every order is saved (Supabase) before WhatsApp opens: it gets a short number like `MH-1024`, which the WhatsApp message and a confirmation screen show. A mobile number is required, a hidden field and limits per number keep robots out, and if the database does not answer the WhatsApp order still goes out. Order data is deleted after 12 months.
+- A control panel for the staff (`admin.html`, invite-only sign-in, Arabic and English, not listed by search engines): the live orders of their branch (owners: all four), with a sound and a badge for new ones, filters, the details (call or WhatsApp the customer) and the status steps, each kept with who and when. See [docs/admin-plan.md](docs/admin-plan.md).
 - Product photos from Open Food Facts, Open Beauty Facts and Open Products Facts, each credited on a "Photo credits" page linked from the footer. A photo is used only when the brand, the product and the size are the same.
 - Offers with a "valid until" date. Expired offers hide themselves, and without offers the band is not shown.
 - A full footer: departments, branches, customer service, the social accounts, and the legal details (the company, its commercial registration and VAT number, and payment by cash or card), which every info page repeats. The delivery, returns (3 days, with the invoice) and privacy pages are approved by the store.
@@ -33,7 +35,7 @@ The online supermarket of a neighborhood store with four branches in Jeddah: Al 
 
 ## Tech
 
-React and Vite, plain JavaScript, Tailwind CSS. No backend: all content is in JSON files. Unit tests with Vitest, browser checks with Playwright (Chromium). Hosted on GitHub Pages.
+React and Vite, plain JavaScript, Tailwind CSS. The content is in JSON files; Supabase (Postgres, Auth, Realtime) keeps the orders and runs the control panel, and the shop keeps working from its files when it does not answer. Unit tests with Vitest, browser checks with Playwright (Chromium). Hosted on GitHub Pages.
 
 ## Run it locally
 

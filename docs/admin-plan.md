@@ -103,7 +103,8 @@ The same rules are in SQL (`order_step_allowed`) and in `src/lib/orderStatus.js`
 - `rest.js` (the shop): `placeOrder(order)` → `saved` (with the number), `refused` (with the code) or `offline`; `getPublicSettings()` → the settings or null. Plain `fetch`, with time limits.
 - `mock.js`: the same in memory, for the Playwright build (`.env.e2e` sets `VITE_BACKEND=mock`); a test can make it answer `offline` or refuse with a code through localStorage.
 - `index.js`: the only import for pages and components.
-- `admin.js` (Stage B, panel only): sign in and out, orders and live updates, status, settings, offers, featured, visibility, reviews, staff. Uses `@supabase/supabase-js`.
+- `admin.js` (panel only, the panel's door): picks `adminSupabase.js` (`@supabase/supabase-js`, made on first use) or, in the Playwright build, `adminMock.js` (two test logins). From Stage B: sign in and out, the reset-password link, the staff row, orders with filters, the count of new orders, an order's items and history, live updates (Realtime, which applies the same RLS), and `set_order_status`. Later stages add settings, offers, featured, visibility, reviews and staff.
+- `mockOrders.js`: the in-memory orders, kept in localStorage, so the shop's mock and the panel's mock share them between tabs like two computers share the database.
 
 ## How the public site changes
 
@@ -128,8 +129,8 @@ Arabic first, RTL, English toggle, works on a phone. The site's colours and font
 Each stage: lint, format:check, build, `npm test`, `npm run check` green, then commit and push, and a 5-line report. Anything needed from Ahmed goes into `NEEDS_FROM_AHMED.md`.
 
 - **A. Database and backend module (done):** the product source split, migrations (tables, RLS, helpers, `place_order`, `set_order_status`, `get_public_settings`, the sync functions, the cleanup job, the branch seed), `npm run sync-products` with the build check and the deploy check, `src/lib/backend/` (config, rest, mock), `orderValidation.js`, `orderStatus.js`, `orderNumber.js` with unit tests, the PGlite database check, `.env.local`, the e2e build in `dist-e2e/` with the mock backend, and the real build in the deploy job.
-- **B. Orders:** phone and honeypot fields, save then WhatsApp with the number, confirmation screen; `admin.html` with login and the live orders screen. Playwright tests for both against the mock.
+- **B. Orders (done):** the mobile and honeypot fields, save then WhatsApp with the number (the window opens during the tap), the confirmation screen (the cart empties and becomes "your last order"), a sentence for every refusal; `admin.html` (`noindex`) with sign-in, "forgot password", the live orders screen (filters, badge, tab title, sound, connection state) and the order dialog (call or WhatsApp the customer, status steps, cancel with a reason, history with who and when). Because orders are saved from this stage on, the privacy page's sections "طلبك" and "موقعك" were rewritten here (from Stage F) and carry a draft note until the family approves them. Playwright tests for both against the mocks (`e2e/orders.spec.js`, `e2e/admin.spec.js`).
 - **C. Branch settings:** the screen, `save_branch_settings`, the site reads them at runtime with the static fallback.
 - **D. Offers and featured:** the screens, the site reads them at runtime with the static fallback.
 - **E. Products:** hide and show per branch, the simple price review queue, review-flagged products in the build, runtime hiding and decisions, orphan overrides.
-- **F. Users, privacy, docs:** the users screen and the two Edge Functions, the privacy page (order data: what, why, who, 12 months; marked as a draft), `docs/database-export.md` (pg_dump and the move).
+- **F. Users, privacy, docs:** the users screen and the two Edge Functions, the privacy page's final text after the family's answer (its draft sections came in Stage B), `docs/database-export.md` (pg_dump and the move).

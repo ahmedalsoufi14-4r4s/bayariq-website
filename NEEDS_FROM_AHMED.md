@@ -21,13 +21,12 @@ Everything else is on the site. Until an item below is filled in, the site hides
 
 ## Control panel (Supabase)
 
-Each step is explained in `docs/admin-setup.md`. Until they are done the site works as before (WhatsApp orders, static settings) and nothing is saved.
+The five setup steps are done (checked on 5 Dec 2026: migrations, sign-up off, products and prices equal to `data/product-sync.json`, one owner, the Actions variables). Still open, each explained in `docs/admin-setup.md`:
 
-- **Turn off public sign-up** (Ahmed, dashboard): Authentication → Sign In / Providers → "Allow new users to sign up" off.
-- **Create the database** (Ahmed, terminal): `npx supabase login`, `npx supabase link --project-ref umvrwruvwmznbfwejjws` (asks for the database password), `npx supabase db push`.
-- **Upload the products** (Ahmed, terminal): paste the secret key (`sb_secret_…`) after `SUPABASE_SECRET_KEY=` in `.env.secret`, run `npm run sync-products`, then commit `data/product-sync.json` (or ask Claude to). Again after every `npm run products`, or the build stops.
-- **Make yourself the first owner** (Ahmed, dashboard): add your user (Auto Confirm), then the one SQL line in `docs/admin-setup.md` with your email.
-- **GitHub Actions variables** (Ahmed, GitHub): `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` under Settings → Secrets and variables → Actions → Variables (values in `docs/admin-setup.md`). The GitHub CLI (`gh`) is not installed here, so Claude could not set them.
+- **Password reset links** (Ahmed, dashboard): Authentication → URL Configuration: Site URL and the two Redirect URLs from `docs/admin-setup.md` step 6, so "forgot password" leads back to the panel.
+- **Branch managers** (Family → Ahmed, dashboard): for each branch, the manager's email and name. Until the users screen (Stage F), Ahmed adds them in the dashboard with the SQL line in `docs/admin-setup.md` step 7.
+- **Approve the privacy page's new parts** (Family): the sections "طلبك" and "موقعك" on `#/privacy` say what is saved with an order (name, mobile, district, notes, payment, location link), why, who sees it, and that it is deleted after 12 months. They show a draft note until approved; then remove `"draft": true` from those two sections in `src/i18n/ar.json` and `en.json` (or tell Claude).
+- **After every `npm run products`** (Ahmed, terminal): `npm.cmd run sync-products`, then commit `data/product-sync.json` (or ask Claude to); the build stops until then.
 
 ## Store details
 

@@ -60,6 +60,7 @@ async function send(form, context) {
     route.fulfill({ body: 'WhatsApp' }),
   )
   await form.getByLabel(t.order.name, { exact: true }).fill('أحمد')
+  await form.getByLabel(t.order.phone, { exact: true }).fill('0551234567')
   await form.getByLabel(t.order.district, { exact: true }).fill('المحاميد')
   await form.getByRole('radio', { name: t.payment.card }).check()
   const whatsAppPage = context.waitForEvent('page')

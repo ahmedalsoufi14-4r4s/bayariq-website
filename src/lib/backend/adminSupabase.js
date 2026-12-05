@@ -1,0 +1,244 @@
+// The panel's side of the backend, with the Supabase library (@supabase/supabase-js, approved for
+// the panel only: the shop never loads it). Sign-in, the orders with live updates, and the status
+// steps. Row Level Security in the database decides what each login sees, so a manager gets only
+// their branch's orders, whatever this file asks for. Pages use admin.js, never this file.
+import { createClient } from '@supabase/supabase-js'
+import {
+  OPEN_STATUSES,
+  ORDER_LIST_LIMIT,
+  startOfDay,
+  startOfNextDay,
+} from '../orderFilters.js'
+import { backendKey, backendUrl } from './config.js'
+import { readRefusal } from './rest.js'
+
+let client = null
+
+// Made on first use, so a build without a URL (a fresh copy of the project) never makes one.
+// The login is kept in localStorage under our own key: every GitHub Pages site of the same user
+// shares one localStorage.
+function db() {
+  client ??= createClient(backendUrl, backendKey, {
+    auth: { storageKey: 'bayariq-admin-auth' },
+  })
+  return client
+}
+
+function toUser(session) {
+  return session ? { id: session.user.id, email: session.user.email } : null
+}
+
+// A database row (snake_case) in the shape the panel works with (camelCase).
+function toOrder(row) {
+  return {
+    id: row.id,
+    number: row.number,
+    branchId: row.branch_id,
+    mode: row.mode,
+    status: row.status,
+    cancelReason: row.cancel_reason,
+    customerName: row.customer_name,
+    customerPhone: row.customer_phone,
+    district: row.district,
+    preferredTime: row.preferred_time,
+    notes: row.notes,
+    extraItems: row.extra_items,
+    payment: row.payment,
+    changeNote: row.change_note,
+    locationUrl: row.location_url,
+    distanceKm: row.distance_km === null ? null : Number(row.distance_km),
+    subtotal: Number(row.subtotal),
+    deliveryFee: row.delivery_fee === null ? null : Number(row.delivery_fee),
+    total: Number(row.total),
+    language: row.language,
+    createdAt: row.created_at,
+    updatedAt: row.updated_at,
+  }
+}
+
+// Why a sign-in failed, as a short code the panel has a sentence for.
+function authErrorCode(error) {
+  if (error.code === 'weak_password') return 'weak_password'
+  if (error.status === 400 || error.code === 'invalid_credentials') {
+    return 'invalid_login'
+  }
+  if (error.status === 429) return 'too_many_attempts'
+  if (!error.status || error.name === 'AuthRetryableFetchError')
+    return 'offline'
+  return 'unknown'
+}
+
+// ── Signing in ─────────────────────────────────────────────────────────────────────────────
+
+export async function getUser() {
+  const { data } = await db().auth.getSession()
+  return toUser(data.session)
+}
+
+// callback(event, user): event is SIGNED_IN, SIGNED_OUT, PASSWORD_RECOVERY (the visitor came from
+// a "reset password" email) and others. Gives back the function that stops listening.
+export function onAuthChange(callback) {
+  const { data } = db().auth.onAuthStateChange((event, session) =>
+    callback(event, toUser(session)),
+  )
+  return () => data.subscription.unsubscribe()
+}
+
+export async function signIn(email, password) {
+  const { error } = await db().auth.signInWithPassword({ email, password })
+  return error ? { ok: false, code: authErrorCode(error) } : { ok: true }
+}
+
+export async function signOut() {
+  await db().auth.signOut()
+}
+
+// Sends the "reset password" email, whose link comes back to this page. The panel says the same
+// whether the email is known or not, so nobody can find out who has a login.
+export async function sendPasswordReset(email) {
+  const { error } = await db().auth.resetPasswordForEmail(email, {
+    redirectTo: `${location.origin}${location.pathname}`,
+  })
+  return error ? { ok: false, code: authErrorCode(error) } : { ok: true }
+}
+
+export async function setNewPassword(password) {
+  const { error } = await db().auth.updateUser({ password })
+  return error ? { ok: false, code: authErrorCode(error) } : { ok: true }
+}
+
+// The signed-in user's staff row: { role: 'owner' | 'manager', branchId, displayName }, or null
+// when the login is not (or no longer) staff. Such a login sees no data at all (RLS).
+export async function getMyStaff(userId) {
+  const { data, error } = await db()
+    .from('staff')
+    .select('role, branch_id, display_name, active')
+    .eq('user_id', userId)
+    .maybeSingle()
+  if (error) throw error
+  if (!data?.active) return null
+  return {
+    role: data.role,
+    branchId: data.branch_id,
+    displayName: data.display_name,
+  }
+}
+
+// ── Orders ─────────────────────────────────────────────────────────────────────────────────
+
+const ORDER_COLUMNS =
+  'id, number, branch_id, mode, status, cancel_reason, customer_name, customer_phone, district, preferred_time, notes, extra_items, payment, change_note, location_url, distance_km, subtotal, delivery_fee, total, language, created_at, updated_at'
+
+// The newest orders that match the filters (see matchesFilters in src/lib/orderFilters.js).
+export async function listOrders({ branchId, status, from, to }) {
+  let query = db()
+    .from('orders')
+    .select(ORDER_COLUMNS)
+    .order('created_at', { ascending: false })
+    .limit(ORDER_LIST_LIMIT)
+  if (branchId) query = query.eq('branch_id', branchId)
+  if (status === 'open') query = query.in('status', OPEN_STATUSES)
+  else if (status !== 'all') query = query.eq('status', status)
+  if (from) query = query.gte('created_at', startOfDay(from).toISOString())
+  if (to) query = query.lt('created_at', startOfNextDay(to).toISOString())
+  const { data, error } = await query
+  if (error) throw error
+  return data.map(toOrder)
+}
+
+// How many orders wait for a first step ("new"), for the badge.
+export async function countNewOrders(branchId) {
+  let query = db()
+    .from('orders')
+    .select('id', { count: 'exact', head: true })
+    .eq('status', 'new')
+  if (branchId) query = query.eq('branch_id', branchId)
+  const { count, error } = await query
+  if (error) throw error
+  return count ?? 0
+}
+
+// The lines of an order and its steps (who and when). Staff names come from the staff rows this
+// login may read (an owner all, a manager only their own); others show as "a staff member".
+export async function getOrderDetails(orderId) {
+  const [items, history, staff] = await Promise.all([
+    db()
+      .from('order_items')
+      .select(
+        'pos_code, name, unit, quantity, unit_price, line_total, pickup_only',
+      )
+      .eq('order_id', orderId)
+      .order('id'),
+    db()
+      .from('order_status_history')
+      .select('from_status, to_status, reason, changed_by, changed_at')
+      .eq('order_id', orderId)
+      .order('changed_at'),
+    db().from('staff').select('user_id, display_name'),
+  ])
+  const failed = items.error ?? history.error
+  if (failed) throw failed
+  const names = new Map(
+    (staff.data ?? []).map((row) => [row.user_id, row.display_name]),
+  )
+  return {
+    items: items.data.map((row) => ({
+      posCode: row.pos_code,
+      name: row.name,
+      unit: row.unit,
+      quantity: row.quantity,
+      unitPrice: Number(row.unit_price),
+      lineTotal: Number(row.line_total),
+      pickupOnly: row.pickup_only,
+    })),
+    history: history.data.map((row) => ({
+      fromStatus: row.from_status,
+      toStatus: row.to_status,
+      reason: row.reason,
+      // null = the customer; '' = a staff member whose name this login cannot read.
+      changedBy:
+        row.changed_by === null ? null : (names.get(row.changed_by) ?? ''),
+      changedAt: row.changed_at,
+    })),
+  }
+}
+
+// Live updates: callback({ type: 'insert' | 'update', order }) for every order this login may
+// see (Supabase Realtime applies the same RLS), and onStatus('live' | 'offline') when the
+// connection comes and goes. Gives back the function that stops listening.
+export function watchOrders(callback, onStatus) {
+  const channel = db()
+    .channel('orders')
+    .on(
+      'postgres_changes',
+      { event: '*', schema: 'public', table: 'orders' },
+      (payload) => {
+        if (payload.eventType === 'DELETE') return
+        callback({
+          type: payload.eventType === 'INSERT' ? 'insert' : 'update',
+          order: toOrder(payload.new),
+        })
+      },
+    )
+    .subscribe((status) =>
+      onStatus(status === 'SUBSCRIBED' ? 'live' : 'offline'),
+    )
+  return () => {
+    db().removeChannel(channel)
+  }
+}
+
+// One step of an order (set_order_status checks the branch, the step and the reason, and writes
+// who and when). Answers { ok: true } or { ok: false, code } with the database's code.
+export async function setOrderStatus(orderId, status, reason = null) {
+  const { error } = await db().rpc('set_order_status', {
+    p_order_id: orderId,
+    p_status: status,
+    p_reason: reason,
+  })
+  if (!error) return { ok: true }
+  return {
+    ok: false,
+    code: error.message ? readRefusal(error).code : 'offline',
+  }
+}

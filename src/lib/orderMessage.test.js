@@ -10,6 +10,8 @@ const labels = {
   total: 'Estimated total:',
   pricedOnly: '(priced items only)',
   name: 'Name:',
+  phone: 'Mobile:',
+  orderNumber: 'Order number:',
   district: 'District:',
   method: 'Order type:',
   pickup: 'Pickup from the store',
@@ -55,6 +57,47 @@ const shortCustomer = {
 }
 
 describe('buildOrderMessage', () => {
+  it('puts the order number under the greeting and the mobile number under the name', () => {
+    const message = buildOrderMessage({
+      lines: [{ product: milk, quantity: 1 }],
+      extraItems: '',
+      customer: { ...shortCustomer, phone: ' 0551234567 ' },
+      branch: 'Kilo 14 branch',
+      delivery: null,
+      language: 'en',
+      labels,
+      units,
+      currency: 'SAR',
+      orderNumber: 'K14-1024',
+    }).split('\n')
+
+    expect(message.slice(0, 2)).toEqual([
+      'Hello, I would like to order:',
+      'Order number: K14-1024',
+    ])
+    const name = message.indexOf('Name: Sara')
+    expect(message.slice(name, name + 2)).toEqual([
+      'Name: Sara',
+      'Mobile: 0551234567',
+    ])
+  })
+
+  it('leaves the order number out when the database did not answer', () => {
+    const message = buildOrderMessage({
+      lines: [{ product: milk, quantity: 1 }],
+      extraItems: '',
+      customer: shortCustomer,
+      branch: 'Kilo 14 branch',
+      delivery: null,
+      language: 'en',
+      labels,
+      units,
+      currency: 'SAR',
+    })
+    expect(message).not.toContain('Order number:')
+    expect(message).not.toContain('Mobile:')
+  })
+
   it('lists the items, the extra items, the total and the customer details', () => {
     const message = buildOrderMessage({
       lines: [

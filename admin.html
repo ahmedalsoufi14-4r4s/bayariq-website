@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+
+    <!-- The store's control panel (src/admin.jsx, docs/admin-plan.md): for staff only, so search
+         engines must not list it, and no page of the shop links to it. -->
+    <meta name="robots" content="noindex, nofollow" />
+    <!-- The same as "pageTitle" in src/i18n/admin.ar.json. AdminApp.jsx keeps it up to date. -->
+    <title>لوحة التحكم | لوحة تحكم بيارق</title>
+    <!-- Colors the browser bar on phones: the green of the header (--color-main in src/index.css). -->
+    <meta name="theme-color" content="#048157" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+
+    <script>
+      // The same as in index.html: picks light or dark before the page shows.
+      let savedTheme = null
+      try {
+        savedTheme = localStorage.getItem('bayariq-theme')
+      } catch {
+        // Storage is blocked: follow the device setting.
+      }
+      const prefersDark = matchMedia('(prefers-color-scheme: dark)').matches
+      if (savedTheme === 'dark' || (savedTheme !== 'light' && prefersDark)) {
+        document.documentElement.classList.add('dark')
+      }
+    </script>
+  </head>
+  <body class="bg-canvas text-ink">
+    <div id="root"></div>
+    <script type="module" src="/src/admin.jsx"></script>
+  </body>
+</html>

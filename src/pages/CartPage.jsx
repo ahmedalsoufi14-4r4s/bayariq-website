@@ -1,9 +1,11 @@
+import { useState } from 'react'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useCart } from '../cart/CartContext.js'
 import Breadcrumbs from '../components/Breadcrumbs.jsx'
 import EmptyState from '../components/EmptyState.jsx'
 import { AlertIcon, CartIcon } from '../components/Icons.jsx'
+import OrderConfirmation from '../components/OrderConfirmation.jsx'
 import OrderForm from '../components/OrderForm.jsx'
 import PageTitle from '../components/PageTitle.jsx'
 import PickupOnlyBadge from '../components/PickupOnlyBadge.jsx'
@@ -102,7 +104,8 @@ function CartLine({ product, quantity, isAvailable }) {
 
 // The cart page (#/cart): the products with their quantities, a box for things that are not on
 // the list, and the order form with the sums and "Send order via WhatsApp". Opening it loads
-// the categories of the cart's products, so a cart saved days ago shows today's prices.
+// the categories of the cart's products, so a cart saved days ago shows today's prices. Once the
+// order is sent, the page shows its confirmation instead (OrderConfirmation.jsx).
 function CartPage() {
   const { t } = useLanguage()
   const {
@@ -113,11 +116,29 @@ function CartPage() {
     clear,
     hasUnavailable,
     removeUnavailable,
+    finishOrder,
   } = useCart()
+  // The order just sent ({ orderNumber, whatsAppUrl, branch }), or null.
+  const [sent, setSent] = useState(null)
   const { branch } = useBranchChoice()
   const branchLabel = useBranchLabel()
   useLoadCategories(lines.map((line) => line.product.category))
   usePageTitle(t.cart.title)
+
+  function handleSent(order) {
+    finishOrder()
+    setSent(order)
+  }
+
+  if (sent) {
+    return (
+      <div className="mx-auto max-w-6xl px-4 pt-2 pb-16">
+        <Breadcrumbs items={[{ label: t.cart.title }]} />
+        <PageTitle>{t.cart.title}</PageTitle>
+        <OrderConfirmation sent={sent} />
+      </div>
+    )
+  }
 
   return (
     <div className="mx-auto max-w-6xl px-4 pt-2 pb-16">
@@ -192,7 +213,7 @@ function CartPage() {
           )}
         </section>
 
-        <OrderForm />
+        <OrderForm onSent={handleSent} />
       </div>
     </div>
   )
