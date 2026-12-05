@@ -18,7 +18,9 @@ const PLAYWRIGHT_DEFAULT_WORKERS = Math.max(
 // into the real database and the deploy builds the real site separately.
 export default defineConfig({
   testDir: './e2e',
-  reporter: 'list',
+  // On GitHub each failed test also becomes an annotation on the run's summary page, so the
+  // failure can be read there without opening the whole log.
+  reporter: process.env.GITHUB_ACTIONS ? [['list'], ['github']] : 'list',
   workers: Math.min(4, PLAYWRIGHT_DEFAULT_WORKERS),
   use: {
     baseURL: SITE_URL,
