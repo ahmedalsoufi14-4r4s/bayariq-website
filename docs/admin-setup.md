@@ -4,6 +4,8 @@ Every step that needs your Supabase login, the database password or the secret k
 
 The plan behind all this is `docs/admin-plan.md`.
 
+In PowerShell, type `npx.cmd` and `npm.cmd` instead of `npx` and `npm` (for example `npx.cmd supabase db push --remote`, `npm.cmd run sync-products`): PowerShell may refuse the `.ps1` versions.
+
 ## 1. Turn off public sign-up (dashboard, once)
 
 Supabase dashboard → your project → **Authentication** → **Sign In / Providers** → turn off **Allow new users to sign up** → Save. Logins are by invitation only.
@@ -61,7 +63,7 @@ Optional: to run the upload from GitHub instead of your computer (Actions tab �
 
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 81 cases: what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 104 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite

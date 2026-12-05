@@ -85,7 +85,7 @@ All in the `public` schema, RLS on (`supabase/migrations/20261205120000_schema.s
 8. Payment cash or card; change from 50, 100, 200 or 500, larger than the most the order can cost.
 9. Prices and totals come from `product_prices`, never from the browser.
 
-The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 81 cases (RLS for visitors, managers and owners, every refusal, the sync, the cleanup).
+The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 104 cases (RLS for visitors, managers and owners, every refusal, the sync, the cleanup).
 
 ## Order status flow
 
