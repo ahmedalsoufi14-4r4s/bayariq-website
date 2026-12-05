@@ -10,6 +10,7 @@ export const ROUTES = [
   { name: 'product', pattern: '/product/:id' },
   { name: 'cart', pattern: '/cart' },
   { name: 'favorites', pattern: '/favorites' },
+  { name: 'offer', pattern: '/offer/:id' },
   { name: 'branches', pattern: '/branches' },
   // The info pages: their texts are under "info" in ar.json and en.json.
   { name: 'delivery', pattern: '/delivery' },
@@ -70,6 +71,11 @@ export function buildHash(path, query = {}) {
 // The addresses of the pages the site links to most.
 export function categoryHash(categoryId, query) {
   return buildHash(`/category/${encodeURIComponent(categoryId)}`, query)
+}
+
+// An offer's page: its products at their usual prices. The id is the offer's own.
+export function offerHash(offer) {
+  return buildHash(`/offer/${encodeURIComponent(offer.id)}`)
 }
 
 export function searchHash(text) {

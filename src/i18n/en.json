@@ -180,7 +180,19 @@
   },
   "offers": {
     "title": "Our offers",
-    "validUntil": "Valid until"
+    "validUntil": "Valid until",
+    "viewProducts": "View products",
+    "viewProductsLabel": "View the products of the offer: {title}",
+    "page": {
+      "usualPrices": "The offer’s products at their usual prices, VAT (15%) included.",
+      "count": "Products in the offer: {count}",
+      "unavailable": "Not available in this branch: {count}",
+      "noneInBranch": "This branch does not sell any product of this offer right now. You can choose another branch in the bar under the header.",
+      "noProducts": "This offer has no list of products. Its details are above.",
+      "gone": "This offer has ended or is no longer available in your branch. Browse the other offers and products from the home page.",
+      "goneTitle": "Offer not available",
+      "home": "Go to the home page"
+    }
   },
   "dateLocale": "en-GB",
   "products": {

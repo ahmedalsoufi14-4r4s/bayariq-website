@@ -295,3 +295,85 @@ export async function saveBranchSettings(branchId, settings) {
     code: error.message ? readRefusal(error).code : 'offline',
   }
 }
+
+// ── Offers and featured products ───────────────────────────────────────────────────────────
+
+// An offers row with its offer_items, as the offer the panel's form works with
+// (src/lib/offerSettings.js): camelCase, the products as POS codes in their order.
+function toOffer(row) {
+  const items = [...row.offer_items].sort(
+    (a, b) => a.position - b.position || a.pos_code.localeCompare(b.pos_code),
+  )
+  return {
+    id: row.id,
+    titleAr: row.title_ar,
+    titleEn: row.title_en,
+    detailsAr: row.details_ar,
+    detailsEn: row.details_en,
+    startsOn: row.starts_on,
+    endsOn: row.ends_on,
+    branchIds: row.branch_ids,
+    active: row.active,
+    items: items.map((item) => item.pos_code),
+    updatedAt: row.updated_at,
+  }
+}
+
+// Every offer this login may read (staff read all of them, running or not), or null when the
+// database does not answer.
+export async function listOffers() {
+  const { data, error } = await db()
+    .from('offers')
+    .select(
+      'id, title_ar, title_en, details_ar, details_en, starts_on, ends_on, branch_ids, active, updated_at, offer_items(pos_code, position)',
+    )
+  if (error) return null
+  return data.map(toOffer)
+}
+
+// Saves an offer, new (no id) or changed (save_offer checks the login, the branches and every
+// value again). { ok: true, id } or { ok: false, code }.
+export async function saveOffer(offer) {
+  const { data, error } = await db().rpc('save_offer', { p_offer: offer })
+  if (!error) return { ok: true, id: data?.id ?? null }
+  return {
+    ok: false,
+    code: error.message ? readRefusal(error).code : 'offline',
+  }
+}
+
+export async function deleteOffer(id) {
+  const { error } = await db().rpc('delete_offer', { p_id: id })
+  if (!error) return { ok: true }
+  return {
+    ok: false,
+    code: error.message ? readRefusal(error).code : 'offline',
+  }
+}
+
+// The featured lists: { 'al-mahamid': ['1030757', …], … } in the order chosen; a branch with no
+// choice is not in it. Or null when the database does not answer.
+export async function listFeatured() {
+  const { data, error } = await db()
+    .from('featured_products')
+    .select('branch_id, pos_code, position')
+    .order('position')
+  if (error) return null
+  const lists = {}
+  for (const row of data) (lists[row.branch_id] ??= []).push(row.pos_code)
+  return lists
+}
+
+// Replaces one branch's featured list (set_featured_products checks the login, the branch and
+// that the branch sells each product). { ok: true } or { ok: false, code }.
+export async function saveFeatured(branchId, codes) {
+  const { error } = await db().rpc('set_featured_products', {
+    p_branch_id: branchId,
+    p_codes: codes,
+  })
+  if (!error) return { ok: true }
+  return {
+    ok: false,
+    code: error.message ? readRefusal(error).code : 'offline',
+  }
+}

@@ -67,11 +67,14 @@ export function filterProducts(products, query) {
 
 // One list of every product loaded so far: the featured ones first, then the categories in the
 // order they were loaded, so a category that arrives later never moves the products before it.
+// A product of the featured list is not listed again from its category (by its id: the featured
+// list may be the one staff chose, so the "featured" mark of the data does not say).
 // byCategory is { dairy: [products], frozen: [products], ... }.
 export function joinProducts(featured, byCategory) {
+  const featuredIds = new Set(featured.map((product) => product.id))
   const others = Object.values(byCategory)
     .flat()
-    .filter((product) => !product.featured)
+    .filter((product) => !featuredIds.has(product.id))
   return [...featured, ...others]
 }
 

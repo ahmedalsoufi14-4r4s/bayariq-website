@@ -1,11 +1,10 @@
 import { useCart } from '../cart/CartContext.js'
-import offers from '../data/offers.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { buildAnswer, getQuestionLabel } from '../lib/chatAnswers.js'
 import { formatProductPrice } from '../lib/price.js'
 import { productHash } from '../lib/routes.js'
 import { useProducts } from '../products/ProductsContext.js'
-import { useStore } from '../settings/SettingsContext.js'
+import { useStore, useVisibleOffers } from '../settings/SettingsContext.js'
 import {
   CartIcon,
   ChatIcon,
@@ -107,8 +106,17 @@ function ChatProduct({ product }) {
 function ChatMessage({ message, isTyping, onAsk }) {
   const { t, language } = useLanguage()
   const store = useStore()
-  const { products } = useProducts()
-  const context = { store, offers, products, t, language, now: new Date() }
+  const { products, featured } = useProducts()
+  const offers = useVisibleOffers()
+  const context = {
+    store,
+    offers,
+    products,
+    featured,
+    t,
+    language,
+    now: new Date(),
+  }
 
   if (message.from === 'visitor') {
     return (

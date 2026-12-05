@@ -24,4 +24,12 @@ export const {
   setOrderStatus,
   listBranchSettings,
   saveBranchSettings,
+  listOffers,
+  saveOffer,
+  deleteOffer,
+  listFeatured,
+  saveFeatured,
 } = backend
+
+// The products of the site's own files, for the panel's pickers (the same files whichever backend).
+export { loadProducts } from './staticProducts.js'

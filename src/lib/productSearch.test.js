@@ -104,6 +104,20 @@ describe('joinProducts', () => {
   })
 })
 
+describe('joinProducts with the staff’s own featured list', () => {
+  it('lists a featured product once, by its id, whatever its "featured" mark says', () => {
+    const marked = { id: 'marked', featured: true }
+    const chosen = { id: 'chosen' }
+    const other = { id: 'other' }
+    // The staff chose "chosen" and dropped "marked", which is still marked in the data.
+    expect(joinProducts([chosen], { dairy: [marked, chosen, other] })).toEqual([
+      chosen,
+      marked,
+      other,
+    ])
+  })
+})
+
 describe('filterCategories', () => {
   const ids = (list) => list.map((category) => category.id)
 

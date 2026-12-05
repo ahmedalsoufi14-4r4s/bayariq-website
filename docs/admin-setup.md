@@ -87,11 +87,19 @@ A manager sees only their branch's orders. To stop someone: `update public.staff
 
 ### Branch settings
 
-The second screen, **إعدادات الفرع** / **Branch settings**: an owner chooses the branch, a manager has their own. Delivery on or off (and the message shown instead, in Arabic and English), the fees and the reach of each delivery zone, the minimum order, the amount from which delivery is free, and the opening hours. **Save** checks the values and tells you what is wrong. What is saved shows on the shop within moments of the next page load, and the database holds every new order to it: a delivery order below the new minimum, from a branch that stopped delivering, or farther than the last zone is refused (the customer sees why). The screen needs the migrations of Stage C (`npx supabase db push`, step 2) first.
+The second screen, **إعدادات الفرع** / **Branch settings**: an owner chooses the branch, a manager has their own. Delivery on or off (and the message shown instead, in Arabic and English), the fees and the reach of each delivery zone, the minimum order, the amount from which delivery is free, and the opening hours. **Save** checks the values and tells you what is wrong. What is saved shows on the shop within moments of the next page load, and the database holds every new order to it: a delivery order below the new minimum, from a branch that stopped delivering, or farther than the last zone is refused (the customer sees why). The screen needs the migrations of Stage C (`npx supabase db push --remote`, step 2) first.
+
+### Offers and Featured products
+
+The third and fourth screens, **العروض** / **Offers** and **المنتجات المميزة** / **Featured products**.
+
+- **Offers:** "New offer" asks for the title (Arabic is required, English optional), the details, the first and the last day (the offer shows until the end of the last day, Saudi time), the branches (an owner: all, or chosen ones; a manager: their own), whether it is shown, and its products. There are **no special prices**: an offer lists products at the price the till gives them. To advertise a price, add the POS's own offer item (a name with عرض or "+"), which already carries it. Search the product by name, press "Add", move it up or down, remove it. The list shows each offer as running, scheduled, paused or ended; pausing keeps it without showing it. A manager can change only offers for their own branch alone.
+- **Featured products:** the products shown first on a branch's home page (and in the chat), in the order you choose, up to 24. A branch with no list shows the store's default featured products. Cartons and packs (pickup only) cannot be featured. Remove all and save to go back to the default list.
+- The shop picks both up the next time a page opens. Both screens need the Stage D migration first (`npx.cmd supabase db push --remote`, step 2).
 
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 153 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 241 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite
