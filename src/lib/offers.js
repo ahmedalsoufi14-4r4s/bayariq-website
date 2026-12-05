@@ -1,17 +1,12 @@
 import { forBranch } from './branchProducts.js'
+import { getSaudiToday } from './calendar.js'
 
-// Turns a Date into "YYYY-MM-DD" in the visitor's local time.
-function toLocalISODate(date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0')
-  const day = String(date.getDate()).padStart(2, '0')
-  return `${date.getFullYear()}-${month}-${day}`
-}
-
-// Keeps offers until the end of their validUntil day, soonest ending first. An offer from the
+// Keeps offers until the end of their validUntil day (Saudi time, the same day the database
+// uses, whatever time zone the visitor's phone is in), soonest ending first. An offer from the
 // database also has a first day (startsOn); one from offers.json does not, and starts at once.
 // "YYYY-MM-DD" strings sort like dates, so plain string comparison works.
 export function getActiveOffers(offers, now) {
-  const today = toLocalISODate(now)
+  const today = getSaudiToday(now)
 
   return offers
     .filter(
@@ -34,8 +29,10 @@ export function getOffersForBranch(offers, branchId) {
 // An offer from get_public_settings() that is safe to use, or null: it needs an id, an Arabic
 // title and a last day, and each of its products an id and a category (a product that left the
 // product data has no category and is left out). Anything else is ignored, so a half-written
-// row never breaks the home page.
-function readOffer(row) {
+// row never breaks the home page. imageSrc turns the picture's path in storage into an address
+// (the backend knows where its storage is). An English text the staff left empty shows the
+// Arabic one, so the English page never has a blank title.
+function readOffer(row, imageSrc) {
   if (
     typeof row?.id !== 'string' ||
     typeof row.title_ar !== 'string' ||
@@ -45,13 +42,14 @@ function readOffer(row) {
     return null
   }
   const items = Array.isArray(row.items) ? row.items : []
+  const text = (value) => (typeof value === 'string' ? value : '')
   return {
     id: row.id,
     title_ar: row.title_ar,
-    title_en: typeof row.title_en === 'string' ? row.title_en : '',
-    details_ar: typeof row.details_ar === 'string' ? row.details_ar : '',
-    details_en: typeof row.details_en === 'string' ? row.details_en : '',
-    image: typeof row.image === 'string' ? row.image : null,
+    title_en: text(row.title_en).trim() || row.title_ar,
+    details_ar: text(row.details_ar),
+    details_en: text(row.details_en).trim() || text(row.details_ar),
+    image: typeof row.image === 'string' ? imageSrc(row.image) : null,
     startsOn: typeof row.startsOn === 'string' ? row.startsOn : null,
     validUntil: row.validUntil,
     branchIds: Array.isArray(row.branchIds) ? row.branchIds : null,
@@ -64,9 +62,15 @@ function readOffer(row) {
 
 // The offers of the site: the database's when it answered (even none: the staff may have ended
 // them all), otherwise the static offers.json. settings is the answer of get_public_settings().
-export function offersFromSettings(staticOffers, settings) {
+export function offersFromSettings(
+  staticOffers,
+  settings,
+  imageSrc = (path) => path,
+) {
   if (!Array.isArray(settings?.offers)) return staticOffers
-  return settings.offers.map(readOffer).filter((offer) => offer !== null)
+  return settings.offers
+    .map((row) => readOffer(row, imageSrc))
+    .filter((offer) => offer !== null)
 }
 
 // The products of an offer, from the category files loaded so far (byCategory), in the offer's

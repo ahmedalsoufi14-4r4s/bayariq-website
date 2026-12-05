@@ -15,6 +15,7 @@ import { applyPublicSettings } from '../storeSettings.js'
 import { readMockOrders, saveMockOrders } from './mockOrders.js'
 import {
   readMockFeatured,
+  readMockImages,
   readMockOffers,
   readMockSettings,
 } from './mockSettings.js'
@@ -133,6 +134,11 @@ export async function placeOrder(order) {
   return { status: 'saved', number, total: subtotal + (deliveryFee ?? 0) }
 }
 
+// The address of an offer's picture: the one the panel's mock kept (a data address), or nothing.
+export function offerImageSrc(path) {
+  return readMockImages()[path] ?? null
+}
+
 // What the panel saved (adminMock.js), in the shape of get_public_settings(): the branches'
 // settings, the offers running today (the last day counts, Saudi date), and the featured lists.
 // null while nothing was saved: the site then uses its static files, as when the database does
@@ -154,7 +160,7 @@ export async function getPublicSettings() {
         title_en: offer.titleEn,
         details_ar: offer.detailsAr,
         details_en: offer.detailsEn,
-        image: null,
+        image: offer.image ?? null,
         startsOn: offer.startsOn,
         validUntil: offer.endsOn,
         branchIds: offer.branchIds,

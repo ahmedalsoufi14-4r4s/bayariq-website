@@ -14,15 +14,18 @@ const offers = [
 ]
 const ids = (list) => list.map((offer) => offer.id)
 
+// Offer days are Saudi days (UTC+3, no daylight saving), whatever the visitor's time zone, so
+// every time here is written in UTC and means a known time in Riyadh.
 describe('getActiveOffers', () => {
   it('hides expired offers and shows the soonest ending first', () => {
-    const now = new Date(2026, 10, 4)
+    const now = new Date('2026-11-04T09:00:00Z')
     expect(ids(getActiveOffers(offers, now))).toEqual(['november', 'december'])
   })
 
-  it('keeps an offer until the end of its last day', () => {
-    const lastMinute = new Date(2026, 10, 30, 23, 59)
-    const nextMorning = new Date(2026, 11, 1, 0, 1)
+  it('keeps an offer until the end of its last day in Saudi Arabia', () => {
+    // 23:59 on 30 November in Riyadh is 20:59 UTC; one minute later it is 1 December there.
+    const lastMinute = new Date('2026-11-30T20:59:00Z')
+    const nextMorning = new Date('2026-11-30T21:00:00Z')
     expect(ids(getActiveOffers(offers, lastMinute))).toEqual([
       'november',
       'december',
@@ -30,8 +33,20 @@ describe('getActiveOffers', () => {
     expect(ids(getActiveOffers(offers, nextMorning))).toEqual(['december'])
   })
 
+  it('follows the Saudi day for a visitor on another side of the world', () => {
+    // 10:00 in Los Angeles on 30 November is 21:00 UTC: already 1 December in Riyadh.
+    const visitorStillOn30th = new Date('2026-11-30T18:00:00Z')
+    const riyadhAlreadyOn1st = new Date('2026-11-30T21:00:00Z')
+    expect(ids(getActiveOffers(offers, visitorStillOn30th))).toContain(
+      'november',
+    )
+    expect(ids(getActiveOffers(offers, riyadhAlreadyOn1st))).not.toContain(
+      'november',
+    )
+  })
+
   it('does not reorder the original list', () => {
-    getActiveOffers(offers, new Date(2026, 0, 1))
+    getActiveOffers(offers, new Date('2026-01-01T09:00:00Z'))
     expect(ids(offers)).toEqual(['december', 'november', 'october'])
   })
 })
@@ -62,10 +77,14 @@ describe('getActiveOffers with a first day', () => {
       validUntil: '2026-12-25',
     }
     expect(
-      ids(getActiveOffers([scheduled, running], new Date(2026, 11, 10))),
+      ids(
+        getActiveOffers([scheduled, running], new Date('2026-12-10T09:00:00Z')),
+      ),
     ).toEqual(['now'])
     expect(
-      ids(getActiveOffers([scheduled, running], new Date(2026, 11, 20))),
+      ids(
+        getActiveOffers([scheduled, running], new Date('2026-12-20T09:00:00Z')),
+      ),
     ).toEqual(['now', 'later'])
   })
 })
@@ -196,5 +215,51 @@ describe('getOfferProducts', () => {
     )
     expect(products.map((p) => p.id)).toEqual(['milk'])
     expect(missing).toBe(1)
+  })
+})
+
+describe('offersFromSettings: the picture and the English texts', () => {
+  const row = (changes = {}) => ({
+    id: 'a',
+    title_ar: 'عرض',
+    title_en: '',
+    details_ar: 'تفاصيل',
+    details_en: '  ',
+    image: 'kilo-14/x.webp',
+    validUntil: '2026-12-12',
+    items: [],
+    ...changes,
+  })
+
+  it('shows the Arabic texts when the English ones were left empty', () => {
+    const [offer] = offersFromSettings([], { offers: [row()] })
+    expect(offer.title_en).toBe('عرض')
+    expect(offer.details_en).toBe('تفاصيل')
+  })
+
+  it('keeps the English texts that were written', () => {
+    const [offer] = offersFromSettings([], {
+      offers: [row({ title_en: 'Deal', details_en: 'Details' })],
+    })
+    expect(offer.title_en).toBe('Deal')
+    expect(offer.details_en).toBe('Details')
+  })
+
+  it('turns the picture path into an address with the one the backend gives', () => {
+    const [offer] = offersFromSettings(
+      [],
+      { offers: [row()] },
+      (path) => `https://files.example/${path}`,
+    )
+    expect(offer.image).toBe('https://files.example/kilo-14/x.webp')
+  })
+
+  it('has no picture when the offer has none', () => {
+    const [offer] = offersFromSettings(
+      [],
+      { offers: [row({ image: null })] },
+      () => 'never',
+    )
+    expect(offer.image).toBe(null)
   })
 })

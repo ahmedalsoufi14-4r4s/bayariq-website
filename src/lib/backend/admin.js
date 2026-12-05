@@ -27,6 +27,8 @@ export const {
   listOffers,
   saveOffer,
   deleteOffer,
+  uploadOfferImage,
+  getOfferImageUrl,
   listFeatured,
   saveFeatured,
 } = backend

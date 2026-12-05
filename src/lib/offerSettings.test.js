@@ -10,6 +10,7 @@ import {
   canEditOffer,
   cleanOffer,
   emptyOffer,
+  findUnsoldItems,
   getOfferStatus,
   getSaudiToday,
   isSoldBy,
@@ -30,6 +31,7 @@ const offer = (changes = {}) => ({
   endsOn: '2026-12-12',
   branchIds: null,
   active: true,
+  image: null,
   items: ['1030757', '1032407'],
   ...changes,
 })
@@ -110,11 +112,25 @@ describe('validateOffer', () => {
     )
   })
 
+  it('takes no picture, or the path of one in the bucket', () => {
+    const id = '6f0c2d3a-1b4e-4c5d-8e9f-0a1b2c3d4e5f'
+    expect(problem({ image: undefined })).toBe(null)
+    expect(problem({ image: null })).toBe(null)
+    expect(problem({ image: `kilo-14/${id}.webp` })).toBe(null)
+    expect(problem({ image: `all/${id}.jpg` })).toBe(null)
+    expect(problem({ image: 'https://example.com/a.webp' })).toBe(
+      'invalid_image',
+    )
+    expect(problem({ image: `kilo-14/${id}.png` })).toBe('invalid_image')
+    expect(problem({ image: 5 })).toBe('invalid_image')
+  })
+
   it('reports the first problem in the order of the SQL function', () => {
     expect(problem({ titleAr: '', startsOn: 'x', items: 'x' })).toBe(
       'invalid_title',
     )
     expect(problem({ startsOn: 'x', items: 'x' })).toBe('invalid_dates')
+    expect(problem({ items: 'x', image: 'x' })).toBe('invalid_items')
   })
 })
 
@@ -135,13 +151,18 @@ describe('validateFeatured', () => {
 
 describe('the error codes', () => {
   it('are exactly the ones the SQL functions can raise', () => {
-    const sql = readFileSync(
-      new URL(
-        '../../supabase/migrations/20261205160000_offers_featured.sql',
-        import.meta.url,
-      ),
-      'utf8',
-    )
+    // The offer functions were made in one migration and changed in a later one (the picture).
+    const sql = [
+      '20261205160000_offers_featured.sql',
+      '20261205170000_offer_images.sql',
+    ]
+      .map((file) =>
+        readFileSync(
+          new URL(`../../supabase/migrations/${file}`, import.meta.url),
+          'utf8',
+        ),
+      )
+      .join('\n')
     const raised = [
       ...sql.matchAll(/(?:raise exception|return) '([a-z_]+)'/g),
     ].map((match) => match[1])
@@ -179,6 +200,7 @@ describe('cleanOffer', () => {
     expect(clean.detailsEn).toBe('hi')
     expect(clean.branchIds).toBe(null)
     expect(clean.id).toBe(null)
+    expect(clean.image).toBe(null)
   })
 })
 
@@ -197,6 +219,7 @@ describe('days', () => {
       endsOn: '2026-12-12',
       branchIds: ['kilo-14'],
       active: true,
+      image: null,
       items: [],
     })
   })
@@ -300,5 +323,22 @@ describe('moveItem', () => {
     const list = ['a', 'b']
     expect(moveItem(list, 0, -1)).toBe(list)
     expect(moveItem(list, 1, 1)).toBe(list)
+  })
+})
+
+describe('findUnsoldItems', () => {
+  const byCode = new Map([
+    ['a', { id: 'a', prices: { 'kilo-14': 5 } }],
+    ['b', { id: 'b', prices: { 'al-mahamid': 6 } }],
+  ])
+
+  it('lists the products none of the branches sells, and codes that left the data', () => {
+    expect(
+      findUnsoldItems(['a', 'b', 'gone'], byCode, ['kilo-14'], BRANCHES),
+    ).toEqual(['b', 'gone'])
+  })
+
+  it('counts every branch when the offer is for all of them', () => {
+    expect(findUnsoldItems(['a', 'b'], byCode, null, BRANCHES)).toEqual([])
   })
 })

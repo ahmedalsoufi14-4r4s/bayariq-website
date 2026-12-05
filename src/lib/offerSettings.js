@@ -6,6 +6,7 @@
 //     startsOn: '2026-12-05', endsOn: '2026-12-12',    the last day counts
 //     branchIds: null (every branch) or ['al-mahamid', …],
 //     active: true,
+//     image: null or 'al-mahamid/<id>.webp',            the picture's path in the bucket
 //     items: ['1030757', …] }                           POS codes, in the order shown
 // No special prices in version 1: an offer lists products at the price the till gives them (the
 // POS's own offer items, with عرض or "+" in their names, already carry their offer price).
@@ -15,6 +16,12 @@
 // before it asks the database. The database checks again, and also that each product is sold by
 // the offer's branches (the site cannot know that without the product data; the picker only
 // offers products that are sold).
+
+import { addDays, getSaudiToday } from './calendar.js'
+import { isOfferImagePath } from './offerImage.js'
+
+// The calendar helpers live in calendar.js (the shop uses them too); the panel's code imports them from here.
+export { addDays, getSaudiToday }
 
 export const OFFER_LIMITS = {
   title: 120,
@@ -36,6 +43,7 @@ export const OFFER_ERROR_CODES = [
   'invalid_active',
   'invalid_branches',
   'invalid_items',
+  'invalid_image',
 ]
 export const FEATURED_ERROR_CODES = [
   'not_allowed',
@@ -129,6 +137,12 @@ export function validateOffer(offer, knownBranchIds) {
   ) {
     return 'invalid_items'
   }
+
+  // The picture: none, or the path of one in the bucket (the database also checks that it is in
+  // a folder this login may use).
+  if (offer.image !== undefined && offer.image !== null) {
+    if (!isOfferImagePath(offer.image)) return 'invalid_image'
+  }
   return null
 }
 
@@ -156,6 +170,7 @@ export function cleanOffer(offer) {
     detailsAr: offer.detailsAr.trim(),
     detailsEn: offer.detailsEn.trim(),
     branchIds: offer.branchIds ?? null,
+    image: offer.image ?? null,
   }
 }
 
@@ -171,23 +186,9 @@ export function emptyOffer(today, branchIds = null) {
     endsOn: addDays(today, 7),
     branchIds,
     active: true,
+    image: null,
     items: [],
   }
-}
-
-// "2026-12-05" and 7 -> "2026-12-12". Works in UTC, so a daylight-saving change cannot move it.
-export function addDays(isoDate, days) {
-  const [year, month, day] = isoDate.split('-').map(Number)
-  const date = new Date(Date.UTC(year, month - 1, day + days))
-  return date.toISOString().slice(0, 10)
-}
-
-// Today's date in Saudi Arabia as "YYYY-MM-DD" (the day an offer starts and ends there, as in
-// get_public_settings), whatever time zone the computer is set to. The "en-CA" form is year-month-day.
-export function getSaudiToday(now = new Date()) {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Asia/Riyadh',
-  }).format(now)
 }
 
 // Where an offer stands today: 'paused' (switched off), 'scheduled' (not started), 'ended' or
@@ -239,4 +240,14 @@ export function moveItem(list, index, direction) {
   const moved = [...list]
   ;[moved[index], moved[target]] = [moved[target], moved[index]]
   return moved
+}
+
+// The codes of a list that none of the branches sells (or that left the product data): the
+// panel asks to remove them when the branches of an offer change after its products were chosen.
+// byCode is the catalog's Map of products; branchIds null means every branch.
+export function findUnsoldItems(codes, byCode, branchIds, allBranchIds) {
+  return codes.filter((code) => {
+    const product = byCode.get(code)
+    return !product || !isSoldBy(product, branchIds, allBranchIds)
+  })
 }

@@ -17,3 +17,8 @@ export function placeOrder(order) {
 export function getPublicSettings() {
   return backend.getPublicSettings()
 }
+
+// The address of an offer's picture, from the path the settings give.
+export function offerImageSrc(path) {
+  return backend.offerImageSrc(path)
+}

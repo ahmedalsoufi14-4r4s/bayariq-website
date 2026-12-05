@@ -3,6 +3,9 @@
 // <url>/rest/v1/rpc/<name> (PostgREST); the publishable key goes in the "apikey" header.
 import { backendKey, backendUrl, isBackendConfigured } from './config.js'
 
+// Where a picture of an offer is (the settings give only its path in storage).
+export { offerImageUrl as offerImageSrc } from './config.js'
+
 // How long the shop waits for the database before going on without it.
 export const ORDER_TIMEOUT_MS = 6000
 export const SETTINGS_TIMEOUT_MS = 4000

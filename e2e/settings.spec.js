@@ -140,7 +140,7 @@ test('the settings screen: an owner picks a branch and sees its saved values', a
   await expect(
     page
       .getByRole('group', { name: fillIn(a.settings.hours.row, { number: 1 }) })
-      .getByLabel(a.settings.hours.daysAr),
+      .getByLabel(a.settings.hours.daysAr, { exact: true }),
   ).toHaveValue(mahamid.hours[0].days_ar)
 
   // Al Harazat does not deliver today: the box is not ticked.

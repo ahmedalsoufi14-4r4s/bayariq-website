@@ -1,10 +1,6 @@
 import { useEffect, useState } from 'react'
-import { PlusIcon, CloseIcon } from '../components/Icons.jsx'
-import {
-  BUTTON_ACCENT,
-  BUTTON_OUTLINE,
-  ICON_BUTTON,
-} from '../components/styles.js'
+import { CloseIcon, PlusIcon } from '../components/Icons.jsx'
+import { BUTTON_ACCENT, BUTTON_OUTLINE } from '../components/styles.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { listBranchSettings, saveBranchSettings } from '../lib/backend/admin.js'
@@ -16,45 +12,53 @@ import {
   validateBranchSettings,
 } from '../lib/branchSettings.js'
 import { fillIn } from '../lib/text.js'
+import Field from './Field.jsx'
 import { INPUT } from './fields.js'
-import { FormMessage } from './LoginScreen.jsx'
+import MessageArea from './MessageArea.jsx'
 
 const SECTION =
   'space-y-4 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line'
 // A number box: always left to right (digits and the minus sign keep their order in Arabic).
 const NUMBER_INPUT = `${INPUT} rtl:text-end`
 
-// A labelled text or number box. The label sits above, like the shop's order form.
-function Field({ id, label, hint, children }) {
+// The English texts of a row, folded away: most managers write Arabic only, and the English page
+// needs them rarely. It opens by itself when one of them is empty, so what is missing is seen.
+function EnglishPart({ isMissing, children }) {
+  const { t } = useLanguage()
   return (
-    <div>
-      <label htmlFor={id} className="text-sm font-bold">
-        {label}
-      </label>
-      {children}
-      {hint && (
-        <p id={`${id}-hint`} className="mt-1 text-sm text-muted">
-          {hint}
-        </p>
-      )}
-    </div>
+    <details
+      open={isMissing || undefined}
+      className="rounded-xl border border-line px-3"
+    >
+      <summary className="min-h-11 cursor-pointer py-2 font-bold">
+        {t.admin.settings.english}
+      </summary>
+      <div className="space-y-3 pb-3">{children}</div>
+    </details>
   )
 }
 
 // One branch's settings as a form. It starts from `initial` and keeps its own draft: the screen
 // gives it a new key when another branch is chosen, so the draft never has to be reset by hand.
-// Everything is checked here first (validateBranchSettings), and again by the database.
-function BranchSettingsForm({ branchId, initial, onSaved }) {
+// Everything is checked here first (validateBranchSettings), and again by the database. Saving
+// says so and can be undone; "Discard changes" goes back to what is saved.
+function BranchSettingsForm({ branchId, initial, onSaved, onDirtyChange }) {
   const { t } = useLanguage()
   const texts = t.admin.settings
   const [draft, setDraft] = useState(() => settingsToDraft(initial))
   const [isSaving, setIsSaving] = useState(false)
-  const [message, setMessage] = useState({ error: null, done: null })
+  const [message, setMessage] = useState(null)
+  const isDirty =
+    JSON.stringify(draft) !== JSON.stringify(settingsToDraft(initial))
+
+  useEffect(() => {
+    onDirtyChange(isDirty)
+  }, [isDirty, onDirtyChange])
 
   // Any edit clears the last message, so "Saved" never stays beside unsaved changes.
   function change(update) {
     setDraft((current) => update(current))
-    setMessage({ error: null, done: null })
+    setMessage(null)
   }
 
   function setField(name, value) {
@@ -105,13 +109,12 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
     }))
   }
 
-  async function handleSubmit(event) {
-    event.preventDefault()
-    const settings = draftToSettings(draft)
+  // Saves settings (the draft, or the ones before for "Undo") and says what happened.
+  async function persist(settings, makeMessage) {
     const problem = validateBranchSettings(settings)
     if (problem) {
-      setMessage({ error: t.admin.errors[problem], done: null })
-      return
+      setMessage({ tone: 'error', text: t.admin.errors[problem] })
+      return null
     }
     setIsSaving(true)
     const cleaned = cleanBranchSettings(settings)
@@ -119,66 +122,97 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
     setIsSaving(false)
     if (!result.ok) {
       setMessage({
-        error: t.admin.errors[result.code] ?? t.admin.errors.unknown,
-        done: null,
+        tone: 'error',
+        text: t.admin.errors[result.code] ?? t.admin.errors.unknown,
       })
-      return
+      return null
     }
-    setMessage({ error: null, done: texts.saved })
     onSaved(branchId, cleaned, result.updatedAt)
+    setMessage(makeMessage())
+    return cleaned
+  }
+
+  async function handleSave() {
+    const before = initial
+    await persist(draftToSettings(draft), () => ({
+      tone: 'done',
+      text: texts.saved,
+      action: {
+        label: texts.undo,
+        onClick: async () => {
+          const restored = await persist(before, () => ({
+            tone: 'done',
+            text: texts.undone,
+          }))
+          if (restored) setDraft(settingsToDraft(restored))
+        },
+      },
+    }))
   }
 
   const id = (name) => `${branchId}-${name}`
 
   return (
-    <form onSubmit={handleSubmit} noValidate className="space-y-5">
+    <div className="space-y-5">
       <section aria-labelledby={id('delivery-title')} className={SECTION}>
         <h2 id={id('delivery-title')} className="text-lg font-bold">
           {texts.delivery.title}
         </h2>
-        <div>
-          <label className="flex min-h-11 cursor-pointer items-center gap-2 font-bold">
-            <input
-              type="checkbox"
-              checked={draft.delivers}
-              onChange={(event) => setField('delivers', event.target.checked)}
-              aria-describedby={id('delivers-hint')}
-              className="size-5 accent-main-ink"
-            />
-            {texts.delivery.delivers}
-          </label>
-          <p id={id('delivers-hint')} className="text-sm text-muted">
-            {texts.delivery.deliversHint}
-          </p>
-        </div>
-        <div className="grid gap-4 md:grid-cols-2">
-          {['ar', 'en'].map((language) => (
+        <label className="flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border border-line p-3">
+          <input
+            type="checkbox"
+            checked={draft.delivers}
+            onChange={(event) => setField('delivers', event.target.checked)}
+            aria-describedby={id('delivers-state')}
+            className="size-7 shrink-0 accent-main-ink"
+          />
+          <span>
+            <span className="block font-bold">{texts.delivery.delivers}</span>
+            <span
+              id={id('delivers-state')}
+              className="block text-sm text-muted"
+            >
+              {draft.delivers
+                ? texts.delivery.stateOn
+                : texts.delivery.stateOff}
+            </span>
+          </span>
+        </label>
+        {!draft.delivers && (
+          <div className="space-y-3">
             <Field
-              key={language}
-              id={id(`off-${language}`)}
-              label={
-                language === 'ar'
-                  ? texts.delivery.offMessageAr
-                  : texts.delivery.offMessageEn
-              }
+              id={id('off-ar')}
+              label={texts.delivery.offMessageAr}
               hint={texts.delivery.offMessageHint}
             >
               <textarea
-                id={id(`off-${language}`)}
-                lang={language}
-                dir={language === 'ar' ? 'rtl' : 'ltr'}
+                id={id('off-ar')}
+                lang="ar"
+                dir="rtl"
                 rows={3}
                 maxLength={SETTINGS_LIMITS.message}
-                value={draft.deliveryOffMessage[language]}
-                onChange={(event) =>
-                  setOffMessage(language, event.target.value)
-                }
-                aria-describedby={id(`off-${language}-hint`)}
+                value={draft.deliveryOffMessage.ar}
+                onChange={(event) => setOffMessage('ar', event.target.value)}
+                aria-describedby={id('off-ar-hint')}
                 className={INPUT}
               />
             </Field>
-          ))}
-        </div>
+            <EnglishPart isMissing={false}>
+              <Field id={id('off-en')} label={texts.delivery.offMessageEn}>
+                <textarea
+                  id={id('off-en')}
+                  lang="en"
+                  dir="ltr"
+                  rows={3}
+                  maxLength={SETTINGS_LIMITS.message}
+                  value={draft.deliveryOffMessage.en}
+                  onChange={(event) => setOffMessage('en', event.target.value)}
+                  className={INPUT}
+                />
+              </Field>
+            </EnglishPart>
+          </div>
+        )}
       </section>
 
       <section aria-labelledby={id('rules-title')} className={SECTION}>
@@ -186,7 +220,11 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
           {texts.rules.title}
         </h2>
         <div className="grid gap-4 sm:grid-cols-2">
-          <Field id={id('minimum')} label={texts.rules.minimum}>
+          <Field
+            id={id('minimum')}
+            label={texts.rules.minimum}
+            hint={texts.rules.minimumHint}
+          >
             <input
               id={id('minimum')}
               type="number"
@@ -196,6 +234,7 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
               dir="ltr"
               value={draft.minimumOrder}
               onChange={(event) => setField('minimumOrder', event.target.value)}
+              aria-describedby={id('minimum-hint')}
               className={NUMBER_INPUT}
             />
           </Field>
@@ -229,38 +268,43 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
                 key={index}
                 role="group"
                 aria-label={fillIn(texts.rules.zone, { number })}
-                className="grid grid-cols-2 gap-3 rounded-xl border border-line p-3 md:grid-cols-[8rem_8rem_1fr_1fr_auto] md:items-start"
+                className="space-y-3 rounded-xl border border-line p-3"
               >
-                <Field id={id(`zone-${index}-km`)} label={texts.rules.maxKm}>
-                  <input
-                    id={id(`zone-${index}-km`)}
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="any"
-                    dir="ltr"
-                    value={zone.maxKm}
-                    onChange={(event) =>
-                      setRow('zones', index, 'maxKm', event.target.value)
-                    }
-                    className={NUMBER_INPUT}
-                  />
-                </Field>
-                <Field id={id(`zone-${index}-fee`)} label={texts.rules.fee}>
-                  <input
-                    id={id(`zone-${index}-fee`)}
-                    type="number"
-                    inputMode="decimal"
-                    min="0"
-                    step="any"
-                    dir="ltr"
-                    value={zone.fee}
-                    onChange={(event) =>
-                      setRow('zones', index, 'fee', event.target.value)
-                    }
-                    className={NUMBER_INPUT}
-                  />
-                </Field>
+                <p className="font-bold">
+                  {fillIn(texts.rules.zone, { number })}
+                </p>
+                <div className="grid grid-cols-2 gap-3">
+                  <Field id={id(`zone-${index}-km`)} label={texts.rules.maxKm}>
+                    <input
+                      id={id(`zone-${index}-km`)}
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                      dir="ltr"
+                      value={zone.maxKm}
+                      onChange={(event) =>
+                        setRow('zones', index, 'maxKm', event.target.value)
+                      }
+                      className={NUMBER_INPUT}
+                    />
+                  </Field>
+                  <Field id={id(`zone-${index}-fee`)} label={texts.rules.fee}>
+                    <input
+                      id={id(`zone-${index}-fee`)}
+                      type="number"
+                      inputMode="decimal"
+                      min="0"
+                      step="any"
+                      dir="ltr"
+                      value={zone.fee}
+                      onChange={(event) =>
+                        setRow('zones', index, 'fee', event.target.value)
+                      }
+                      className={NUMBER_INPUT}
+                    />
+                  </Field>
+                </div>
                 <Field
                   id={id(`zone-${index}-time-ar`)}
                   label={texts.rules.timeAr}
@@ -277,30 +321,33 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
                     className={INPUT}
                   />
                 </Field>
-                <Field
-                  id={id(`zone-${index}-time-en`)}
-                  label={texts.rules.timeEn}
-                >
-                  <input
+                <EnglishPart isMissing={zone.time_en.trim() === ''}>
+                  <Field
                     id={id(`zone-${index}-time-en`)}
-                    lang="en"
-                    dir="ltr"
-                    maxLength={SETTINGS_LIMITS.text}
-                    value={zone.time_en}
-                    onChange={(event) =>
-                      setRow('zones', index, 'time_en', event.target.value)
-                    }
-                    className={INPUT}
-                  />
-                </Field>
+                    label={texts.rules.timeEn}
+                  >
+                    <input
+                      id={id(`zone-${index}-time-en`)}
+                      lang="en"
+                      dir="ltr"
+                      maxLength={SETTINGS_LIMITS.text}
+                      value={zone.time_en}
+                      onChange={(event) =>
+                        setRow('zones', index, 'time_en', event.target.value)
+                      }
+                      className={INPUT}
+                    />
+                  </Field>
+                </EnglishPart>
                 <button
                   type="button"
                   onClick={() => removeRow('zones', index)}
                   disabled={draft.zones.length === 1}
                   aria-label={fillIn(texts.rules.removeZone, { number })}
-                  className={`${ICON_BUTTON} justify-self-end md:mt-6`}
+                  className={`${BUTTON_OUTLINE} min-h-11 px-4`}
                 >
                   <CloseIcon className="size-5" />
+                  {texts.rules.removeZoneShort}
                 </button>
               </div>
             )
@@ -330,40 +377,92 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
               key={index}
               role="group"
               aria-label={fillIn(texts.hours.row, { number })}
-              className="grid grid-cols-2 gap-3 rounded-xl border border-line p-3 md:grid-cols-[1fr_1fr_1fr_1fr_auto] md:items-start"
+              className="space-y-3 rounded-xl border border-line p-3"
             >
-              {[
-                ['days_ar', 'daysAr', 'ar'],
-                ['days_en', 'daysEn', 'en'],
-                ['time_ar', 'timeAr', 'ar'],
-                ['time_en', 'timeEn', 'en'],
-              ].map(([name, label, language]) => (
+              <p className="font-bold">{fillIn(texts.hours.row, { number })}</p>
+              <div className="grid gap-3 sm:grid-cols-2">
                 <Field
-                  key={name}
-                  id={id(`hours-${index}-${name}`)}
-                  label={texts.hours[label]}
+                  id={id(`hours-${index}-days_ar`)}
+                  label={texts.hours.daysAr}
                 >
                   <input
-                    id={id(`hours-${index}-${name}`)}
-                    lang={language}
-                    dir={language === 'ar' ? 'rtl' : 'ltr'}
+                    id={id(`hours-${index}-days_ar`)}
+                    lang="ar"
+                    dir="rtl"
                     maxLength={SETTINGS_LIMITS.text}
-                    value={row[name]}
+                    value={row.days_ar}
                     onChange={(event) =>
-                      setRow('hours', index, name, event.target.value)
+                      setRow('hours', index, 'days_ar', event.target.value)
                     }
                     className={INPUT}
                   />
                 </Field>
-              ))}
+                <Field
+                  id={id(`hours-${index}-time_ar`)}
+                  label={texts.hours.timeAr}
+                >
+                  <input
+                    id={id(`hours-${index}-time_ar`)}
+                    lang="ar"
+                    dir="rtl"
+                    maxLength={SETTINGS_LIMITS.text}
+                    value={row.time_ar}
+                    onChange={(event) =>
+                      setRow('hours', index, 'time_ar', event.target.value)
+                    }
+                    className={INPUT}
+                  />
+                </Field>
+              </div>
+              <EnglishPart
+                isMissing={
+                  row.days_en.trim() === '' || row.time_en.trim() === ''
+                }
+              >
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <Field
+                    id={id(`hours-${index}-days_en`)}
+                    label={texts.hours.daysEn}
+                  >
+                    <input
+                      id={id(`hours-${index}-days_en`)}
+                      lang="en"
+                      dir="ltr"
+                      maxLength={SETTINGS_LIMITS.text}
+                      value={row.days_en}
+                      onChange={(event) =>
+                        setRow('hours', index, 'days_en', event.target.value)
+                      }
+                      className={INPUT}
+                    />
+                  </Field>
+                  <Field
+                    id={id(`hours-${index}-time_en`)}
+                    label={texts.hours.timeEn}
+                  >
+                    <input
+                      id={id(`hours-${index}-time_en`)}
+                      lang="en"
+                      dir="ltr"
+                      maxLength={SETTINGS_LIMITS.text}
+                      value={row.time_en}
+                      onChange={(event) =>
+                        setRow('hours', index, 'time_en', event.target.value)
+                      }
+                      className={INPUT}
+                    />
+                  </Field>
+                </div>
+              </EnglishPart>
               <button
                 type="button"
                 onClick={() => removeRow('hours', index)}
                 disabled={draft.hours.length === 1}
                 aria-label={fillIn(texts.hours.remove, { number })}
-                className={`${ICON_BUTTON} col-span-2 justify-self-end md:col-span-1 md:mt-6`}
+                className={`${BUTTON_OUTLINE} min-h-11 px-4`}
               >
                 <CloseIcon className="size-5" />
+                {texts.hours.removeShort}
               </button>
             </div>
           )
@@ -380,17 +479,37 @@ function BranchSettingsForm({ branchId, initial, onSaved }) {
         )}
       </section>
 
-      <div className="space-y-2">
-        <button
-          type="submit"
-          disabled={isSaving}
-          className={`${BUTTON_ACCENT} min-h-11 px-6`}
-        >
-          {isSaving ? texts.saving : texts.save}
-        </button>
-        <FormMessage error={message.error} done={message.done} />
+      <MessageArea message={message} />
+
+      {/* On a phone the bottom bar of the panel is 4rem tall, so this one sits above it. */}
+      <div className="sticky bottom-16 z-20 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur md:bottom-0">
+        <div className="flex flex-wrap items-center gap-2">
+          <p className="min-w-0 flex-1 text-sm font-bold">
+            {isDirty ? texts.unsaved : texts.nothingToSave}
+          </p>
+          {isDirty && (
+            <button
+              type="button"
+              onClick={() => {
+                setDraft(settingsToDraft(initial))
+                setMessage(null)
+              }}
+              className={`${BUTTON_OUTLINE} min-h-12 px-5`}
+            >
+              {texts.discard}
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={handleSave}
+            disabled={isSaving || !isDirty}
+            className={`${BUTTON_ACCENT} min-h-12 px-8 text-lg`}
+          >
+            {isSaving ? texts.saving : texts.save}
+          </button>
+        </div>
       </div>
-    </form>
+    </div>
   )
 }
 
@@ -405,6 +524,8 @@ function SettingsScreen({ staff }) {
   // null while loading, 'failed', or the list [{ id, settings, updatedAt }].
   const [rows, setRows] = useState(null)
   const [chosenId, setChosenId] = useState(store.branches[0].id)
+  // Whether the form has changes that are not saved: the owner may not switch branch meanwhile.
+  const [isDirty, setIsDirty] = useState(false)
   const branchId = isOwner ? chosenId : staff.branchId
 
   useEffect(() => {
@@ -435,14 +556,16 @@ function SettingsScreen({ staff }) {
 
       {isOwner && (
         <div className="max-w-xs">
-          <label htmlFor="settings-branch" className="text-sm font-bold">
+          <label htmlFor="settings-branch" className="font-bold">
             {texts.branch}
           </label>
           <select
             id="settings-branch"
             value={chosenId}
             onChange={(event) => setChosenId(event.target.value)}
-            className={INPUT}
+            disabled={isDirty}
+            aria-describedby="settings-branch-hint"
+            className={`${INPUT} min-h-12`}
           >
             {store.branches.map((branch) => (
               <option key={branch.id} value={branch.id}>
@@ -450,12 +573,19 @@ function SettingsScreen({ staff }) {
               </option>
             ))}
           </select>
+          {isDirty && (
+            <p id="settings-branch-hint" className="mt-1 text-sm text-muted">
+              {texts.branchLocked}
+            </p>
+          )}
         </div>
       )}
 
       {rows === null && <p>{t.admin.loading}</p>}
       {(rows === 'failed' || (Array.isArray(rows) && !row)) && (
-        <p role="alert">{texts.loadFailed}</p>
+        <p role="alert" className="font-bold">
+          {texts.loadFailed}
+        </p>
       )}
       {row && (
         <BranchSettingsForm
@@ -463,6 +593,7 @@ function SettingsScreen({ staff }) {
           branchId={row.id}
           initial={row.settings}
           onSaved={handleSaved}
+          onDirtyChange={setIsDirty}
         />
       )}
     </main>

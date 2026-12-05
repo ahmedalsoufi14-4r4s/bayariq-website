@@ -21,7 +21,7 @@ import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import { INPUT } from './fields.js'
 import { formatDateTime } from './format.js'
-import { FormMessage } from './LoginScreen.jsx'
+import MessageArea from './MessageArea.jsx'
 import StatusBadge from './StatusBadge.jsx'
 
 // One labelled detail of the order (a <dt> and its <dd>), left out when it is empty.
@@ -59,7 +59,7 @@ function OrderDetails({ order, onClose }) {
   const [isCancelling, setIsCancelling] = useState(false)
   const [reason, setReason] = useState('')
   const [isSaving, setIsSaving] = useState(false)
-  const [error, setError] = useState(null)
+  const [message, setMessage] = useState(null)
 
   useEffect(() => {
     dialogRef.current.showModal()
@@ -70,7 +70,11 @@ function OrderDetails({ order, onClose }) {
     let isCurrent = true
     getOrderDetails(order.id)
       .then((loaded) => isCurrent && setDetails({ id: order.id, ...loaded }))
-      .catch(() => isCurrent && setError(t.admin.errors.offline))
+      .catch(
+        () =>
+          isCurrent &&
+          setMessage({ tone: 'error', text: t.admin.errors.offline }),
+      )
     return () => {
       isCurrent = false
     }
@@ -84,15 +88,22 @@ function OrderDetails({ order, onClose }) {
 
   async function move(status, why = null) {
     setIsSaving(true)
-    setError(null)
+    setMessage(null)
     const result = await setOrderStatus(order.id, status, why)
     setIsSaving(false)
     if (!result.ok) {
-      setError(t.admin.errors[result.code] ?? t.admin.errors.unknown)
+      setMessage({
+        tone: 'error',
+        text: t.admin.errors[result.code] ?? t.admin.errors.unknown,
+      })
       return
     }
     setIsCancelling(false)
     setReason('')
+    setMessage({
+      tone: 'done',
+      text: fillIn(texts.updated, { status: t.admin.status[status] }),
+    })
   }
 
   function handleCancel(event) {
@@ -214,7 +225,7 @@ function OrderDetails({ order, onClose }) {
             </div>
           </form>
         )}
-        <FormMessage error={error} />
+        <MessageArea message={message} />
 
         <dl className="grid gap-3 sm:grid-cols-2">
           <Detail label={texts.placedAt}>

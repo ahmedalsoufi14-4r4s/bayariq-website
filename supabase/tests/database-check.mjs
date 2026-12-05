@@ -30,6 +30,21 @@ await db.exec(`
   -- take back all but the two sync functions.
   alter default privileges in schema public grant execute on functions to service_role;
   create publication supabase_realtime;
+  -- The small part of Supabase Storage the offer pictures use: the buckets, and the objects with
+  -- row-level security (policies decide who may put a file in). The real project grants these
+  -- tables to its roles and lets the policies decide, so this does the same.
+  create schema storage;
+  create table storage.buckets (
+    id text primary key, name text not null, public boolean default false,
+    file_size_limit bigint, allowed_mime_types text[]
+  );
+  create table storage.objects (
+    id uuid primary key default gen_random_uuid(),
+    bucket_id text references storage.buckets (id), name text, owner uuid
+  );
+  alter table storage.objects enable row level security;
+  grant usage on schema storage to anon, authenticated, service_role;
+  grant all on storage.objects, storage.buckets to anon, authenticated, service_role;
 `)
 
 const dir = join(project, 'supabase', 'migrations')
@@ -1550,6 +1565,195 @@ check(
   sync4 && r.rows[0].runs === 1 && r.rows[0].rows === 0,
   r.rows[0],
 )
+
+// ── Offer pictures: the storage bucket and the picture path of an offer ──────────────────────
+const picture = (folder, extension = 'webp') =>
+  `${folder}/${crypto.randomUUID()}.${extension}`
+const upload = (sub, role, name, bucket = 'offer-images') =>
+  as(
+    role,
+    sub,
+    'insert into storage.objects (bucket_id, name) values ($1, $2)',
+    [bucket, name],
+  )
+
+r = await db.query(
+  `select public, file_size_limit, allowed_mime_types from storage.buckets where id = 'offer-images'`,
+)
+check(
+  'the offer-images bucket is public, takes 2 MB at most, and only WebP or JPEG',
+  r.rows[0]?.public === true &&
+    Number(r.rows[0].file_size_limit) === 2 * 1024 * 1024 &&
+    JSON.stringify(r.rows[0].allowed_mime_types) ===
+      '["image/webp","image/jpeg"]',
+  r.rows,
+)
+
+r = await upload(MANAGER_K14, 'authenticated', picture('kilo-14'))
+check('a manager uploads a picture to their own branch folder', !r.error, r)
+r = await upload(MANAGER_K14, 'authenticated', picture('kilo-14', 'jpg'))
+check('a JPEG is fine too', !r.error, r)
+for (const [name, folder] of [
+  ['another branch', 'al-mahamid'],
+  ['the folder for every branch', 'all'],
+  ['a folder that is not a branch', 'nowhere'],
+]) {
+  r = await upload(MANAGER_K14, 'authenticated', picture(folder))
+  check(`a manager cannot upload to ${name}`, r.error, r)
+}
+r = await upload(OWNER, 'authenticated', picture('all'))
+check('an owner uploads to the folder for every branch', !r.error, r)
+r = await upload(OWNER, 'authenticated', picture('al-harazat'))
+check('an owner uploads to any branch folder', !r.error, r)
+r = await upload(OWNER, 'authenticated', picture('nowhere'))
+check('an owner cannot make up a folder', r.error, r)
+r = await upload(STRANGER, 'authenticated', picture('kilo-14'))
+check('a login that is not staff cannot upload', r.error, r)
+r = await upload(null, 'anon', picture('kilo-14'))
+check('a visitor cannot upload', r.error, r)
+for (const [name, file] of [
+  ['a PNG name', `kilo-14/${crypto.randomUUID()}.png`],
+  ['a name that is not a new id', 'kilo-14/banner.webp'],
+  ['a deeper folder', `kilo-14/x/${crypto.randomUUID()}.webp`],
+  ['no folder', `${crypto.randomUUID()}.webp`],
+  ['a path that climbs up', `kilo-14/../all/${crypto.randomUUID()}.webp`],
+]) {
+  r = await upload(MANAGER_K14, 'authenticated', file)
+  check(`a manager cannot upload ${name}`, r.error, r)
+}
+r = await upload(OWNER, 'authenticated', picture('all'), 'product-photos')
+check('the policy opens no other bucket', r.error, r)
+for (const [who, sub, role] of [
+  ['an owner', OWNER, 'authenticated'],
+  ['a manager', MANAGER_K14, 'authenticated'],
+  ['a visitor', null, 'anon'],
+]) {
+  r = await as(role, sub, 'select count(*)::int as n from storage.objects')
+  check(
+    `${who} cannot list the files through the API (the public address needs no policy)`,
+    r.rows?.[0]?.n === 0,
+    r,
+  )
+  r = await as(
+    role,
+    sub,
+    `with gone as (delete from storage.objects where bucket_id = 'offer-images' returning 1) select count(*)::int as n from gone`,
+  )
+  check(`${who} cannot delete a picture`, r.rows?.[0]?.n === 0, r)
+  r = await as(
+    role,
+    sub,
+    `with changed as (update storage.objects set name = name || 'x' where bucket_id = 'offer-images' returning 1) select count(*)::int as n from changed`,
+  )
+  check(`${who} cannot rename a picture`, r.rows?.[0]?.n === 0, r)
+}
+
+// save_offer and the picture path.
+const mine = picture('kilo-14')
+r = await saveOffer(
+  await offerFor({ titleAr: 'عرض بصورة', image: mine }),
+  MANAGER_K14,
+)
+const pictureOffer = r.rows?.[0]?.r?.id
+check(
+  'a manager saves an offer with a picture from their folder',
+  pictureOffer,
+  r,
+)
+r = (await publicSettings()).offers.find((offer) => offer.id === pictureOffer)
+check('the public settings give the picture path', r?.image === mine, r)
+
+for (const [name, image, sub, branchIds] of [
+  [
+    'another branch’s folder, for a manager',
+    picture('al-mahamid'),
+    MANAGER_K14,
+    ['kilo-14'],
+  ],
+  [
+    'the folder for every branch, for a manager',
+    picture('all'),
+    MANAGER_K14,
+    ['kilo-14'],
+  ],
+  [
+    'a folder that is not a branch, for an owner',
+    picture('nowhere'),
+    OWNER,
+    ['kilo-14'],
+  ],
+  ['a web address', 'https://example.com/a.webp', OWNER, ['kilo-14']],
+  [
+    'a path that climbs up',
+    `kilo-14/../${crypto.randomUUID()}.webp`,
+    OWNER,
+    ['kilo-14'],
+  ],
+  ['a PNG', `kilo-14/${crypto.randomUUID()}.png`, OWNER, ['kilo-14']],
+  ['a number', 5, OWNER, ['kilo-14']],
+  ['an empty text', '', OWNER, ['kilo-14']],
+]) {
+  r = await saveOffer(await offerFor({ branchIds, image }), sub)
+  check(`save_offer refuses a picture: ${name}`, r.error === 'invalid_image', r)
+}
+r = await saveOffer(await offerFor({ items: ['nothing'], image: 'x' }))
+check(
+  'a bad product is reported before a bad picture',
+  r.error === 'invalid_items',
+  r,
+)
+
+r = await saveOffer(
+  await offerFor({
+    titleAr: 'عرض المالك',
+    branchIds: null,
+    image: picture('all'),
+  }),
+)
+check(
+  'an owner saves an offer for every branch with a picture from the folder "all"',
+  r.rows?.[0]?.r?.saved,
+  r,
+)
+r = await saveOffer(
+  await offerFor({ titleAr: 'عرض فرع المالك', image: picture('kilo-14') }),
+)
+check('an owner may use a branch folder too', r.rows?.[0]?.r?.saved, r)
+
+// Changing the offer: no "image" keeps the picture, null removes it, another path replaces it.
+const keepOffer = (value) => saveOffer(value, MANAGER_K14)
+const withoutImage = await offerFor({
+  id: pictureOffer,
+  titleAr: 'بلا ذكر للصورة',
+})
+delete withoutImage.image
+r = await keepOffer(withoutImage)
+check(
+  'a save that does not mention the picture keeps it',
+  r.rows?.[0]?.r?.saved,
+  r,
+)
+r = (
+  await db.query('select image from public.offers where id = $1', [
+    pictureOffer,
+  ])
+).rows[0]
+check('the picture is still there', r.image === mine, r)
+const other = picture('kilo-14')
+r = await keepOffer(await offerFor({ id: pictureOffer, image: other }))
+r = (
+  await db.query('select image from public.offers where id = $1', [
+    pictureOffer,
+  ])
+).rows[0]
+check('a new path replaces the picture', r.image === other, r)
+r = await keepOffer(await offerFor({ id: pictureOffer, image: null }))
+r = (
+  await db.query('select image from public.offers where id = $1', [
+    pictureOffer,
+  ])
+).rows[0]
+check('null removes the picture', r.image === null, r)
 
 await db.exec(
   `update public.orders set created_at = now() - interval '13 months' where number = 'MH-1001'`,
