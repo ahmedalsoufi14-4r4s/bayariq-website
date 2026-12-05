@@ -68,6 +68,77 @@ function check(name, ok, detail) {
   if (!ok) failures += 1
 }
 
+// Supabase's safeupdate guard refuses a DELETE or UPDATE without a WHERE clause, even inside a
+// function called through the API ("DELETE requires a WHERE clause"). PGlite does not have it,
+// so this looks for such statements: in every function as the database holds it after all
+// migrations (an applied migration file may still hold an older, replaced body), and in the
+// statements of the migration files outside function bodies.
+// Returns the statements that have no WHERE of their own (not one inside brackets).
+function findDeleteOrUpdateWithoutWhere(sql) {
+  const code = sql
+    .replace(/--[^\n]*/g, '') // comments
+    .replace(/'(?:[^']|'')*'/g, "''") // text in quotes
+  const found = []
+  // "delete from x", and "update x [alias] set" that is not the "do update set" of an upsert.
+  const start =
+    /\bdelete\s+from\b|(?<!\bdo\s+)\bupdate\s+[\w.]+(?:\s+(?!set\b)\w+)?\s+set\b/gi
+  for (const match of code.matchAll(start)) {
+    let depth = 0
+    let topLevel = ''
+    for (const char of code.slice(match.index)) {
+      if (char === '(') depth += 1
+      else if (char === ')') depth -= 1
+      else if (char === ';' && depth === 0) break
+      if (depth < 0) break
+      topLevel += depth === 0 ? char : ' '
+    }
+    if (!/\bwhere\b/i.test(topLevel)) {
+      found.push(topLevel.replace(/\s+/g, ' ').trim().slice(0, 80))
+    }
+  }
+  return found
+}
+
+// The finder itself: it must see the statement that broke the real sync, and not the upsert.
+check(
+  'the WHERE finder sees a DELETE without WHERE',
+  findDeleteOrUpdateWithoutWhere('begin delete from public.product_prices; end')
+    .length === 1,
+)
+check(
+  'the WHERE finder ignores an upsert and a WHERE inside brackets only counts as missing',
+  findDeleteOrUpdateWithoutWhere(
+    `insert into t values (1) on conflict (id) do update set a = 1;
+     update t set a = (select b from c where c.id = 1);
+     delete from t where id = 1;`,
+  ).length === 1,
+)
+
+const functionBodies = await db.query(`
+  select p.proname as name, p.prosrc as body
+  from pg_proc p join pg_namespace n on n.oid = p.pronamespace
+  where n.nspname = 'public'`)
+for (const { name, body } of functionBodies.rows) {
+  const found = findDeleteOrUpdateWithoutWhere(body)
+  check(
+    `function ${name}: every DELETE and UPDATE has a WHERE`,
+    found.length === 0,
+    found,
+  )
+}
+for (const file of readdirSync(dir).sort()) {
+  const outsideFunctions = readFileSync(join(dir, file), 'utf8').replace(
+    /create\s+(?:or\s+replace\s+)?function[\s\S]*?\$\$[\s\S]*?\$\$/gi,
+    '',
+  )
+  const found = findDeleteOrUpdateWithoutWhere(outsideFunctions)
+  check(
+    `${file}: every DELETE and UPDATE has a WHERE`,
+    found.length === 0,
+    found,
+  )
+}
+
 // Products through the sync, as the service role.
 const hash = 'a'.repeat(64)
 let r = await as(
@@ -567,6 +638,18 @@ check(
 r = await as(
   'authenticated',
   OWNER,
+  'select branch_id, price from public.product_prices',
+)
+check(
+  'a price that is not in the new sync is gone, the new price is in',
+  r.rows?.length === 1 &&
+    r.rows[0].branch_id === 'kilo-14' &&
+    Number(r.rows[0].price) === 18,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
   'select pos_code, source, source_version from public.products',
 )
 check(
@@ -611,6 +694,27 @@ r = await as(
   `select public.finish_product_sync(${sync3})`,
 )
 check('an incomplete upload is refused', r.error === 'incomplete_upload', r)
+
+// A rerun after a failed finish: the next start throws the unfinished sync away, rows and all.
+r = await db.query(
+  `select count(*)::int as n from public.product_import_rows where sync_id = ${sync3}`,
+)
+check('a failed finish leaves its upload behind', r.rows[0].n === 1)
+r = await as(
+  'service_role',
+  null,
+  `select public.start_product_sync('x', 'z', '${'d'.repeat(64)}', 0) as id`,
+)
+const sync4 = r.rows?.[0]?.id
+r = await db.query(
+  `select (select count(*)::int from public.product_sync_runs where status = 'uploading') as runs,
+          (select count(*)::int from public.product_import_rows) as rows`,
+)
+check(
+  'a rerun clears the unfinished sync and its rows',
+  sync4 && r.rows[0].runs === 1 && r.rows[0].rows === 0,
+  r.rows[0],
+)
 
 await db.exec(
   `update public.orders set created_at = now() - interval '13 months' where number = 'MH-1001'`,
