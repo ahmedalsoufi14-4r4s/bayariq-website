@@ -3,6 +3,7 @@ import {
   buildHash,
   categoryHash,
   matchRoute,
+  offerHash,
   parseHash,
   productHash,
   searchHash,
@@ -39,6 +40,17 @@ describe('matchRoute', () => {
     })
     expect(matchRoute('/cart').name).toBe('cart')
     expect(matchRoute('/privacy').name).toBe('privacy')
+  })
+
+  it('finds an offer by its id, and the address offerHash builds', () => {
+    expect(matchRoute('/offer/summer')).toEqual({
+      name: 'offer',
+      params: { id: 'summer' },
+    })
+    const id = '3f2b8c1e-5d4a-4b6f-9a7e-0c1d2e3f4a5b'
+    expect(offerHash({ id })).toBe(`#/offer/${id}`)
+    expect(matchRoute(offerHash({ id }).slice(1)).params.id).toBe(id)
+    expect(matchRoute('/offer').name).toBe('notFound')
   })
 
   it('ignores a slash at the end', () => {

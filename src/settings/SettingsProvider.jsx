@@ -1,20 +1,32 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import staticOffers from '../data/offers.json'
 import staticStore from '../data/store.json'
 import { getPublicSettings } from '../lib/backend/index.js'
+import { featuredFromSettings } from '../lib/featured.js'
+import { offersFromSettings } from '../lib/offers.js'
 import { applyPublicSettings } from '../lib/storeSettings.js'
 import { SettingsContext } from './SettingsContext.js'
 
-// Keeps the store's branch settings the panel changed (whether a branch delivers, its hours, fees,
-// minimum order and free-delivery amount). The page starts at once with store.json; when the
-// database answers, the pages switch to its values, and when it never answers they stay as they
-// are. The database is asked once when the page opens, and again after an order was refused
-// (refresh), because the page's copy may be out of date by then.
+// Keeps what the panel changed: each branch's settings (whether it delivers, its hours, fees,
+// minimum order and free-delivery amount), the offers, and the featured products of each branch.
+// The page starts at once with the static files (store.json, offers.json, the default featured
+// list); when the database answers, the pages switch to its values, and when it never answers they
+// stay as they are. The database is asked once when the page opens, and again after an order was
+// refused (refresh), because the page's copy may be out of date by then.
+// status is 'loading' until the first answer, then 'ready', or 'failed' when none came.
 function SettingsProvider({ children }) {
-  const [settings, setSettings] = useState(null)
+  const [state, setState] = useState({ settings: null, status: 'loading' })
 
   const refresh = useCallback(() => {
     getPublicSettings().then((answer) => {
-      if (answer) setSettings(answer)
+      setState((current) => {
+        if (answer) return { settings: answer, status: 'ready' }
+        // No answer: keep what an earlier one gave.
+        return {
+          settings: current.settings,
+          status: current.settings ? 'ready' : 'failed',
+        }
+      })
     })
   }, [])
 
@@ -23,8 +35,14 @@ function SettingsProvider({ children }) {
   }, [refresh])
 
   const value = useMemo(
-    () => ({ store: applyPublicSettings(staticStore, settings), refresh }),
-    [settings, refresh],
+    () => ({
+      store: applyPublicSettings(staticStore, state.settings),
+      offers: offersFromSettings(staticOffers, state.settings),
+      featured: featuredFromSettings(state.settings),
+      status: state.status,
+      refresh,
+    }),
+    [state, refresh],
   )
   return <SettingsContext value={value}>{children}</SettingsContext>
 }

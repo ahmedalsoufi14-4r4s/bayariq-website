@@ -9,7 +9,9 @@ import {
 } from '../lib/backend/admin.js'
 import AdminHeader from './AdminHeader.jsx'
 import LoginScreen from './LoginScreen.jsx'
+import FeaturedScreen from './FeaturedScreen.jsx'
 import NewPasswordScreen from './NewPasswordScreen.jsx'
+import OffersScreen from './OffersScreen.jsx'
 import OrdersScreen from './OrdersScreen.jsx'
 import SettingsScreen from './SettingsScreen.jsx'
 import { useAdminTitle } from './useAdminTitle.js'
@@ -53,18 +55,27 @@ function StaffGate({ user, children }) {
   return children(staff)
 }
 
-// The two screens of the panel and the bar that switches between them. The orders screen stays
-// on the page (hidden) while the settings are open, so new orders keep arriving with their sound,
-// the badge and the tab title.
+// The screens of the panel and the bar that switches between them. The orders screen stays on
+// the page (hidden) while the others are open, so new orders keep arriving with their sound, the
+// badge and the tab title. The other screens load only when first opened, and then stay.
+const SCREENS = {
+  orders: OrdersScreen,
+  settings: SettingsScreen,
+  offers: OffersScreen,
+  featured: FeaturedScreen,
+}
+
 function Screens({ staff }) {
   const { t } = useLanguage()
   const [screen, setScreen] = useState('orders')
-  // The settings screen loads only when it is first opened.
-  const [hasOpenedSettings, setHasOpenedSettings] = useState(false)
+  // The screens opened so far.
+  const [opened, setOpened] = useState(['orders'])
 
   function show(next) {
     setScreen(next)
-    if (next === 'settings') setHasOpenedSettings(true)
+    setOpened((current) =>
+      current.includes(next) ? current : [...current, next],
+    )
   }
 
   return (
@@ -73,8 +84,8 @@ function Screens({ staff }) {
         aria-label={t.admin.nav.label}
         className="border-b border-line bg-surface"
       >
-        <div className="mx-auto flex max-w-6xl gap-2 px-4 py-2">
-          {['orders', 'settings'].map((name) => (
+        <div className="mx-auto flex max-w-6xl flex-wrap gap-2 px-4 py-2">
+          {Object.keys(SCREENS).map((name) => (
             <button
               key={name}
               type="button"
@@ -91,14 +102,14 @@ function Screens({ staff }) {
           ))}
         </div>
       </nav>
-      <div hidden={screen !== 'orders'}>
-        <OrdersScreen staff={staff} />
-      </div>
-      {hasOpenedSettings && (
-        <div hidden={screen !== 'settings'}>
-          <SettingsScreen staff={staff} />
-        </div>
-      )}
+      {opened.map((name) => {
+        const Screen = SCREENS[name]
+        return (
+          <div key={name} hidden={screen !== name}>
+            <Screen staff={staff} />
+          </div>
+        )
+      })}
     </>
   )
 }

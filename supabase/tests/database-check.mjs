@@ -505,21 +505,37 @@ r = await as(
   `insert into public.product_reviews (pos_code, kind, decision, fixed_name) values ('milk', 'name', 'fixed', 'حليب طازج')`,
 )
 check('owner fixes a name', !r.error, r)
-r = await as(
-  'authenticated',
-  MANAGER_K14,
-  `insert into public.offers (title_ar, starts_on, ends_on, branch_ids) values ('عرض', current_date, current_date, array['al-mahamid'])`,
-)
+// Offers go through save_offer (Stage D), which the Stage D section below tries in full. Here only
+// what the rest of this section needs: one running offer of Kilo 14, and an old one.
+const riyadhDay = async (offsetDays) =>
+  (
+    await db.query(
+      `select to_char((now() at time zone 'Asia/Riyadh')::date + $1::int, 'YYYY-MM-DD') as day`,
+      [offsetDays],
+    )
+  ).rows[0].day
+const offerFor = async (changes = {}) => ({
+  id: null,
+  titleAr: 'عرض الأسبوع',
+  titleEn: 'Offer of the week',
+  detailsAr: 'منتجات بسعرها المعتاد',
+  detailsEn: 'Products at their usual price',
+  startsOn: await riyadhDay(-1),
+  endsOn: await riyadhDay(5),
+  branchIds: ['kilo-14'],
+  active: true,
+  items: ['milk'],
+  ...changes,
+})
+const saveOffer = (value, sub = OWNER) =>
+  as('authenticated', sub, 'select public.save_offer($1) as r', [
+    JSON.stringify(value),
+  ])
+r = await saveOffer(await offerFor({ branchIds: ['al-mahamid'] }), MANAGER_K14)
 check('manager cannot add an offer for another branch', r.error, r)
-r = await as(
-  'authenticated',
-  MANAGER_K14,
-  `insert into public.offers (title_ar, starts_on, ends_on, branch_ids) values ('عرض', current_date - 1, current_date + 5, array['kilo-14'])`,
-)
-check('manager adds an offer for their branch', !r.error, r)
-r = await as(
-  'authenticated',
-  OWNER,
+r = await saveOffer(await offerFor(), MANAGER_K14)
+check('manager adds an offer for their branch', r.rows?.[0]?.r?.saved, r)
+await db.exec(
   `insert into public.offers (title_ar, starts_on, ends_on) values ('قديم', '2020-01-01', '2020-01-02')`,
 )
 r = await as('anon', null, 'select title_ar from public.offers')
@@ -929,6 +945,508 @@ check(
   r.rows?.[0]?.r?.saved === true,
   r,
 )
+
+// ── Stage D: offers and featured products, saved only through functions ─────────────────────
+const offerRows = async () =>
+  (
+    await db.query(
+      `select o.id, o.title_ar, o.branch_ids, o.active,
+              coalesce(array_agg(i.pos_code order by i.position) filter (where i.pos_code is not null), '{}') as items
+       from public.offers o left join public.offer_items i on i.offer_id = o.id
+       group by o.id order by o.title_ar`,
+    )
+  ).rows
+const publicSettings = async () =>
+  (await as('anon', null, 'select public.get_public_settings() as s')).rows[0].s
+
+for (const table of ['offers', 'offer_items', 'featured_products']) {
+  r = await as('authenticated', OWNER, `delete from public.${table} where true`)
+  check(`an owner cannot delete from ${table} directly`, r.error, r)
+}
+r = await as(
+  'authenticated',
+  OWNER,
+  `insert into public.offers (title_ar, starts_on, ends_on) values ('x', '2026-01-01', '2026-01-02')`,
+)
+check('an owner cannot insert an offer directly', r.error, r)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `insert into public.featured_products (branch_id, pos_code) values ('kilo-14', 'milk')`,
+)
+check('a manager cannot insert a featured product directly', r.error, r)
+r = await as(
+  'authenticated',
+  OWNER,
+  'select count(*)::int as n from public.offers',
+)
+check('staff still read every offer, expired ones too', r.rows?.[0]?.n === 2, r)
+
+// Who may call.
+r = await as('anon', null, 'select public.save_offer($1)', [
+  JSON.stringify(await offerFor()),
+])
+check('anon cannot save an offer', r.error, r)
+r = await as('anon', null, `select public.delete_offer(gen_random_uuid())`)
+check('anon cannot delete an offer', r.error, r)
+r = await as(
+  'anon',
+  null,
+  `select public.set_featured_products('kilo-14', '["milk"]')`,
+)
+check('anon cannot set featured products', r.error, r)
+r = await saveOffer(await offerFor(), STRANGER)
+check(
+  'a login that is not (or no longer) staff cannot save an offer',
+  r.error === 'not_allowed',
+  r,
+)
+r = await as(
+  'authenticated',
+  STRANGER,
+  `select public.set_featured_products('kilo-14', '[]')`,
+)
+check(
+  'a login that is not (or no longer) staff cannot set featured products',
+  r.error === 'not_allowed',
+  r,
+)
+r = await as(
+  'authenticated',
+  STRANGER,
+  `select public.delete_offer((select id from public.offers limit 1))`,
+)
+check(
+  'a login that is not (or no longer) staff cannot delete an offer',
+  r.error === 'not_allowed',
+  r,
+)
+r = await as('authenticated', OWNER, 'select public.offer_problem($1)', [
+  JSON.stringify(await offerFor()),
+])
+check('the helper functions are not callable by logins', r.error, r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.can_edit_offer(array['kilo-14'])`,
+)
+check('can_edit_offer is not callable by logins either', r.error, r)
+
+// An owner's offers: every refusal is an error code, and a refused save changes nothing.
+const before = JSON.stringify(await offerRows())
+const refusals = [
+  ['an offer that is not an object', 'invalid_offer', 'null'],
+  ['a bad id', 'invalid_offer', { id: 'abc' }],
+  ['an empty title', 'invalid_title', { titleAr: '   ' }],
+  [
+    'a title over 120 characters',
+    'invalid_title',
+    { titleAr: 'ع'.repeat(121) },
+  ],
+  ['a missing English title', 'invalid_title', { titleEn: undefined }],
+  [
+    'details over 500 characters',
+    'invalid_details',
+    { detailsEn: 'x'.repeat(501) },
+  ],
+  ['a date that is not a date', 'invalid_dates', { startsOn: '2026-02-30' }],
+  ['a date that is not text', 'invalid_dates', { endsOn: 20261212 }],
+  [
+    'an offer that ends before it starts',
+    'invalid_dates',
+    { startsOn: '2026-12-10', endsOn: '2026-12-09' },
+  ],
+  ['active that is not true or false', 'invalid_active', { active: 'yes' }],
+  [
+    'branches that are not a list',
+    'invalid_branches',
+    { branchIds: 'kilo-14' },
+  ],
+  ['an empty list of branches', 'invalid_branches', { branchIds: [] }],
+  ['an unknown branch', 'invalid_branches', { branchIds: ['nowhere'] }],
+  ['a branch twice', 'invalid_branches', { branchIds: ['kilo-14', 'kilo-14'] }],
+  ['items that are not a list', 'invalid_items', { items: 'milk' }],
+  [
+    'a code that is not in the data',
+    'invalid_items',
+    { items: ['no-such-code'] },
+  ],
+  ['a code that is not text', 'invalid_items', { items: [12] }],
+  ['a product twice', 'invalid_items', { items: ['milk', 'milk'] }],
+  [
+    '41 products',
+    'invalid_items',
+    { items: Array.from({ length: 41 }, (_, n) => `p${n}`) },
+  ],
+  [
+    'a product the offer’s branch does not sell',
+    'invalid_items',
+    { items: ['rice'] },
+  ],
+]
+for (const [name, code, changes] of refusals) {
+  const value =
+    changes === 'null'
+      ? null
+      : await offerFor({ branchIds: ['kilo-14'], ...changes })
+  r = await saveOffer(value)
+  check(`save_offer refuses ${name}`, r.error === code, r)
+}
+check(
+  'refused saves leave the offers as they were',
+  JSON.stringify(await offerRows()) === before,
+)
+
+// A new offer for every branch, with products in the order given.
+r = await saveOffer(
+  await offerFor({
+    titleAr: 'عرض كل الفروع',
+    branchIds: null,
+    items: ['rice', 'milk', 'water-carton'],
+  }),
+)
+const allBranchesOffer = r.rows?.[0]?.r?.id
+check('an owner adds an offer for every branch', allBranchesOffer, r)
+r = (await offerRows()).find((row) => row.id === allBranchesOffer)
+check(
+  'its products keep their order, a pickup-only product can be in an offer, and it is for all branches',
+  r?.branch_ids === null &&
+    JSON.stringify(r.items) === '["rice","milk","water-carton"]',
+  r,
+)
+r = await saveOffer(
+  await offerFor({
+    titleAr: 'عرض الكل مرة ثانية',
+    branchIds: null,
+    items: ['rice'],
+  }),
+)
+check(
+  'a product sold by any branch is fine in an offer for all',
+  r.rows?.[0]?.r?.saved,
+  r,
+)
+
+// The public settings carry running offers with the category of each product.
+let publicOffers = (await publicSettings()).offers
+check(
+  'get_public_settings has the running offers (the old one is not there)',
+  publicOffers.length === 3 &&
+    !publicOffers.some((offer) => offer.title_ar === 'قديم'),
+  publicOffers.map((offer) => offer.title_ar),
+)
+r = publicOffers.find((offer) => offer.id === allBranchesOffer)
+check(
+  'each product of an offer comes with its category, in order',
+  JSON.stringify(r?.items) ===
+    '[{"id":"rice","category":"rice"},{"id":"milk","category":"dairy"},{"id":"water-carton","category":"water"}]',
+  r?.items,
+)
+check(
+  'an offer for all branches has no branch list, one for a branch has it',
+  r.branchIds === null &&
+    JSON.stringify(
+      publicOffers.find((offer) => offer.title_ar === 'عرض الأسبوع')?.branchIds,
+    ) === '["kilo-14"]',
+  publicOffers.map((offer) => offer.branchIds),
+)
+
+// Changing an offer: who may.
+const managerOffer = (await offerRows()).find(
+  (row) => row.title_ar === 'عرض الأسبوع',
+)
+r = await saveOffer(
+  await offerFor({
+    id: managerOffer.id,
+    titleAr: 'عرض الأسبوع (معدّل)',
+    items: ['milk'],
+  }),
+  MANAGER_K14,
+)
+check('a manager changes their branch’s offer', r.rows?.[0]?.r?.saved, r)
+r = await saveOffer(
+  await offerFor({
+    id: managerOffer.id,
+    branchIds: ['al-mahamid'],
+    items: ['milk'],
+  }),
+  MANAGER_K14,
+)
+check(
+  'a manager cannot move their offer to another branch',
+  r.error === 'not_allowed',
+  r,
+)
+r = await saveOffer(
+  await offerFor({ id: managerOffer.id, branchIds: null, items: ['milk'] }),
+  MANAGER_K14,
+)
+check(
+  'a manager cannot make their offer an all-branch one',
+  r.error === 'not_allowed',
+  r,
+)
+r = await saveOffer(
+  await offerFor({
+    id: allBranchesOffer,
+    branchIds: ['kilo-14'],
+    items: ['milk'],
+  }),
+  MANAGER_K14,
+)
+check(
+  'a manager cannot change an offer for all branches',
+  r.error === 'not_allowed',
+  r,
+)
+r = await as('authenticated', MANAGER_K14, 'select public.delete_offer($1)', [
+  allBranchesOffer,
+])
+check(
+  'a manager cannot delete an offer for all branches',
+  r.error === 'not_allowed',
+  r,
+)
+r = await saveOffer(
+  await offerFor({ id: '11111111-1111-4111-8111-111111111111' }),
+)
+check(
+  'changing an offer that does not exist is refused',
+  r.error === 'unknown_offer',
+  r,
+)
+r = await saveOffer(
+  await offerFor({
+    id: managerOffer.id,
+    branchIds: ['al-mahamid'],
+    items: ['rice'],
+    active: false,
+  }),
+)
+check(
+  'an owner moves it to another branch and pauses it',
+  r.rows?.[0]?.r?.saved,
+  r,
+)
+check(
+  'a paused offer is not in the public settings',
+  (await publicSettings()).offers.every(
+    (offer) => offer.id !== managerOffer.id,
+  ),
+)
+r = await saveOffer(
+  await offerFor({
+    id: managerOffer.id,
+    branchIds: ['kilo-14'],
+    items: ['milk'],
+  }),
+  MANAGER_K14,
+)
+check('now it is not the manager’s to change', r.error === 'not_allowed', r)
+r = await as('authenticated', OWNER, 'select public.delete_offer($1)', [
+  managerOffer.id,
+])
+check(
+  'an owner deletes an offer',
+  r.rows?.[0]?.delete_offer?.deleted === true,
+  r,
+)
+r = await db.query(
+  'select count(*)::int as n from public.offer_items where offer_id = $1',
+  [managerOffer.id],
+)
+check('its products go with it', r.rows[0].n === 0, r)
+r = await as('authenticated', OWNER, 'select public.delete_offer($1)', [
+  managerOffer.id,
+])
+check(
+  'deleting it again says it does not exist',
+  r.error === 'unknown_offer',
+  r,
+)
+r = await saveOffer(
+  await offerFor({
+    id: allBranchesOffer,
+    titleAr: 'عرض كل الفروع',
+    branchIds: null,
+    items: ['milk', 'rice'],
+  }),
+)
+r = (await offerRows()).find((row) => row.id === allBranchesOffer)
+check(
+  'saving again replaces the products and their order',
+  JSON.stringify(r?.items) === '["milk","rice"]',
+  r,
+)
+// A product sold only by a branch outside the offer is refused, one sold by it is fine.
+r = await saveOffer(
+  await offerFor({ branchIds: ['al-harazat'], items: ['milk'] }),
+)
+check(
+  'a product the offer’s only branch does not sell is refused',
+  r.error === 'invalid_items',
+  r,
+)
+r = await saveOffer(
+  await offerFor({ branchIds: ['al-harazat'], items: ['rice'] }),
+)
+check('a product that branch sells is fine', r.rows?.[0]?.r?.saved, r)
+// An offer that has not started yet, or has ended, is saved but not public.
+r = await saveOffer(
+  await offerFor({
+    titleAr: 'قادم',
+    branchIds: null,
+    items: [],
+    startsOn: await riyadhDay(2),
+    endsOn: await riyadhDay(9),
+  }),
+)
+check(
+  'an offer with no products and a start in the future is saved',
+  r.rows?.[0]?.r?.saved,
+  r,
+)
+check(
+  'it is not public before its first day',
+  (await publicSettings()).offers.every((offer) => offer.title_ar !== 'قادم'),
+)
+await db.exec(
+  `update public.offers set starts_on = (now() at time zone 'Asia/Riyadh')::date where title_ar = 'قادم'`,
+)
+check(
+  'it is public from its first day',
+  (await publicSettings()).offers.some(
+    (offer) => offer.title_ar === 'قادم' && offer.items.length === 0,
+  ),
+)
+await db.exec(
+  `update public.offers set ends_on = (now() at time zone 'Asia/Riyadh')::date where title_ar = 'قادم'`,
+)
+check(
+  'and on its last day',
+  (await publicSettings()).offers.some((offer) => offer.title_ar === 'قادم'),
+)
+await db.exec(
+  `update public.offers set starts_on = '2020-01-01', ends_on = '2020-01-02' where title_ar = 'قادم'`,
+)
+check(
+  'but not after it',
+  (await publicSettings()).offers.every((offer) => offer.title_ar !== 'قادم'),
+)
+
+// Featured products, per branch.
+const featuredOf = async (branch) =>
+  (
+    await db.query(
+      'select pos_code from public.featured_products where branch_id = $1 order by position',
+      [branch],
+    )
+  ).rows.map((row) => row.pos_code)
+const setFeatured = (branch, codes, sub = OWNER) =>
+  as('authenticated', sub, 'select public.set_featured_products($1, $2) as r', [
+    branch,
+    JSON.stringify(codes),
+  ])
+r = await setFeatured('al-mahamid', ['rice', 'milk'])
+check('an owner features products for a branch', r.rows?.[0]?.r?.count === 2, r)
+check(
+  'in the order given',
+  JSON.stringify(await featuredOf('al-mahamid')) === '["rice","milk"]',
+)
+r = await setFeatured('al-mahamid', ['milk', 'rice'])
+check(
+  'saving again replaces the list, and its order',
+  JSON.stringify(await featuredOf('al-mahamid')) === '["milk","rice"]',
+  r,
+)
+r = await setFeatured('kilo-14', ['milk'], MANAGER_K14)
+check('a manager features a product in their branch', r.rows?.[0]?.r?.saved, r)
+r = await setFeatured('al-mahamid', ['milk'], MANAGER_K14)
+check(
+  'a manager cannot change another branch’s featured list',
+  r.error === 'not_allowed',
+  r,
+)
+r = await setFeatured('nowhere', [])
+check('an unknown branch is refused', r.error === 'unknown_branch', r)
+const featuredBefore = JSON.stringify(await featuredOf('al-mahamid'))
+const featuredRefusals = [
+  ['a list that is not a list', 'milk'],
+  ['a pickup-only product', ['water-carton']],
+  ['a code that is not in the data', ['no-such-code']],
+  ['a code that is not text', [5]],
+  ['a product twice', ['milk', 'milk']],
+  ['25 products', Array.from({ length: 25 }, (_, n) => `p${n}`)],
+]
+for (const [name, codes] of featuredRefusals) {
+  r = await setFeatured('al-mahamid', codes)
+  check(
+    `set_featured_products refuses ${name}`,
+    r.error === 'invalid_featured',
+    r,
+  )
+}
+r = await setFeatured('al-harazat', ['milk'])
+check(
+  'a product that branch does not sell cannot be featured there',
+  r.error === 'invalid_featured',
+  r,
+)
+check(
+  'refused saves leave the featured list as it was',
+  JSON.stringify(await featuredOf('al-mahamid')) === featuredBefore,
+)
+r = (await publicSettings()).featured
+check(
+  'get_public_settings has each branch’s featured list with categories, in order',
+  JSON.stringify(r['al-mahamid']) ===
+    '[{"id":"milk","category":"dairy"},{"id":"rice","category":"rice"}]' &&
+    r['kilo-14'].length === 1 &&
+    r['al-harazat'] === undefined,
+  r,
+)
+r = await setFeatured('al-mahamid', [])
+check(
+  'an empty list clears the branch’s choice (the site shows its default list)',
+  r.rows?.[0]?.r?.count === 0 && (await featuredOf('al-mahamid')).length === 0,
+  r,
+)
+check(
+  'and the branch is then missing from the public featured lists',
+  (await publicSettings()).featured['al-mahamid'] === undefined,
+)
+// A product that left the product data (a later sync) comes out of the public list with no
+// category, and is listed with the other orphan overrides.
+await db.exec(`
+  insert into public.products (pos_code, name, category, unit, source, source_version)
+    values ('temp-x', 'مؤقت', 'dairy', 'piece', 's', 'v');
+  insert into public.product_prices (pos_code, branch_id, price, source, source_version)
+    values ('temp-x', 'al-mahamid', 5, 's', 'v');
+`)
+r = await setFeatured('al-mahamid', ['milk', 'temp-x'])
+check('a product of the data can be featured', r.rows?.[0]?.r?.count === 2, r)
+await db.exec(`delete from public.products where pos_code = 'temp-x'`)
+r = (await publicSettings()).featured['al-mahamid']
+check(
+  'a featured code that left the product data has no category (the site skips it)',
+  r?.length === 2 && r[0].category === 'dairy' && r[1].category === null,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  'select kind, pos_code from public.orphan_overrides order by kind, pos_code',
+)
+check(
+  'and it is listed with the other orphan overrides',
+  r.rows?.some((row) => row.kind === 'featured' && row.pos_code === 'temp-x'),
+  r,
+)
+// Back to no choices, for what follows.
+await db.exec(`
+  delete from public.featured_products where true;
+  delete from public.offers where title_ar <> 'قديم';
+`)
 
 // A second sync replaces everything and keeps the overrides.
 r = await as(

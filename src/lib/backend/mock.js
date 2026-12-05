@@ -8,11 +8,16 @@
 //   "refuse:item_not_available"  as if the database refused the order with that code
 import store from '../../data/store.json'
 import { getDeliveryFee, getZone } from '../delivery.js'
+import { getOfferStatus, getSaudiToday } from '../offerSettings.js'
 import { formatOrderNumber } from '../orderNumber.js'
 import { normalizePhone, validateOrder } from '../orderValidation.js'
 import { applyPublicSettings } from '../storeSettings.js'
 import { readMockOrders, saveMockOrders } from './mockOrders.js'
-import { readMockSettings } from './mockSettings.js'
+import {
+  readMockFeatured,
+  readMockOffers,
+  readMockSettings,
+} from './mockSettings.js'
 
 function testBehaviour() {
   try {
@@ -128,11 +133,36 @@ export async function placeOrder(order) {
   return { status: 'saved', number, total: subtotal + (deliveryFee ?? 0) }
 }
 
-// What the panel saved for the branches (adminMock.js), in the shape of get_public_settings(), or
+// What the panel saved (adminMock.js), in the shape of get_public_settings(): the branches'
+// settings, the offers running today (the last day counts, Saudi date), and the featured lists.
 // null while nothing was saved: the site then uses its static files, as when the database does
 // not answer.
 export async function getPublicSettings() {
   const saved = Object.entries(readMockSettings())
-  if (saved.length === 0) return null
-  return { branches: saved.map(([id, settings]) => ({ id, ...settings })) }
+  const offers = readMockOffers()
+  const featured = readMockFeatured()
+  if (saved.length === 0 && offers === null && featured === null) return null
+
+  const today = getSaudiToday()
+  return {
+    branches: saved.map(([id, settings]) => ({ id, ...settings })),
+    offers: (offers ?? [])
+      .filter((offer) => getOfferStatus(offer, today) === 'running')
+      .map((offer) => ({
+        id: offer.id,
+        title_ar: offer.titleAr,
+        title_en: offer.titleEn,
+        details_ar: offer.detailsAr,
+        details_en: offer.detailsEn,
+        image: null,
+        startsOn: offer.startsOn,
+        validUntil: offer.endsOn,
+        branchIds: offer.branchIds,
+        items: offer.items.map((code) => ({
+          id: code,
+          category: offer.itemCategories[code] ?? null,
+        })),
+      })),
+    featured: featured ?? {},
+  }
 }

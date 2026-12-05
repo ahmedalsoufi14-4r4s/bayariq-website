@@ -8,6 +8,13 @@ import {
   settingsFromStore,
   validateBranchSettings,
 } from '../branchSettings.js'
+import {
+  canEditOffer,
+  cleanOffer,
+  isSoldBy,
+  validateFeatured,
+  validateOffer,
+} from '../offerSettings.js'
 import { canMoveTo } from '../orderStatus.js'
 import {
   ORDER_LIST_LIMIT,
@@ -20,7 +27,15 @@ import {
   saveMockOrders,
 } from './mockOrders.js'
 import { MOCK_ACCOUNTS } from './mockAccounts.js'
-import { readMockSettings, saveMockSettings } from './mockSettings.js'
+import {
+  readMockFeatured,
+  readMockOffers,
+  readMockSettings,
+  saveMockFeatured,
+  saveMockOffers,
+  saveMockSettings,
+} from './mockSettings.js'
+import { loadProducts } from './staticProducts.js'
 
 const SESSION_KEY = 'bayariq-mock-session'
 const authListeners = new Set()
@@ -220,4 +235,123 @@ export async function saveBranchSettings(branchId, settings) {
   saved[branchId] = cleanBranchSettings(settings)
   saveMockSettings(saved)
   return { ok: true, updatedAt: new Date().toISOString() }
+}
+
+// ── Offers and featured products ───────────────────────────────────────────────────────────
+
+const BRANCH_IDS = store.branches.map((branch) => branch.id)
+
+// The product behind each code, from the site's own product files (like the database's products
+// table, which the sync fills from the same files).
+async function productsByCode() {
+  return new Map((await loadProducts()).map((product) => [product.id, product]))
+}
+
+// An offer without the mock's own extra (the categories of its products).
+function toOffer(saved) {
+  const offer = { ...saved }
+  delete offer.itemCategories
+  return offer
+}
+
+export async function listOffers() {
+  return (readMockOffers() ?? []).map(toOffer)
+}
+
+// Like save_offer: the same checks in the same order, and the same codes. An owner saves any
+// offer, a manager only one for their branch alone; each product must be sold by one of the
+// offer's branches.
+export async function saveOffer(offer) {
+  const account = currentAccount()
+  if (!account) return { ok: false, code: 'not_allowed' }
+  const problem = validateOffer(offer, BRANCH_IDS)
+  if (problem) return { ok: false, code: problem }
+  const clean = cleanOffer(offer)
+  const products = await productsByCode()
+  const isSold = (code) => {
+    const product = products.get(code)
+    return product && isSoldBy(product, clean.branchIds, BRANCH_IDS)
+  }
+  if (!clean.items.every(isSold)) return { ok: false, code: 'invalid_items' }
+  if (!canEditOffer(account.staff, clean)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+
+  const offers = readMockOffers() ?? []
+  const old = clean.id ? offers.find((item) => item.id === clean.id) : null
+  if (clean.id && !old) return { ok: false, code: 'unknown_offer' }
+  if (old && !canEditOffer(account.staff, old)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  const saved = {
+    ...clean,
+    id: clean.id ?? crypto.randomUUID(),
+    itemCategories: Object.fromEntries(
+      clean.items.map((code) => [code, products.get(code).category]),
+    ),
+    updatedAt: new Date().toISOString(),
+  }
+  saveMockOffers(
+    old
+      ? offers.map((item) => (item.id === saved.id ? saved : item))
+      : [...offers, saved],
+  )
+  return { ok: true, id: saved.id }
+}
+
+export async function deleteOffer(id) {
+  const account = currentAccount()
+  const offers = readMockOffers() ?? []
+  const old = offers.find((item) => item.id === id)
+  if (!account) return { ok: false, code: 'not_allowed' }
+  if (!old) return { ok: false, code: 'unknown_offer' }
+  if (!canEditOffer(account.staff, old)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  saveMockOffers(offers.filter((item) => item.id !== id))
+  return { ok: true }
+}
+
+export async function listFeatured() {
+  return Object.fromEntries(
+    Object.entries(readMockFeatured() ?? {}).map(([branchId, items]) => [
+      branchId,
+      items.map((item) => item.id),
+    ]),
+  )
+}
+
+// Like set_featured_products: an owner any branch, a manager their own; each product must be sold
+// by that branch and not be pickup only. An empty list removes the branch's choice.
+export async function saveFeatured(branchId, codes) {
+  const account = currentAccount()
+  const { role, branchId: ownBranch } = account?.staff ?? {}
+  if (!account || (role !== 'owner' && branchId !== ownBranch)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  if (!BRANCH_IDS.includes(branchId)) {
+    return { ok: false, code: 'unknown_branch' }
+  }
+  const products = await productsByCode()
+  const isFeaturable = (code) => {
+    const product = products.get(code)
+    return (
+      product !== undefined &&
+      !product.pickupOnly &&
+      product.prices?.[branchId] !== undefined
+    )
+  }
+  if (validateFeatured(codes) || !codes.every(isFeaturable)) {
+    return { ok: false, code: 'invalid_featured' }
+  }
+  const featured = { ...(readMockFeatured() ?? {}) }
+  if (codes.length === 0) delete featured[branchId]
+  else {
+    featured[branchId] = codes.map((code) => ({
+      id: code,
+      category: products.get(code).category,
+    }))
+  }
+  saveMockFeatured(featured)
+  return { ok: true }
 }

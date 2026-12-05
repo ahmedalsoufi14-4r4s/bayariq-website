@@ -12,9 +12,10 @@ import { fillIn } from './text.js'
 // products loaded so far. A detail that is still NEEDS-AHMED (or missing) is never shown: the
 // answer says it is coming soon. See chatQuestions.js for the question objects.
 //
-// context is { store, offers, products, t, language, now }: the two data files, the products
-// (featured ones first), the texts of the current language (ar.json or en.json), 'ar' or 'en',
-// and today's date for the offers.
+// context is { store, offers, products, featured, t, language, now }: the store and the offers
+// as the site shows them (the panel's changes applied), the products (featured ones first), the
+// featured products of the chosen branch (optional: without them, the products marked featured),
+// the texts of the current language (ar.json or en.json), 'ar' or 'en', and today's date.
 
 // At most this many products in one answer. The search page shows them all.
 export const MAX_PRODUCTS = 5
@@ -256,8 +257,8 @@ function offersAnswer({ offers, t, language, now }) {
 }
 
 // A few of the featured products, as examples of what the store sells.
-function featuredAnswer({ products, t }) {
-  const featured = products.filter((product) => product.featured)
+function featuredAnswer({ products, featured: chosen, t }) {
+  const featured = chosen ?? products.filter((product) => product.featured)
   if (featured.length === 0) return { text: t.products.loadFailed }
   return {
     text: t.chat.featured,

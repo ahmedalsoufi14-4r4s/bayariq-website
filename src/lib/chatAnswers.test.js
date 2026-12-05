@@ -413,6 +413,13 @@ describe('buildAnswer: questions about the whole store', () => {
     })
   })
 
+  it('shows the featured list of the chosen branch when the page has one', () => {
+    const chosen = [{ id: 'oil', name: 'زيت', price: 20 }]
+    expect(
+      answer({ topic: 'featured' }, 'ar', { featured: chosen }).products,
+    ).toEqual(chosen)
+  })
+
   it('says the products could not be loaded when there are no featured ones', () => {
     expect(answer({ topic: 'featured' }, 'ar', { products: [] }).text).toBe(
       ar.products.loadFailed,

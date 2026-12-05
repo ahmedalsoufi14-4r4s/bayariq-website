@@ -23,7 +23,8 @@ Everything else is on the site. Until an item below is filled in, the site hides
 
 The five setup steps are done (checked on 5 Dec 2026: migrations, sign-up off, products and prices equal to `data/product-sync.json`, one owner, the Actions variables). Still open, each explained in `docs/admin-setup.md`:
 
-- **Apply the two new migrations** (Ahmed, terminal; needs your Supabase login and the database password, so only you can run it): `npx.cmd supabase db push --remote` (this CLI version pushes to the local database unless `--remote` is there), answer `Y` (`docs/admin-setup.md` step 2). They add `save_branch_settings` (the Branch settings screen) and fix `can_see_branch`, which answered `null` for a login without a staff row. Until then **Save** on the Branch settings screen says "Something went wrong", and the old hole stays open. The site itself keeps working either way.
+- **Apply the Stage D migration** (Ahmed, terminal; needs your Supabase login and the database password, so only you can run it): `npx.cmd supabase db push --remote`, answer `Y` (`docs/admin-setup.md` step 2). It adds `save_offer`, `delete_offer` and `set_featured_products` (the Offers and Featured products screens), takes the direct write rights on those three tables away, and makes `get_public_settings` give each product with its category. Until then **Save** on those two screens says "Something went wrong", and the shop keeps its default featured products and shows no offers. The site itself keeps working either way.
+- **Offer pictures** (Ahmed, decision): the panel cannot set an offer's picture yet, because that needs Supabase Storage (a bucket, its rules, an upload with a size and type check). For now an offer card shows the tag icon, and its page shows the products with their own photos. Say if you want the upload added (Stage D follow-up), or if the icon is enough for version 1.
 - **Password reset links** (Ahmed, dashboard): Authentication → URL Configuration: Site URL and the two Redirect URLs from `docs/admin-setup.md` step 6, so "forgot password" leads back to the panel.
 - **Branch managers** (Family → Ahmed, dashboard): for each branch, the manager's email and name. Until the users screen (Stage F), Ahmed adds them in the dashboard with the SQL line in `docs/admin-setup.md` step 7.
 - **Approve the privacy page's new parts** (Family): the sections "طلبك" and "موقعك" on `#/privacy` say what is saved with an order (name, mobile, district, notes, payment, location link), why, who sees it, and that it is deleted after 12 months. They show a draft note until approved; then remove `"draft": true` from those two sections in `src/i18n/ar.json` and `en.json` (or tell Claude).
@@ -36,7 +37,7 @@ The five setup steps are done (checked on 5 Dec 2026: migrations, sign-up off, p
 ## Content
 
 - **Social media accounts** (Family) → `social` in `src/data/store.json`: which networks and their links. The footer and the chat helper say "coming soon" until then.
-- **Current offers** (Family) → `src/data/offers.json`: for each offer the title and details in Arabic and English, the last day (`YYYY-MM-DD`) and an optional photo. The offers section and the chat helper say "coming soon" until then.
+- **Current offers** (Family → Ahmed): the family tell Ahmed (or a branch manager) which products are on offer and for which days, and it is entered in the panel's **Offers** screen. `src/data/offers.json` stays empty: it only matters when the database does not answer. The offers section and the chat helper say "coming soon" until there is a running offer.
 
 ## Products to check
 

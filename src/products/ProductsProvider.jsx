@@ -2,7 +2,9 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import categories from '../data/categories.json'
 import { forBranch } from '../lib/branchProducts.js'
+import { chooseFeatured, featuredCategories } from '../lib/featured.js'
 import { joinProducts, prepareProducts } from '../lib/productSearch.js'
+import { usePublicFeatured } from '../settings/SettingsContext.js'
 import { ProductsContext } from './ProductsContext.js'
 
 // The product files in public/data/ (made by `npm run products`) are fetched when they are
@@ -29,9 +31,17 @@ function mapLists(byCategory, branchId) {
 // The files hold every branch's prices. What the pages get (featured, byCategory, products) is
 // only what the chosen branch sells, at its prices; switching branches needs no new download.
 // The raw lists (every branch) are there too, for the cart and the product page.
+// The featured products are the default list of the catalog, until the staff's list for the chosen
+// branch (the panel's Featured screen) has loaded: its category files are fetched, and the home
+// page switches to it (chooseFeatured).
 function ProductsProvider({ children }) {
   const { choice } = useBranchChoice()
   const branchId = choice?.branchId ?? null
+  const publicFeatured = usePublicFeatured()
+  const customFeatured = useMemo(
+    () => (branchId ? (publicFeatured[branchId] ?? []) : []),
+    [publicFeatured, branchId],
+  )
   const [catalog, setCatalog] = useState(null)
   const [status, setStatus] = useState('loading') // 'loading', 'ready' or 'failed'
   const [attempt, setAttempt] = useState(1)
@@ -76,7 +86,20 @@ function ProductsProvider({ children }) {
     return requests.current[id]
   }, [])
 
-  const rawFeatured = useMemo(() => catalog?.featured ?? [], [catalog])
+  const defaultFeatured = useMemo(() => catalog?.featured ?? [], [catalog])
+
+  // The categories of the staff's featured list are loaded as soon as it is known.
+  const customCategories = featuredCategories(customFeatured).join(' ')
+  useEffect(() => {
+    for (const id of customCategories.split(' ')) {
+      if (id !== '') loadCategory(id).catch(() => {})
+    }
+  }, [customCategories, loadCategory])
+
+  const rawFeatured = useMemo(
+    () => chooseFeatured(defaultFeatured, customFeatured, rawByCategory),
+    [defaultFeatured, customFeatured, rawByCategory],
+  )
   // useMemo keeps these lists until something new has loaded or the branch changes, instead of
   // making lists of thousands of products again on every render.
   const featured = useMemo(

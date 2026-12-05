@@ -2,17 +2,17 @@ import OfferCard from '../components/OfferCard.jsx'
 import { reveal } from '../components/reveal.js'
 import SectionHeading from '../components/SectionHeading.jsx'
 import WaveDivider from '../components/WaveDivider.jsx'
-import offers from '../data/offers.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
-import { getActiveOffers } from '../lib/offers.js'
+import { useVisibleOffers } from '../settings/SettingsContext.js'
 
 // The running offers on a green band between two waves, so they stand out from the rest of the
-// home page. Without a running offer the band is not shown at all (offers.json is empty until
-// the family sends real offers: NEEDS-AHMED). The chat helper still answers "coming soon".
-// The <> </> (a fragment) returns the waves and the band side by side without an extra element.
+// home page: the ones the panel made (or offers.json while the database does not answer), for the
+// chosen branch. Without a running offer the band is not shown at all. The chat helper then
+// answers "coming soon". The <> </> (a fragment) returns the waves and the band side by side
+// without an extra element.
 function Offers() {
   const { t } = useLanguage()
-  const activeOffers = getActiveOffers(offers, new Date())
+  const activeOffers = useVisibleOffers()
   if (activeOffers.length === 0) return null
 
   return (

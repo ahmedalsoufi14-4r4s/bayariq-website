@@ -13,6 +13,7 @@ import CategoryPage from './pages/CategoryPage.jsx'
 import FavoritesPage from './pages/FavoritesPage.jsx'
 import HomePage from './pages/HomePage.jsx'
 import InfoPage from './pages/InfoPage.jsx'
+import OfferPage from './pages/OfferPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ProductPage from './pages/ProductPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
@@ -26,6 +27,7 @@ const PAGES = {
   product: ProductPage,
   cart: CartPage,
   favorites: FavoritesPage,
+  offer: OfferPage,
   branches: BranchesPage,
   delivery: InfoPage,
   returns: InfoPage,

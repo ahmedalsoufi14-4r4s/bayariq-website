@@ -20,3 +20,39 @@ export function readMockSettings() {
 export function saveMockSettings(settings) {
   localStorage.setItem(MOCK_SETTINGS_KEY, JSON.stringify(settings))
 }
+
+// The offers and the featured lists the panel saved (Stage D), kept the same way.
+//   offers:   [{ id, titleAr, …, items: ['code'], itemCategories: { code: 'dairy' } }], in the
+//             shape of src/lib/offerSettings.js plus the category of each product, which the real
+//             database looks up itself; null while no offer was ever saved
+//   featured: { 'al-mahamid': [{ id, category }], … }, a branch with no choice is not in it
+export const MOCK_OFFERS_KEY = 'bayariq-mock-offers'
+export const MOCK_FEATURED_KEY = 'bayariq-mock-featured'
+
+function readJson(key) {
+  try {
+    return JSON.parse(localStorage.getItem(key))
+  } catch {
+    return null
+  }
+}
+
+export function readMockOffers() {
+  const offers = readJson(MOCK_OFFERS_KEY)
+  return Array.isArray(offers) ? offers : null
+}
+
+export function saveMockOffers(offers) {
+  localStorage.setItem(MOCK_OFFERS_KEY, JSON.stringify(offers))
+}
+
+export function readMockFeatured() {
+  const featured = readJson(MOCK_FEATURED_KEY)
+  return featured && typeof featured === 'object' && !Array.isArray(featured)
+    ? featured
+    : null
+}
+
+export function saveMockFeatured(featured) {
+  localStorage.setItem(MOCK_FEATURED_KEY, JSON.stringify(featured))
+}
