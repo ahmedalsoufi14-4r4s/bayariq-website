@@ -4,7 +4,7 @@ All prices are from the branch files in `data-source/branches/` and already incl
 
 ## 1. Carton counts to decide: 265 products (89 important, 176 optional)
 
-The POS often puts the carton count before the size: "بيبسي علب 24 * 320 مل" at 2.50 SAR is one can from a carton of 24. The rule in `scripts/lib/cartonCounts.js` dropped the count from 10588 names and kept it in 769 (cartons and packs that are pickup only stay as they were).
+The POS often puts the carton count before the size: "بيبسي علب 24 * 320 مل" at 2.50 SAR is one can from a carton of 24. The rule in `scripts/sources/stock-report/cartonCounts.js` dropped the count from 10588 names and kept it in 769 (cartons and packs that are pickup only stay as they were).
 
 These keep the count for now, with the POS name. Either the price looks like the whole pack (at least 10 times the usual price of products of that size in the category; with a count of 12 or more the product is pickup only until the family answers), or it is a small pack (5 or fewer) whose price does not tell. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in `data/checked-carton-counts.json` and runs `npm run products`.
 

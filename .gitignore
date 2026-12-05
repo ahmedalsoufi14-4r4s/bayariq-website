@@ -10,7 +10,17 @@ lerna-debug.log*
 node_modules
 dist
 dist-ssr
+dist-e2e
 *.local
+
+# Keys. .env.local holds the public Supabase URL and key; .env.secret the secret key for
+# npm run sync-products. Neither is ever committed.
+.env
+.env.secret
+
+# What the Supabase CLI keeps after `supabase link` (the project ref and versions).
+supabase/.temp/
+supabase/.branches/
 
 # Playwright
 /test-results/

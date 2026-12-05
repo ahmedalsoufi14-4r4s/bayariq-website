@@ -2,75 +2,89 @@
 
 A control panel for the store, backed by Supabase (Postgres, Auth, Realtime). The public site keeps working when Supabase is down: it falls back to the static files it uses today, and the WhatsApp order always goes out.
 
+Setup commands for Ahmed: `docs/admin-setup.md`.
+
 ## Principles
 
 - **Security first.** Row Level Security (RLS) on every table. Visitors (the `anon` role) can read only the public settings and can write only through one function, `place_order`. They can never read orders.
 - **Portable.** Every table, policy and function is in SQL migration files in `supabase/migrations/`. All data access in the app goes through one module, `src/lib/backend/`. Moving off Supabase means rewriting that module and the auth part, not the pages. `docs/database-export.md` (Stage F) explains `pg_dump` and the move.
-- **Customers never download admin code.** The panel is a separate page, `admin.html`, with its own bundle (a third input in `vite.config.js`, like `photo-credits.html`). It has `<meta name="robots" content="noindex, nofollow">` and no link from the shop.
-- **No secrets in the repo, the site or the chat.** The site gets only the project URL and the publishable (anon) key, from `.env.local` (git-ignored) and GitHub Actions variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). Anything that needs the service role key runs inside Supabase (an Edge Function whose secret lives in the Supabase dashboard). Commands that need Ahmed's login or the database password are listed for Ahmed to run.
+- **Customers never download admin code.** The panel is a separate page, `admin.html`, with its own bundle (a third input in `vite.config.js`, like `photo-credits.html`). It has `<meta name="robots" content="noindex, nofollow">` and no link from the shop. `@supabase/supabase-js` (approved) is used by the panel only; the shop calls the database with plain `fetch`.
+- **No secrets in the repo, the site or the chat.** The site gets only the project URL and the publishable key, from `.env.local` (git-ignored) and GitHub Actions variables (`VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`). The secret key is used only by `npm run sync-products` (from the git-ignored `.env.secret`, or a GitHub secret) and by Edge Functions (a Supabase secret). Commands that need Ahmed's login or the database password are listed for Ahmed to run.
 - **The server checks everything again.** The site's checks are for a friendly message; `place_order` and the panel functions repeat them, because a visitor can call the API directly.
+
+## Product data source
+
+The product data (products, names, units, prices, stock) is **temporary**: it comes from stock reports the accountants exported by hand, and it very likely has mistakes. When the DataSpace API arrives, everything from it is replaced by the API data. So:
+
+- **One replaceable source.** `data/product-source.json` names the source (`"source": "stock-report-2026-11-29"`) and its folder (`"folder": "stock-report"`). Everything that only exists for this data lives in `scripts/sources/stock-report/`: reading the branch files, the carton-count rules, the pickup-only marks, the price checks, the hidden ids and the Attara moves, with their tests. `scripts/build-products.js` is generic: it asks the source for its products (`buildProducts()`), checks them, and writes `public/data/` with `source`, `sourceVersion` and `dataHash`.
+- **The database records the source.** Every row of `products` and `product_prices` has `source` and `source_version`; each upload is a row of `product_sync_runs`; each order records the data that priced it.
+- **Same data on the site and in the database.** `npm run sync-products` uploads exactly the files the site is built from (in batches into `product_import_rows`, then `finish_product_sync` swaps them in at once) and writes `data/product-sync.json`. The build stops when `public/data/` and that file differ (a plugin in `vite.config.js`), and the deploy compares with the database itself (`npm run sync-products -- --check`).
+- **Staff decisions survive a replacement.** Everything done in the panel (hidden items, featured items, offer items, review decisions, name and carton fixes) is stored as an override keyed by the POS code (`pos_code`), with no foreign key to `products`. A sync deletes and refills products and prices, never overrides. Overrides for codes that are no longer in the data are listed by the view `orphan_overrides` (and the sync prints how many), for review; nothing deletes them.
+- **Nothing heavy for temporary data.** The price review is a simple queue: approve, hide, or fix the name or carton answer.
+
+### Switching to the DataSpace API later
+
+1. Write `scripts/sources/dataspace-api/build.js` with `buildProducts()` (and `SOURCE_DATE`) that reads the API and returns the same product shape: `{ id (POS code), name, category, unit, prices: { branchId: price with VAT }, pickupOnly, image }`. The API key goes in `.env.secret` / a GitHub secret, never in the repo.
+2. Set `data/product-source.json` to `{ "source": "dataspace-api", "folder": "dataspace-api" }`.
+3. Run `npm run products`, then `npm run sync-products`, and commit `public/data/` and `data/product-sync.json`.
+4. Review the codes listed by `orphan_overrides` in the panel (decisions about products the API does not have).
+5. Delete `scripts/sources/stock-report/`, `data-source/` and the stock-report-only files in `data/` (`checked-*.json`, `pickup-only.json`, `hidden-products.json`, `attara-moves.json`, `category-rules.json` if the API gives categories), and `price-check.md`, `attara-moves.md`. Orders, the panel, branch settings and offers do not change.
+6. Later still, a scheduled GitHub Action or Edge Function can run steps 3 on its own.
 
 ## Roles
 
-| Role    | Who                                 | Sees and changes                                                                                                          |
-| ------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| `anon`  | every visitor                       | reads public settings (branches, offers, featured, hidden products, review decisions); calls `place_order`. Nothing else. |
-| owner   | the family (Ahmed is the first)     | everything, all 4 branches, the users screen, product sync                                                                |
-| manager | one per branch, invited by an owner | only their branch: its orders, its settings, its hidden products, its featured products                                   |
+| Role    | Who                                 | Sees and changes                                                                                           |
+| ------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
+| `anon`  | every visitor                       | `get_public_settings()` and the public tables (branches, running offers, featured, hidden); `place_order`. |
+| owner   | the family (Ahmed is the first)     | everything, all 4 branches, the users screen, the price review                                             |
+| manager | one per branch, invited by an owner | only their branch: its orders, its settings, its hidden products, its featured products, its own offers    |
 
 Logins are invite-only (email + password); public sign-up is turned off in Supabase Auth. A user with no `staff` row, or with `active = false`, sees nothing (RLS returns no rows), even with a valid login.
 
-Helper functions used by every policy (`security definer`, `stable`): `is_owner()`, `my_branch()` (the manager's branch, null for owners), `can_see_branch(branch_id)`.
+Helper functions used by every policy (`security definer`, `stable`): `is_staff()`, `is_owner()`, `my_branch()` (the manager's branch, null for owners), `can_see_branch(branch_id)`.
 
 ## Tables
 
-All in the `public` schema, RLS on, timestamps `timestamptz`.
+All in the `public` schema, RLS on (`supabase/migrations/20261205120000_schema.sql`).
 
-| Table                  | Columns (main ones)                                                                                                                                                                                                                                                                                                                                                    | Who reads                                        | Who writes                                                    |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------ | ------------------------------------------------------------- |
-| `branches`             | `id` (al-mahamid…), `name_ar/en`, `delivers`, `delivery_off_message_ar/en`, `hours` (jsonb rows like store.json), `opening_hours` (text[]), `zones` (jsonb: maxKm, fee, time_ar/en), `minimum_order`, `free_from`, `updated_at`, `updated_by`                                                                                                                          | anon (public columns), staff                     | owner all; manager own branch, through `save_branch_settings` |
-| `staff`                | `user_id` (auth.users), `role` (owner, manager), `branch_id` (null for owners), `display_name`, `active`, `created_at`                                                                                                                                                                                                                                                 | owner all; each user their own row               | owner only (and the `invite-staff` Edge Function)             |
-| `products`             | `id` (POS code), `name`, `category`, `unit`, `pickup_only`, `review` (null, price, carton_count), `source` (site-build now, dataspace later), `synced_at`                                                                                                                                                                                                              | staff                                            | owner, through `sync_products`                                |
-| `product_prices`       | `product_id`, `branch_id`, `price` (with VAT), `in_stock`                                                                                                                                                                                                                                                                                                              | staff                                            | owner, through `sync_products`                                |
-| `product_visibility`   | `product_id`, `branch_id`, `hidden`, `reason`, `updated_by`, `updated_at`                                                                                                                                                                                                                                                                                              | anon (product_id, branch_id, hidden only), staff | owner all; manager own branch                                 |
-| `price_reviews`        | `product_id`, `kind` (price, carton_count), `decision` (pending, approved, hidden, fixed), `fixed_name`, `carton_answer` (onePiece, wholePack), `note`, `reviewed_by`, `reviewed_at`                                                                                                                                                                                   | anon (decided rows: decision, fixed_name), staff | owner (managers read only: prices are store-wide)             |
-| `offers`               | `id`, `title_ar/en`, `details_ar/en`, `image`, `starts_on`, `ends_on`, `branch_ids` (null = all), `active`, `created_by`, `updated_at`                                                                                                                                                                                                                                 | anon (active and within dates), staff            | owner all; manager only offers for their branch alone         |
-| `offer_products`       | `offer_id`, `product_id`, `position`                                                                                                                                                                                                                                                                                                                                   | as offers                                        | as offers                                                     |
-| `featured_products`    | `branch_id`, `product_id`, `position`                                                                                                                                                                                                                                                                                                                                  | anon, staff                                      | owner all; manager own branch                                 |
-| `orders`               | `id` (uuid), `number` (short, see below), `branch_id`, `mode` (delivery, pickup), `status`, `cancel_reason`, `customer_name`, `customer_phone`, `district`, `preferred_time`, `notes`, `extra_items`, `payment` (cash, card), `change_note` (null = exact), `location_url`, `distance_km`, `subtotal`, `delivery_fee`, `total`, `language`, `created_at`, `updated_at` | owner all; manager own branch. **Never anon.**   | only `place_order` (insert) and `set_order_status` (status)   |
-| `order_items`          | `order_id`, `product_id`, `name` (copy at order time), `unit`, `quantity`, `unit_price`, `pickup_only`                                                                                                                                                                                                                                                                 | as orders                                        | only `place_order`                                            |
-| `order_status_history` | `order_id`, `from_status`, `to_status`, `reason`, `changed_by`, `changed_at`                                                                                                                                                                                                                                                                                           | as orders                                        | only `set_order_status`                                       |
-| `order_rate`           | `phone`, `created_at`                                                                                                                                                                                                                                                                                                                                                  | nobody (only functions)                          | only `place_order`                                            |
+- **`branches`**: `id`, `order_code` (MH, K14, HD, HZ), names and districts, `active`, `delivers`, `delivery_off_message_ar/en`, `hours`, `opening_hours`, `zones` (maxKm, fee, times), `minimum_order`, `free_from`, `updated_at/by`. Everyone reads; changed through `save_branch_settings` (Stage C). Seeded from `store.json`.
+- **`staff`**: `user_id`, `role` (owner, manager), `branch_id` (managers only), `display_name`, `active`. Each user reads their own row, owners all.
+- **Product source** (replaced by each sync, staff read, only the sync writes): `product_sync_runs` (source, version, data_hash, product_count, status, times), `product_import_rows` (the upload in progress, no access but the sync), `products` (`pos_code`, name, category, unit, pickup_only, source, source_version, sync_id), `product_prices` (`pos_code`, `branch_id`, price with VAT, in_stock, source, source_version).
+- **Overrides** (keyed by `pos_code`, kept across syncs): `hidden_products` (per branch), `featured_products` (per branch, with position), `offers` (titles and details ar/en, image, `starts_on`, `ends_on`, `branch_ids` or all, `active`) with `offer_items` (`pos_code`, position), `product_reviews` (`kind`: price, carton_count, name; `decision`: pending, approved, hidden, fixed; `fixed_name`, `carton_answer`, note, who and when). View `orphan_overrides`.
+- **Orders** (staff of the branch read, nobody writes directly): `orders` (number, branch, mode, status, cancel reason, customer name and phone `9665XXXXXXXX`, district, time, notes, unlisted items, payment, change note, location link, distance, subtotal, delivery fee, total, language, product source and version, times), `order_items` (pos_code, name and unit copied at order time, quantity, unit price, line total, pickup_only), `order_status_history` (from, to, reason, `changed_by`, `changed_at`).
 
-**Order number:** the branch's short code and a running number, like `MH-1024` (MH Al Mahamid, K14 Kilo 14, HD Al Hamdaniyah, HZ Al Harazat). Easy to say on the phone. It appears in the WhatsApp message and on the confirmation screen.
+**Offers and prices:** no special offer prices in version 1. An offer lists products, and those can be the POS's own offer items (names with عرض or "+"), which already carry their offer price from the POS, so totals always match the till.
 
-**Order data is deleted after 12 months:** a daily `pg_cron` job deletes orders older than 12 months (items and history go with them, `on delete cascade`). The same rule goes on the privacy page (Stage F, marked as a draft for the family).
+**Order number:** the branch's code and a running number, like `MH-1024`. It appears in the WhatsApp message and on the confirmation screen.
+
+**Order data is deleted after 12 months:** a nightly `pg_cron` job runs `delete_old_orders()` (items and history go with the order). The privacy page will say so (Stage F, marked as a draft for the family).
 
 ## Functions
 
-| Function                                          | Called by | Does                                                                                                                                                                                                       |
-| ------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `place_order(order jsonb)`                        | anon      | validates, saves, returns `{ number }`. See below.                                                                                                                                                         |
-| `get_public_settings()`                           | anon      | one call that returns the branches' settings, active offers with their products, featured products per branch, hidden products per branch, and review decisions. One request on page load instead of five. |
-| `set_order_status(order_id, status, reason)`      | staff     | checks the user may see the order's branch and that the step is allowed, updates the order, writes the history row (who and when).                                                                         |
-| `save_branch_settings(branch_id, settings jsonb)` | staff     | checks the branch, checks the values (fees ≥ 0, zones in order, minimum ≤ free-from), saves, stamps who and when.                                                                                          |
-| `sync_products(products jsonb)`                   | owner     | upserts `products` and `product_prices` from the site's own product files (a button in the panel that reads `public/data/`). This is the place the DataSpace ERP sync replaces later.                      |
-| `delete_old_orders()`                             | pg_cron   | the 12-month cleanup.                                                                                                                                                                                      |
+`supabase/migrations/20261205120100_functions.sql`. PostgreSQL lets everyone run a new function, so the file sets every right by hand.
+
+| Function                                     | Called by    | Does                                                                                                                                                              |
+| -------------------------------------------- | ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `place_order(order jsonb)`                   | anon         | validates, saves, returns `{ number, subtotal, deliveryFee, total }`. See below.                                                                                  |
+| `get_public_settings()`                      | anon         | one call: branch settings, running offers with their items, featured and hidden products per branch, review decisions, and which product data the database holds. |
+| `set_order_status(id, status, reason)`       | staff        | checks the branch and the step, updates, writes the history row (who and when).                                                                                   |
+| `start_product_sync` / `finish_product_sync` | service role | the two ends of `npm run sync-products`.                                                                                                                          |
+| `delete_old_orders()`                        | pg_cron      | the 12-month cleanup.                                                                                                                                             |
+| `save_branch_settings(branch, settings)`     | staff        | Stage C.                                                                                                                                                          |
 
 ### `place_order` checks
 
-1. Honeypot: the hidden `website` field must be empty (bots fill it). If not, the call is refused with the same generic error as other failures.
-2. Branch exists and is active. Delivery only from a branch with `delivers = true`.
-3. Phone: a Saudi mobile, stored as `9665XXXXXXXX` (accepts `05…`, `5…`, `+9665…`, `009665…`, Arabic digits).
-4. Name 1 to 60 characters; district, time and notes have length limits.
-5. 1 to 100 lines; every product exists, is sold by that branch (`in_stock` and a price), and is not hidden there. Quantity: whole number 1 to 99 (or 0.25 to 50 for products sold by the kilo).
+1. Honeypot: the hidden `website` field must be empty. If not: `order_refused`.
+2. Phone: a Saudi mobile, stored as `9665XXXXXXXX` (accepts `05…`, `5…`, `+9665…`, `009665…`, Arabic digits). Name 1 to 60 characters; district, time, notes and unlisted items have length limits.
+3. Branch exists and is active; delivery only from a branch with `delivers`.
+4. Spam: at most 3 orders per phone in 10 minutes and 10 a day, and 60 per branch in 10 minutes.
+5. 1 to 100 lines (or only unlisted items); each product is sold by that branch (in stock with a price), not hidden there or by a review; quantity a whole number from 1 to 99; no product twice.
 6. No pickup-only product in a delivery order.
-7. Payment is cash or card; the change note is one of 50, 100, 200, 500 and larger than the total, or "exact".
-8. Delivery: subtotal at least the branch's minimum; the fee from the branch's zones (free from `free_from`).
-9. Rate limit: at most 3 orders per phone in 10 minutes and 10 per day, and at most 60 orders per branch in 10 minutes (a flood stops there, real traffic never gets near).
-10. Prices and the total are computed in the database from `product_prices`, not taken from the browser. The browser's total is only shown to the customer.
+7. Delivery: subtotal at least the branch's minimum; the fee from the branch's zones and distance (free from `free_from`; unknown without a location; refused when too far).
+8. Payment cash or card; change from 50, 100, 200 or 500, larger than the most the order can cost.
+9. Prices and totals come from `product_prices`, never from the browser.
 
-The same rules (except the database lookups) are in `src/lib/orderValidation.js`, with unit tests, so the site can show a clear message before sending.
+The site's version of these checks is `src/lib/orderValidation.js` (unit tests, and a test that its list of error codes is exactly the one in the SQL). `supabase/tests/database-check.mjs` runs all migrations in PGlite and tries 71 cases (RLS for visitors, managers and owners, every refusal, the sync, the cleanup).
 
 ## Order status flow
 
@@ -80,67 +94,41 @@ new → preparing → out_for_delivery (delivery) → delivered
 any step before the last → cancelled (reason required)
 ```
 
-The allowed steps are one table in SQL (checked by `set_order_status`) and the same table in `src/lib/orderStatus.js` (with tests) for the panel's buttons. Colours on the panel always come with an icon and a word (CLAUDE.md: colour never carries meaning alone).
+The same rules are in SQL (`order_step_allowed`) and in `src/lib/orderStatus.js` for the panel's buttons. Colours on the panel always come with an icon and a word.
 
 ## The backend module (`src/lib/backend/`)
 
-- `config.js`: reads `import.meta.env.VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`; `isBackendConfigured()`.
-- `public.js` (the shop): `placeOrder(order)` and `getPublicSettings()`, with plain `fetch` to `/rest/v1/rpc/…` and a timeout. **The shop does not load the Supabase library**, so the shop's bundle stays small.
-- `admin.js` (the panel only): sign in and out, current user and role, orders (list, filter, live updates, set status), branch settings, offers, featured, visibility, reviews, staff, product sync. Uses `@supabase/supabase-js` (needs Ahmed's OK: it is a new dependency, and Realtime is hard to do by hand).
-- `mock.js`: the same functions in memory, chosen when the site is built with `VITE_BACKEND=mock`. The Playwright tests use it, because there is no Docker here for `supabase start`.
-- Pure helpers with unit tests: `orderValidation.js`, `orderStatus.js`, `orderNumber.js` (format and parse), `publicSettings.js` (merges the runtime settings over the static `store.json`, `offers.json` and featured list; a missing or broken answer leaves the static values).
+- `config.js`: the URL and publishable key from `import.meta.env`; `isBackendConfigured()`.
+- `rest.js` (the shop): `placeOrder(order)` → `saved` (with the number), `refused` (with the code) or `offline`; `getPublicSettings()` → the settings or null. Plain `fetch`, with time limits.
+- `mock.js`: the same in memory, for the Playwright build (`.env.e2e` sets `VITE_BACKEND=mock`); a test can make it answer `offline` or refuse with a code through localStorage.
+- `index.js`: the only import for pages and components.
+- `admin.js` (Stage B, panel only): sign in and out, orders and live updates, status, settings, offers, featured, visibility, reviews, staff. Uses `@supabase/supabase-js`.
 
 ## How the public site changes
 
-- **Order form:** a required phone field (the database needs it; WhatsApp does not tell us the number), and a hidden honeypot field.
-- **Send order:** the site calls `place_order` (up to 6 seconds), then opens WhatsApp with the order number in the message, then shows a confirmation screen with the number. If Supabase is down or not configured, the WhatsApp message still goes out without a number (no sale is lost). If `place_order` refuses the order (for example an item the branch no longer sells), the customer sees why and can fix it. WhatsApp is opened in a way the browser does not block after the wait (a window opened at the tap, then sent to the link).
-- **Runtime settings:** on load the site calls `get_public_settings()` once, without blocking the page, and applies it: branch delivery on or off with its message, hours, fees, minimum and free-delivery, offers, featured products per branch, hidden products per branch, and review decisions. Until it answers, or when it fails, the current static values are used. `index.html` gets a `preconnect` to the Supabase URL.
-- **Price-check products:** today they are left out of the build. They will be built with a `review` flag and hidden by the site unless the database says "approved" or "fixed" (with the fixed name). Without the database they stay hidden, as now.
+- **Order form (Stage B):** a required phone field and a hidden honeypot field.
+- **Send order (Stage B):** save with `place_order` (up to 6 seconds), then open WhatsApp with the order number in the message, then show the number on a confirmation screen. If the database does not answer, WhatsApp still goes out without a number. If it refuses, the customer sees why. WhatsApp is opened so the browser does not block it after the wait.
+- **Runtime settings (Stages C to E):** `get_public_settings()` once on load, without blocking the page; the static files until it answers or when it fails. `index.html` gets a `preconnect` to Supabase.
+- **Price-check products (Stage E):** built with a review flag and hidden unless the database says "approved" or "fixed". Without the database they stay hidden, as now.
 
 ## Panel screens (`admin.html`)
 
-Arabic first, RTL, English toggle (texts in `src/i18n/` under `admin`), works on a phone. The site's colours and font, calmer: white surfaces, green header, red only for the main action and new orders; tables on desktop, cards on phones.
+Arabic first, RTL, English toggle, works on a phone. The site's colours and font, calmer: white surfaces, green header, red only for the main action and new orders; tables on desktop, cards on phones.
 
-1. **Login:** email and password. "Forgot password" sends a reset link.
-2. **Orders (home):** live list, new orders appear without refresh, with a short sound (Web Audio, no file; switchable) and a badge with the count of new orders (also in the tab title). Filters: branch (owners only), status, date range. Each order opens its details: items, total, customer, phone (tap to call or WhatsApp), delivery or pickup, location link, notes, payment and change, history. Buttons for the next allowed step; cancel asks for a reason.
-3. **Branch settings:** delivery on or off, the message shown when off (ar/en), hours, delivery zones and fees, minimum order, free-delivery threshold. Managers see only their branch.
-4. **Offers:** list, create, edit: titles and details (ar/en), start and end dates, branches, picture path, products (search and pick). **Featured:** per branch, search and order; pickup-only products cannot be picked.
-5. **Products:** search; per branch "shown" or "hidden". **Price review:** the queue from `price-check.md` (carton counts and price checks), each with approve, hide, or fix (name, or the carton answer). Owners can download the decisions as JSON for `data/checked-*.json`, so the next `npm run products` keeps them.
-6. **Users (owners only):** list, invite a manager (email, name, branch), change the branch, disable or enable. Inviting and disabling need the service role, so they run in the `invite-staff` and `set-staff-active` Edge Functions, which check that the caller is an owner. The key is a Supabase secret, never in the repo.
-
-## Later: DataSpace ERP sync (not built now)
-
-`products` and `product_prices` are the place the ERP fills. The plan for then: a scheduled Edge Function `sync-dataspace` that calls the ERP API with a key stored as a Supabase secret, maps the items to `products` / `product_prices` (with `source = 'dataspace'`), and records each run in a `sync_runs` table. The site would then read prices from the database instead of `public/data/`. Nothing of this is built now; `sync_products` (Stage E) has the same shape, so the move is small.
+1. **Login:** email and password; "forgot password" sends a reset link.
+2. **Orders (home):** live list (new orders appear without refresh, with a short sound and a badge, also in the tab title). Filters: branch (owners), status, dates. Details: items, totals, customer, phone (call or WhatsApp), delivery or pickup, location link, notes, payment and change, history. Buttons for the next allowed step; cancel asks for a reason.
+3. **Branch settings:** delivery on or off, the message when off (ar/en), hours, zones and fees, minimum order, free-delivery threshold.
+4. **Offers:** create and edit (titles and details ar/en, dates, branches, picture, products, including the POS's own offer items). **Featured:** per branch, search and order; no pickup-only products.
+5. **Products:** search; per branch shown or hidden. **Price review:** a simple queue from `price-check.md`: approve, hide, or fix the name or carton answer. Codes no longer in the data (`orphan_overrides`) are listed for review.
+6. **Users (owners only):** invite a manager (email, name, branch), change the branch, disable or enable. Inviting and disabling run in the `invite-staff` and `set-staff-active` Edge Functions, which check that the caller is an owner.
 
 ## Stages
 
 Each stage: lint, format:check, build, `npm test`, `npm run check` green, then commit and push, and a 5-line report. Anything needed from Ahmed goes into `NEEDS_FROM_AHMED.md`.
 
-- **A. Database and backend module:** migrations (tables, RLS, helpers, `place_order`, `set_order_status`, `get_public_settings`, cleanup job), seed of the 4 branches from `store.json`, `supabase/config.toml` (sign-up off), `.env.local`, GitHub Actions variables, `src/lib/backend/` (public, mock, config), `orderValidation.js`, `orderStatus.js`, `orderNumber.js` with unit tests. Playwright builds into its own folder with the mock backend, and the deploy job builds the real site separately.
-- **B. Orders:** phone and honeypot fields, save then WhatsApp with the number, confirmation screen; `admin.html` with login and the live orders screen (list, filters, details, status, sound, badge). Playwright tests for both against the mock.
+- **A. Database and backend module (done):** the product source split, migrations (tables, RLS, helpers, `place_order`, `set_order_status`, `get_public_settings`, the sync functions, the cleanup job, the branch seed), `npm run sync-products` with the build check and the deploy check, `src/lib/backend/` (config, rest, mock), `orderValidation.js`, `orderStatus.js`, `orderNumber.js` with unit tests, the PGlite database check, `.env.local`, the e2e build in `dist-e2e/` with the mock backend, and the real build in the deploy job.
+- **B. Orders:** phone and honeypot fields, save then WhatsApp with the number, confirmation screen; `admin.html` with login and the live orders screen. Playwright tests for both against the mock.
 - **C. Branch settings:** the screen, `save_branch_settings`, the site reads them at runtime with the static fallback.
 - **D. Offers and featured:** the screens, the site reads them at runtime with the static fallback.
-- **E. Products:** `sync_products` and its button, hide and show per branch, the price review queue, review-flagged products in the build, runtime hiding and decisions.
-- **F. Users, privacy, docs:** the users screen and the two Edge Functions, the privacy page (order data: what, why, who, 12 months; marked as a draft), `docs/admin-setup.md` (every command for Ahmed) and `docs/database-export.md` (pg_dump and the move).
-
-## Commands for Ahmed (also in docs/admin-setup.md)
-
-Run in the project folder; the Supabase CLI runs with `npx`, so nothing is installed.
-
-```
-npx supabase login
-npx supabase link --project-ref umvrwruvwmznbfwejjws   (asks for the database password)
-npx supabase db push                                    (applies supabase/migrations)
-npx supabase config push                                (sign-up off, redirect URLs)
-npx supabase functions deploy invite-staff              (Stage F)
-npx supabase functions deploy set-staff-active          (Stage F)
-```
-
-**First owner:** in the Supabase dashboard, Authentication → Users → Add user (your email, a password, "Auto confirm"), then SQL Editor:
-
-```sql
-insert into staff (user_id, role, display_name)
-select id, 'owner', 'Ahmed' from auth.users where email = 'YOUR-EMAIL';
-```
-
-The email is typed only in the dashboard, so it never goes into the public repository.
+- **E. Products:** hide and show per branch, the simple price review queue, review-flagged products in the build, runtime hiding and decisions, orphan overrides.
+- **F. Users, privacy, docs:** the users screen and the two Edge Functions, the privacy page (order data: what, why, who, 12 months; marked as a draft), `docs/database-export.md` (pg_dump and the move).

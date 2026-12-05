@@ -5,7 +5,7 @@ import { expect, test } from './test.js'
 
 // Checks of the product files the site loads (public/data/, made by `npm run products` from the
 // branch files in data-source/branches/). They read files only and open no page. The prices
-// themselves are checked against the branch files in scripts/lib/productFiles.test.js.
+// themselves are checked against the branch files in scripts/sources/stock-report/productFiles.test.js.
 
 function readJson(path) {
   return JSON.parse(readFileSync(new URL(`../${path}`, import.meta.url)))

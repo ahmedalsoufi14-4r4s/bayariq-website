@@ -3,7 +3,7 @@ import { openSite, rawCategoryProducts, texts } from './helpers.js'
 import { expect, test } from './test.js'
 
 // The POS puts the carton count before the size ("بيبسي علب 24 * 320 مل" for one can at 2.50).
-// The site drops it from single pieces (scripts/lib/cartonCounts.js).
+// The site drops it from single pieces (scripts/sources/stock-report/cartonCounts.js).
 const pepsi = rawCategoryProducts('beverages').find(
   ({ id }) => id === '1040157',
 )

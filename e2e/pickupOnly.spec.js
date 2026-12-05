@@ -10,7 +10,7 @@ import {
 } from './helpers.js'
 import { expect, test } from './test.js'
 
-// Cartons and packs are pickup only: the branches do not deliver them (scripts/lib/pickupOnly.js).
+// Cartons and packs are pickup only: the branches do not deliver them (scripts/sources/stock-report/pickupOnly.js).
 // An Indomie carton of 40 packs, and a featured product that is delivered.
 const carton = categoryProducts('canned').find(({ id }) => id === '1080021')
 const single = products.find((product) => !product.pickupOnly)

@@ -39,8 +39,26 @@ jobs:
       - name: Install Chromium for the browser checks
         run: npx playwright install --with-deps chromium
 
-      # npm run check builds the site into dist/ and then tests that build.
+      # npm run check builds a test copy of the site into dist-e2e/ (with the in-memory backend)
+      # and tests it.
       - run: npm run check
+
+      # The database must hold the same products and prices as the site (npm run sync-products).
+      # It reads with the public key; a database that is not set up yet only gives a warning.
+      - name: Compare the products with the database
+        run: npm run sync-products -- --check
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
+
+      # The real site, with the Supabase URL and publishable key from the repository's Actions
+      # variables (Settings > Secrets and variables > Actions > Variables). Both are public by
+      # design; no secret key is ever used here.
+      - name: Build the site
+        run: npm run build
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL }}
+          VITE_SUPABASE_ANON_KEY: ${{ vars.VITE_SUPABASE_ANON_KEY }}
 
       - uses: actions/configure-pages@v6
 

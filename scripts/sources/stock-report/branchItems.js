@@ -1,6 +1,6 @@
 // Pure helpers that turn the branch item files (data-source/branches/) into the products of the
 // site. scripts/build-products.js uses them, and branchItems.test.js tests them.
-import { normalizeText } from '../../src/lib/productSearch.js'
+import { normalizeText } from '../../../src/lib/productSearch.js'
 
 // Each branch file, with the id the branch has in src/data/store.json.
 export const BRANCH_FILES = {
@@ -70,7 +70,7 @@ export function matchesWebsiteName(posName, websiteName) {
 // The name the site shows. The POS adds the carton count to many names ("حليب نيدو بودرة 6 * 1800
 // جم" for one 1800 g tin), so the website name of 22 Nov is used when it is the same product
 // with only the carton count missing. Otherwise the POS name, cleaned (the build then decides
-// about a leading count with scripts/lib/cartonCounts.js).
+// about a leading count with scripts/sources/stock-report/cartonCounts.js).
 export function displayName(posName, websiteName) {
   return matchesWebsiteName(posName, websiteName)
     ? cleanName(websiteName)

@@ -1,0 +1,69 @@
+# Control panel: setup (for Ahmed)
+
+Every step that needs your Supabase login, the database password or the secret key. Run the commands in VS Code's terminal, in the project folder. The Supabase CLI runs with `npx`, so nothing is installed. Never paste a key or password into a chat, an issue or a file other than `.env.secret`.
+
+The plan behind all this is `docs/admin-plan.md`.
+
+## 1. Turn off public sign-up (dashboard, once)
+
+Supabase dashboard → your project → **Authentication** → **Sign In / Providers** → turn off **Allow new users to sign up** → Save. Logins are by invitation only.
+
+## 2. Create the database (terminal, once, and again after each new migration)
+
+```
+npx supabase login
+npx supabase link --project-ref umvrwruvwmznbfwejjws
+npx supabase db push
+```
+
+- `login` opens the browser to sign in to Supabase.
+- `link` asks for the **database password** (the one you chose when you created the project; Project Settings → Database can reset it). Type it in the terminal only.
+- `db push` lists the migrations in `supabase/migrations/` and asks before applying them. Answer `Y`.
+
+## 3. Upload the products (terminal, after each `npm run products`)
+
+1. Supabase dashboard → **Project Settings** → **API Keys** → **Secret keys**. Copy the key that starts with `sb_secret_` (create one with **Add new secret key** if there is none).
+2. Open the file `.env.secret` in the project folder (it is already there and git-ignored). Paste the key right after `SUPABASE_SECRET_KEY=`, with no spaces or quotes, and save:
+   ```
+   SUPABASE_SECRET_KEY=sb_secret_...
+   ```
+3. Run:
+   ```
+   npm run sync-products
+   ```
+   It uploads about 19 000 products in batches and writes `data/product-sync.json`. Commit that file (or tell Claude to). The build stops whenever `public/data/` and that file differ, so run this after every `npm run products`.
+
+The script never prints the key. To check without uploading (only the public key is needed): `npm run sync-products -- --check`.
+
+## 4. Make yourself the first owner (dashboard, once)
+
+1. **Authentication** → **Users** → **Add user** → **Create new user**: your email, a strong password, tick **Auto Confirm User**.
+2. **SQL Editor** → New query, with your email in place of `YOUR-EMAIL`, then **Run**:
+   ```sql
+   insert into public.staff (user_id, role, display_name)
+   select id, 'owner', 'Ahmed' from auth.users where email = 'YOUR-EMAIL';
+   ```
+
+Your email is typed only in the dashboard, so it never goes into the public repository.
+
+## 5. Give the live site the Supabase address (GitHub, once)
+
+GitHub → the `bayariq-website` repository → **Settings** → **Secrets and variables** → **Actions** → tab **Variables** → **New repository variable**, twice:
+
+| Name                     | Value                                            |
+| ------------------------ | ------------------------------------------------ |
+| `VITE_SUPABASE_URL`      | `https://umvrwruvwmznbfwejjws.supabase.co`       |
+| `VITE_SUPABASE_ANON_KEY` | `sb_publishable_yr9fGuV7ixYYcigqnuN0VA_NgKuHlJ1` |
+
+Both are public by design (Row Level Security decides what that key may do), which is why they are variables, not secrets.
+
+Optional: to run the upload from GitHub instead of your computer (Actions tab → **Sync products to Supabase** → Run workflow), add the secret key under the **Secrets** tab as `SUPABASE_SECRET_KEY`.
+
+## Check the database without Supabase (optional)
+
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 71 cases: what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+
+```
+npm install --no-save @electric-sql/pglite
+node supabase/tests/database-check.mjs
+```

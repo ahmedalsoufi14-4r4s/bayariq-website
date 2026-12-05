@@ -1,6 +1,6 @@
 // Price checks on the products of the branch files. They find prices that are probably wrong,
 // so the build can hide those products until the family has checked them, and list them in
-// price-check.md. Pure functions: scripts/lib/priceChecks.test.js tests them. (The carton counts
+// price-check.md. Pure functions: scripts/sources/stock-report/priceChecks.test.js tests them. (The carton counts
 // in names are handled by cartonCounts.js.)
 // A product here is { id, name, category, prices: { 'kilo-14': 16.5, ... } }.
 import { nameKey } from './branchItems.js'

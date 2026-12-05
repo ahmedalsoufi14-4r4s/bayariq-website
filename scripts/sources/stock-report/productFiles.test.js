@@ -8,7 +8,7 @@ import { hasCartonWord, isPickupOnly } from './pickupOnly.js'
 
 function readJson(path) {
   return JSON.parse(
-    readFileSync(new URL(`../../${path}`, import.meta.url), 'utf8'),
+    readFileSync(new URL(`../../../${path}`, import.meta.url), 'utf8'),
   )
 }
 

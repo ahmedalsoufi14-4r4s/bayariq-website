@@ -1,9 +1,11 @@
+import { existsSync, readFileSync } from 'node:fs'
 import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import allBranchesStore from './src/data/store.json' with { type: 'json' }
 import { withActiveBranches } from './src/lib/branches.js'
 import { buildStoreJsonLd } from './src/lib/structuredData.js'
+import { hashProducts, readSiteProducts } from './scripts/lib/productData.js'
 
 const store = withActiveBranches(allBranchesStore)
 
@@ -46,6 +48,37 @@ function storeStructuredData() {
   }
 }
 
+// A tiny Vite plugin: stops the build when the product files in public/data/ are not the data the
+// database holds, so the site never shows other products or prices than place_order charges.
+// data/product-sync.json is written by `npm run sync-products` after each upload. Before the
+// first upload there is nothing to compare with, so the build only warns.
+function productDataMatchesDatabase() {
+  const readJson = (path) =>
+    JSON.parse(readFileSync(new URL(path, import.meta.url), 'utf8'))
+  return {
+    name: 'product-data-matches-database',
+    apply: 'build',
+    buildStart() {
+      const dataHash = hashProducts(readSiteProducts(readJson))
+      if (readJson('public/data/catalog.json').dataHash !== dataHash) {
+        this.error('public/data/ was changed by hand: run npm run products.')
+      }
+      if (!existsSync(new URL('data/product-sync.json', import.meta.url))) {
+        this.warn(
+          'The products were never uploaded: run npm run sync-products.',
+        )
+        return
+      }
+      const synced = readJson('data/product-sync.json')
+      if (synced.dataHash !== dataHash) {
+        this.error(
+          `The database holds products ${synced.version}, public/data/ is newer: run npm run sync-products and commit data/product-sync.json.`,
+        )
+      }
+    },
+  }
+}
+
 // https://vite.dev/config/
 export default defineConfig({
   // GitHub Pages serves the site from /<repo-name>/, so every asset path needs this prefix.
@@ -55,6 +88,7 @@ export default defineConfig({
     tailwindcss(),
     hideInactiveBranches(),
     storeStructuredData(),
+    productDataMatchesDatabase(),
   ],
   build: {
     // The site has two pages: the shop and the photo credits. Each has its own HTML file.
