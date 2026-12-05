@@ -291,7 +291,12 @@ test.describe('without a branch chosen', () => {
   }) => {
     await fillCart(page, [{ product: first, quantity: 1 }])
     await page.goto('./#/cart')
+    // The first-visit dialog opens a moment after the page; close it once it is really there
+    // (an Escape pressed before it opens would leave it covering the form on a slow machine).
+    const chooser = page.getByRole('dialog', { name: t.chooser.title })
+    await expect(chooser).toBeVisible()
     await page.keyboard.press('Escape')
+    await expect(chooser).toBeHidden()
     const form = orderForm(page)
     await expect(form.getByText(t.order.noBranch)).toBeVisible()
     await expect(
