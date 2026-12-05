@@ -61,7 +61,9 @@
     "invalid_image": "The offer’s picture could not be used. Choose another picture or remove it, then save again.",
     "image_too_big": "The picture is too big. Choose a smaller one.",
     "image_unreadable": "This picture could not be opened. Choose another (JPG, PNG or WebP).",
-    "image_not_a_picture": "This file is not a picture. Choose a picture from your phone."
+    "image_not_a_picture": "This file is not a picture. Choose a picture from your phone.",
+    "invalid_review": "The answer is not complete. Choose an answer with the buttons and try again.",
+    "invalid_review_name": "Write the product’s new name (up to 200 characters)."
   },
   "orders": {
     "title": "Orders",
@@ -161,7 +163,9 @@
     "orders": "Orders",
     "offers": "Offers",
     "featured": "Featured",
-    "settings": "Branch"
+    "settings": "Branch",
+    "products": "Products",
+    "waiting": "{count} waiting for review"
   },
   "settings": {
     "title": "Branch settings",
@@ -410,5 +414,94 @@
     "noTitle": "Offer name",
     "noProducts": "The offer has no products, so there is no button to see products.",
     "andMore": "And more products: {count}"
+  },
+  "products": {
+    "title": "Products",
+    "intro": "Hide a product from the website or show it again. Customers see the change within moments, and it stays even after the product list is updated.",
+    "tabsLabel": "What do you want to do?",
+    "tabs": {
+      "search": "Search",
+      "hidden": "Hidden ({count})",
+      "review": "Price review ({count})"
+    },
+    "loading": "Loading the products…",
+    "loadFailed": "Could not load the products. Check your internet and press “Try again”.",
+    "retry": "Try again",
+    "search": {
+      "label": "Search for a product",
+      "placeholder": "Type the product’s name or number",
+      "typeToSearch": "Type at least two letters and matching products will appear.",
+      "none": "No product with this name is sold in your branch. Try a shorter word.",
+      "noneOwner": "No product with this name. Try a shorter word.",
+      "more": "Showing the first {shown} of {count} products. Type more to narrow it down.",
+      "results": "Search results"
+    },
+    "row": {
+      "pickupOnly": "Pickup only",
+      "branchPrice": "{branch}: {price}",
+      "ownBranch": "In your branch: {price}"
+    },
+    "switch": {
+      "shown": "Shown",
+      "hidden": "Hidden",
+      "label": "{name} in {branch}: {state}. Press to change.",
+      "ownLabel": "{name} in your branch: {state}. Press to change."
+    },
+    "done": {
+      "hidden": "“{name}” is hidden in {branch}. Customers will not see it there.",
+      "shown": "“{name}” is shown again in {branch}. Customers see it once more."
+    },
+    "undo": "Undo",
+    "hiddenList": {
+      "title": "Hidden products",
+      "emptyTitle": "No hidden products",
+      "empty": "Every product is shown to customers. To hide one, go to “Search” and look for it.",
+      "branchLine": "Hidden in {branch}",
+      "show": "Show",
+      "showLabel": "Show “{name}” in {branch}",
+      "gone": "A product that is no longer in the store data (number {code})"
+    },
+    "review": {
+      "title": "Price review",
+      "intro": "Some prices and names from the till report look odd. Answer each question and the website will show what you decide. Odd prices stay hidden from customers until you answer.",
+      "important": "Important questions ({count})",
+      "optional": "Can wait ({count})",
+      "emptyTitle": "No questions waiting",
+      "empty": "Well done! You have answered every price question.",
+      "listLabel": "Price questions",
+      "question": {
+        "price": "Strange price, is it right?",
+        "cartonCount": "Is the price for one piece or for the whole carton?"
+      },
+      "reason": {
+        "sameName": "Another product has the same name at a very different price.",
+        "branchGap": "Its price differs a lot from branch to branch.",
+        "veryHigh": "Its price is far higher than similar products."
+      },
+      "cartonHint": "Its name shows a count. If you choose “One piece” the name becomes: “{name}”.",
+      "priceHint": "Customers cannot see it now. If the price is right, press “Correct” and it appears.",
+      "prices": "Prices: {prices}",
+      "answers": {
+        "correct": "Correct",
+        "hide": "Hide",
+        "rename": "Fix the name",
+        "onePiece": "One piece",
+        "wholePack": "Whole carton"
+      },
+      "answerLabel": "{answer}: {name}",
+      "nameLabel": "New name",
+      "nameHint": "Write the name as you want customers to see it. The price is right and the product will appear with this name.",
+      "nameSave": "Save the name",
+      "nameCancel": "Cancel",
+      "saved": {
+        "approved": "The price of “{name}” is approved. Customers see it now.",
+        "hidden": "“{name}” is hidden. Customers will not see it.",
+        "fixed": "New name saved: “{name}”. Customers see it now.",
+        "onePiece": "“{name}” is approved at the price of one piece.",
+        "wholePack": "“{name}” is approved at the price of the whole carton."
+      },
+      "undone": "Undone. The question is back in the list.",
+      "showMore": "Show {count} more"
+    }
   }
 }

@@ -7,6 +7,8 @@ import { getDeliveryRules } from '../lib/storeSettings.js'
 
 export const SettingsContext = createContext(null)
 
+const NO_PRODUCT_SETTINGS = { hidden: {}, reviews: {} }
+
 // The store as the pages use it: store.json with what the panel changed on top of it (see
 // SettingsProvider.jsx and src/lib/storeSettings.js). Outside the provider (a test of one
 // component, say) it is store.json as it is.
@@ -46,6 +48,13 @@ export function useVisibleOffers() {
 // is not in it, and shows the default list (see src/lib/featured.js).
 export function usePublicFeatured() {
   return useContext(SettingsContext)?.featured ?? {}
+}
+
+// What the staff decided about products, { hidden, reviews } (see src/lib/productSettings.js):
+// before the database answers (or without it) nothing is decided, so only the prices that wait
+// for a review are hidden.
+export function useProductSettings() {
+  return useContext(SettingsContext)?.productSettings ?? NO_PRODUCT_SETTINGS
 }
 
 // The delivery rules for the visitor's chosen branch, or the store's general ones when no branch

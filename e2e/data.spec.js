@@ -25,7 +25,11 @@ const rawByCategory = Object.fromEntries(
   ]),
 )
 const allProducts = Object.values(rawByCategory).flat()
-const idsOnSite = new Set(allProducts.map((product) => product.id))
+// A price flagged for the panel's review is in the files but hidden on the site until an owner
+// says it is right.
+const isWaiting = (product) => product.review?.kind === 'price'
+const onSite = allProducts.filter((product) => !isWaiting(product))
+const idsOnSite = new Set(onSite.map((product) => product.id))
 const priceCheck = readText('price-check.md')
 // The ids in a part of price-check.md (its tables start every row with "| id |").
 function idsIn(text) {
@@ -50,7 +54,9 @@ test('the catalog and the category files agree with categories.json, for every b
       ar: categories[index].name_ar,
       en: categories[index].name_en,
     })
-    const list = rawByCategory[category.id]
+    const list = rawByCategory[category.id].filter(
+      (product) => !isWaiting(product),
+    )
     expect(list).toHaveLength(category.count)
     for (const branch of store.branches) {
       expect(
@@ -63,7 +69,9 @@ test('the catalog and the category files agree with categories.json, for every b
 })
 
 test('every product appears once, with a name, a price in at least one branch and a known unit', () => {
-  expect(idsOnSite.size).toBe(allProducts.length)
+  expect(new Set(allProducts.map((product) => product.id)).size).toBe(
+    allProducts.length,
+  )
   const branchIds = new Set(store.branches.map((branch) => branch.id))
   const units = Object.keys(texts.ar.products.units)
   expect(Object.keys(texts.en.products.units)).toEqual(units)
@@ -82,8 +90,8 @@ test('every product appears once, with a name, a price in at least one branch an
 
 test('no single file is big: the 3 MB of products are never loaded at once', () => {
   const files = filesUnder('public/data')
-  // One per category, the catalog and the photo credits.
-  expect(files).toHaveLength(categories.length + 2)
+  // One per category, the catalog, the photo credits and the list of review questions.
+  expect(files).toHaveLength(categories.length + 3)
   for (const file of files) {
     expect(statSync(file).size, file).toBeLessThan(600 * 1024)
   }
@@ -98,6 +106,14 @@ test('the products hidden by hand and the ones the price checks flagged are not 
   const flagged = idsIn(hiddenPart)
   expect(flagged.length).toBeGreaterThan(50)
   expect(flagged.filter((id) => idsOnSite.has(id))).toEqual([])
+  // The ones that are in the files carry the question the panel asks, so they are answered there.
+  const inFiles = allProducts.filter(
+    (product) => flagged.includes(product.id) && !idsOnSite.has(product.id),
+  )
+  expect(inFiles.length).toBeGreaterThan(50)
+  for (const product of inFiles) {
+    expect(product.review?.kind, product.id).toBe('price')
+  }
 })
 
 test('price-check.md starts with the carton counts the family should check, all on the site', () => {
@@ -151,7 +167,7 @@ test('the 18 featured products are on the site, first in their categories, in tw
 })
 
 test('the Attara moves are in the Attara category, without false matches, and listed in attara-moves.md', () => {
-  const attara = rawByCategory.spices
+  const attara = rawByCategory.spices.filter((product) => !isWaiting(product))
   const moved = attara.filter((product) => attaraIds.includes(product.id))
   expect(moved.length).toBeGreaterThan(100)
   for (const product of moved) {

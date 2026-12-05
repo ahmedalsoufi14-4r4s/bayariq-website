@@ -29,12 +29,16 @@ import {
 import { MOCK_ACCOUNTS } from './mockAccounts.js'
 import {
   readMockFeatured,
+  readMockHidden,
   readMockImages,
   readMockOffers,
+  readMockReviews,
   readMockSettings,
   saveMockFeatured,
+  saveMockHidden,
   saveMockImage,
   saveMockOffers,
+  saveMockReviews,
   saveMockSettings,
 } from './mockSettings.js'
 import { OFFER_IMAGE } from '../offerImage.js'
@@ -402,4 +406,60 @@ export async function saveFeatured(branchId, codes) {
   }
   saveMockFeatured(featured)
   return { ok: true }
+}
+
+// ── Products: hidden ones and the price review (Stage E) ───────────────────────────────────
+
+// { hidden: { 'kilo-14': ['code'] }, reviews: { code: { kind, decision, name, carton } } }
+export async function listProductSettings() {
+  return {
+    hidden: readMockHidden() ?? {},
+    reviews: readMockReviews() ?? {},
+  }
+}
+
+// Like the row policies of hidden_products: staff change the products of their own branches.
+export async function setProductHidden(branchId, code, isHidden) {
+  const account = currentAccount()
+  const { role, branchId: ownBranch } = account?.staff ?? {}
+  if (!account || (role !== 'owner' && branchId !== ownBranch)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  const hidden = { ...(readMockHidden() ?? {}) }
+  const others = (hidden[branchId] ?? []).filter((item) => item !== code)
+  const codes = isHidden ? [...others, code] : others
+  if (codes.length === 0) delete hidden[branchId]
+  else hidden[branchId] = codes
+  saveMockHidden(hidden)
+  return { ok: true }
+}
+
+// Like product_reviews: only an owner decides, and "fixed" says what it fixed.
+export async function saveReview({ code, kind, decision, name, carton }) {
+  const account = currentAccount()
+  if (account?.staff.role !== 'owner') return { ok: false, code: 'not_allowed' }
+  if (!['approved', 'hidden', 'fixed'].includes(decision)) {
+    return { ok: false, code: 'invalid_review' }
+  }
+  if (decision === 'fixed' && !name && !carton) {
+    return { ok: false, code: 'invalid_review' }
+  }
+  saveMockReviews({
+    ...(readMockReviews() ?? {}),
+    [code]: { kind, decision, name: name ?? null, carton: carton ?? null },
+  })
+  return { ok: true }
+}
+
+export async function clearReview(code) {
+  const account = currentAccount()
+  if (account?.staff.role !== 'owner') return { ok: false, code: 'not_allowed' }
+  const reviews = { ...(readMockReviews() ?? {}) }
+  delete reviews[code]
+  saveMockReviews(reviews)
+  return { ok: true }
+}
+
+export async function listReviewedCodes() {
+  return Object.keys(readMockReviews() ?? {})
 }

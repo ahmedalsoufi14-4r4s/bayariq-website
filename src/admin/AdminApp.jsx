@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import {
   CartIcon,
+  GridIcon,
   HeartIcon,
   StoreIcon,
   TagIcon,
@@ -10,15 +11,19 @@ import {
   getMyStaff,
   getUser,
   isBackendConfigured,
+  listReviewedCodes,
+  loadReviewIds,
   onAuthChange,
   signOut,
 } from '../lib/backend/admin.js'
+import { fillIn } from '../lib/text.js'
 import AdminHeader from './AdminHeader.jsx'
 import LoginScreen from './LoginScreen.jsx'
 import FeaturedScreen from './FeaturedScreen.jsx'
 import NewPasswordScreen from './NewPasswordScreen.jsx'
 import OffersScreen from './OffersScreen.jsx'
 import OrdersScreen from './OrdersScreen.jsx'
+import ProductsScreen from './ProductsScreen.jsx'
 import SettingsScreen from './SettingsScreen.jsx'
 import { useAdminTitle } from './useAdminTitle.js'
 
@@ -68,6 +73,7 @@ const SCREENS = {
   orders: OrdersScreen,
   offers: OffersScreen,
   featured: FeaturedScreen,
+  products: ProductsScreen,
   settings: SettingsScreen,
 }
 
@@ -76,6 +82,7 @@ const SCREEN_ICONS = {
   orders: CartIcon,
   offers: TagIcon,
   featured: HeartIcon,
+  products: GridIcon,
   settings: StoreIcon,
 }
 
@@ -86,6 +93,24 @@ function Screens({ staff }) {
   const [opened, setOpened] = useState(['orders'])
   // The offer steps are open: a phone's bottom bar is hidden meanwhile (see OffersScreen).
   const [isInFlow, setIsInFlow] = useState(false)
+  // Owners: how many price questions wait for an answer (null until known), on the Products tab.
+  const [waiting, setWaiting] = useState(null)
+
+  useEffect(() => {
+    if (staff.role !== 'owner') return undefined
+    let isCurrent = true
+    Promise.all([loadReviewIds(), listReviewedCodes()])
+      .then(([ids, answered]) => {
+        if (isCurrent && ids && answered) {
+          const done = new Set(answered)
+          setWaiting(ids.filter((id) => !done.has(id)).length)
+        }
+      })
+      .catch(() => {})
+    return () => {
+      isCurrent = false
+    }
+  }, [staff.role])
 
   function show(next) {
     setScreen(next)
@@ -101,7 +126,7 @@ function Screens({ staff }) {
         aria-label={t.admin.nav.label}
         className={`fixed inset-x-0 bottom-0 z-30 h-16 border-t border-line bg-surface md:static md:h-auto md:border-t-0 md:border-b ${isInFlow ? 'max-md:hidden' : ''}`}
       >
-        <div className="mx-auto grid h-full max-w-6xl grid-cols-4 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
+        <div className="mx-auto grid h-full max-w-6xl grid-cols-5 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
           {Object.keys(SCREENS).map((name) => {
             const Icon = SCREEN_ICONS[name]
             const isCurrent = screen === name
@@ -111,17 +136,34 @@ function Screens({ staff }) {
                 type="button"
                 onClick={() => show(name)}
                 aria-current={isCurrent ? 'page' : undefined}
+                aria-describedby={
+                  name === 'products' && waiting > 0 ? 'nav-waiting' : undefined
+                }
                 className={`flex flex-col items-center justify-center gap-0.5 text-sm font-bold transition duration-150 ease-out motion-safe:active:scale-95 md:min-h-11 md:flex-row md:gap-2 md:rounded-full md:px-4 md:text-base ${
                   isCurrent
                     ? 'bg-main-soft text-main-ink md:ring-1 md:ring-main-ink'
                     : 'text-muted hover:bg-main-soft hover:text-ink'
                 }`}
               >
-                <Icon className="size-6" />
+                <span className="relative">
+                  <Icon className="size-6" />
+                  {name === 'products' && waiting > 0 && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1.5 -end-3 flex min-w-5 items-center justify-center rounded-full bg-accent px-1 text-xs font-bold text-on-accent"
+                    >
+                      {waiting}
+                    </span>
+                  )}
+                </span>
                 {t.admin.nav[name]}
               </button>
             )
           })}
+          {/* What the Products tab's counter says, read as its description (the name stays "Products"). */}
+          <span id="nav-waiting" hidden>
+            {fillIn(t.admin.nav.waiting, { count: waiting })}
+          </span>
         </div>
       </nav>
       {/* Room for the phone's bottom bar (none while it is hidden). */}
@@ -130,7 +172,11 @@ function Screens({ staff }) {
           const Screen = SCREENS[name]
           return (
             <div key={name} hidden={screen !== name}>
-              <Screen staff={staff} onFlowChange={setIsInFlow} />
+              <Screen
+                staff={staff}
+                onFlowChange={setIsInFlow}
+                onWaitingChange={setWaiting}
+              />
             </div>
           )
         })}

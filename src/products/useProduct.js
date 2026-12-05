@@ -6,10 +6,13 @@ import { useProducts } from './ProductsContext.js'
 // not sell it). It looks among the products loaded so far, then in the category the address
 // names (#/product/123?category=dairy), and then, for an address without it, in every category
 // one after another until it turns up.
-// status is 'ready', 'loading', 'missing' (no such product) or 'failed' (a file did not load).
+// status is 'ready', 'loading', 'missing' (no such product, or one the staff took off the site) or
+// 'failed' (a file did not load).
 export function useProduct(productId, categoryHint) {
   const { rawProducts: products, isComplete, loadCategory } = useProducts()
   const [failedId, setFailedId] = useState(null)
+  // The product's file has loaded and has it, though the staff may have taken it off the site.
+  const [seenId, setSeenId] = useState(null)
   const [attempt, setAttempt] = useState(0)
   const product = products.find((item) => item.id === productId) ?? null
   const isFound = product !== null
@@ -27,7 +30,11 @@ export function useProduct(productId, categoryHint) {
       try {
         for (const id of ids) {
           const list = await loadCategory(id)
-          if (cancelled || list.some((item) => item.id === productId)) return
+          if (cancelled) return
+          if (list.some((item) => item.id === productId)) {
+            setSeenId(productId)
+            return
+          }
         }
       } catch {
         if (!cancelled) setFailedId(productId)
@@ -42,7 +49,7 @@ export function useProduct(productId, categoryHint) {
   let status = 'loading'
   if (isFound) status = 'ready'
   else if (failedId === productId) status = 'failed'
-  else if (isComplete) status = 'missing'
+  else if (isComplete || seenId === productId) status = 'missing'
 
   return {
     product,

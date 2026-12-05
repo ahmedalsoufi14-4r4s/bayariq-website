@@ -403,3 +403,112 @@ export async function saveFeatured(branchId, codes) {
     code: error.message ? readRefusal(error).code : 'offline',
   }
 }
+
+// ── Products: hidden ones and the price review (Stage E) ───────────────────────────────────
+
+// All the rows of a table, a page at a time (the API gives at most 1000 per request). Null when
+// the database does not answer.
+async function readAllRows(table, columns) {
+  const PAGE = 1000
+  const rows = []
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await db()
+      .from(table)
+      .select(columns)
+      .order('pos_code')
+      .range(from, from + PAGE - 1)
+    if (error) return null
+    rows.push(...data)
+    if (data.length < PAGE) return rows
+  }
+}
+
+// Why a write was refused, as a code the panel has a sentence for.
+function writeRefusal(error) {
+  // 42501: a row policy said no (a manager changing another branch, or a decision of an owner).
+  if (error.code === '42501') return { ok: false, code: 'not_allowed' }
+  if (!error.message || /fetch|network/i.test(error.message)) {
+    return { ok: false, code: 'offline' }
+  }
+  return { ok: false, code: readRefusal(error).code }
+}
+
+// What the staff decided about products, or null when the database does not answer:
+//   hidden:  { 'kilo-14': ['1030757', …] }
+//   reviews: { '1030757': { kind, decision, name, carton } }
+export async function listProductSettings() {
+  const [hiddenRows, reviewRows] = await Promise.all([
+    readAllRows('hidden_products', 'pos_code, branch_id'),
+    readAllRows(
+      'product_reviews',
+      'pos_code, kind, decision, fixed_name, carton_answer',
+    ),
+  ])
+  if (hiddenRows === null || reviewRows === null) return null
+  const hidden = {}
+  for (const row of hiddenRows)
+    (hidden[row.branch_id] ??= []).push(row.pos_code)
+  const reviews = {}
+  for (const row of reviewRows) {
+    reviews[row.pos_code] = {
+      kind: row.kind,
+      decision: row.decision,
+      name: row.fixed_name,
+      carton: row.carton_answer,
+    }
+  }
+  return { hidden, reviews }
+}
+
+// Hides a product in a branch, or shows it again. The row policies let a manager change only their
+// own branch. Hiding twice is not an error.
+export async function setProductHidden(branchId, code, isHidden) {
+  if (isHidden) {
+    const { error } = await db()
+      .from('hidden_products')
+      .insert({ pos_code: code, branch_id: branchId })
+    // 23505: it was already hidden.
+    if (!error || error.code === '23505') return { ok: true }
+    return writeRefusal(error)
+  }
+  const { error } = await db()
+    .from('hidden_products')
+    .delete()
+    .eq('pos_code', code)
+    .eq('branch_id', branchId)
+  return error ? writeRefusal(error) : { ok: true }
+}
+
+// An owner's answer about a product: decision 'approved', 'hidden' or 'fixed' (with the new name
+// and/or the carton answer 'onePiece' or 'wholePack'). The database records who decided.
+export async function saveReview({ code, kind, decision, name, carton }) {
+  const { error } = await db()
+    .from('product_reviews')
+    .upsert(
+      {
+        pos_code: code,
+        kind,
+        decision,
+        fixed_name: name ?? null,
+        carton_answer: carton ?? null,
+      },
+      { onConflict: 'pos_code' },
+    )
+  return error ? writeRefusal(error) : { ok: true }
+}
+
+// Takes an answer back: the product is waiting for a review again.
+export async function clearReview(code) {
+  const { error } = await db()
+    .from('product_reviews')
+    .delete()
+    .eq('pos_code', code)
+  return error ? writeRefusal(error) : { ok: true }
+}
+
+// The POS codes an owner has already answered (for the counter of what still waits), or null when
+// the database does not answer.
+export async function listReviewedCodes() {
+  const rows = await readAllRows('product_reviews', 'pos_code')
+  return rows === null ? null : rows.map((row) => row.pos_code)
+}

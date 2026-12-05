@@ -74,3 +74,33 @@ export function readMockFeatured() {
 export function saveMockFeatured(featured) {
   localStorage.setItem(MOCK_FEATURED_KEY, JSON.stringify(featured))
 }
+
+// What the panel decided about products (Stage E), kept the same way.
+//   hidden:  { 'al-mahamid': ['1030757', …] }  the products a branch does not show
+//   reviews: { '1030757': { kind, decision, name, carton } }  an owner's answers (the shop only
+//            reads decision and name, like get_public_settings)
+export const MOCK_HIDDEN_KEY = 'bayariq-mock-hidden'
+export const MOCK_REVIEWS_KEY = 'bayariq-mock-reviews'
+
+function readObject(key) {
+  const value = readJson(key)
+  return value && typeof value === 'object' && !Array.isArray(value)
+    ? value
+    : null
+}
+
+export function readMockHidden() {
+  return readObject(MOCK_HIDDEN_KEY)
+}
+
+export function saveMockHidden(hidden) {
+  localStorage.setItem(MOCK_HIDDEN_KEY, JSON.stringify(hidden))
+}
+
+export function readMockReviews() {
+  return readObject(MOCK_REVIEWS_KEY)
+}
+
+export function saveMockReviews(reviews) {
+  localStorage.setItem(MOCK_REVIEWS_KEY, JSON.stringify(reviews))
+}

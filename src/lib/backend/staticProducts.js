@@ -26,3 +26,17 @@ export function loadProducts() {
     })
   return request
 }
+
+// The POS codes of the products that carry a review question (public/data/review.json, made with
+// the product files), for the owners' counter. It is small, so the panel need not load every
+// category just to count. Null when it does not load.
+export async function loadReviewIds() {
+  try {
+    const response = await fetch(`${import.meta.env.BASE_URL}data/review.json`)
+    if (!response.ok) return null
+    const { ids } = await response.json()
+    return Array.isArray(ids) ? ids : null
+  } catch {
+    return null
+  }
+}

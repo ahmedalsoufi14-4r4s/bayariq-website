@@ -4,7 +4,11 @@ import categories from '../data/categories.json'
 import { forBranch } from '../lib/branchProducts.js'
 import { chooseFeatured, featuredCategories } from '../lib/featured.js'
 import { joinProducts, prepareProducts } from '../lib/productSearch.js'
-import { usePublicFeatured } from '../settings/SettingsContext.js'
+import { applyProductSettings } from '../lib/productSettings.js'
+import {
+  useProductSettings,
+  usePublicFeatured,
+} from '../settings/SettingsContext.js'
 import { ProductsContext } from './ProductsContext.js'
 
 // The product files in public/data/ (made by `npm run products`) are fetched when they are
@@ -31,6 +35,8 @@ function mapLists(byCategory, branchId) {
 // The files hold every branch's prices. What the pages get (featured, byCategory, products) is
 // only what the chosen branch sells, at its prices; switching branches needs no new download.
 // The raw lists (every branch) are there too, for the cart and the product page.
+// What the staff decided in the panel is applied to every list first (applyProductSettings): a
+// price that waits for a review, a product an owner hid or a branch hides, a fixed name.
 // The featured products are the default list of the catalog, until the staff's list for the chosen
 // branch (the panel's Featured screen) has loaded: its category files are fetched, and the home
 // page switches to it (chooseFeatured).
@@ -38,6 +44,7 @@ function ProductsProvider({ children }) {
   const { choice } = useBranchChoice()
   const branchId = choice?.branchId ?? null
   const publicFeatured = usePublicFeatured()
+  const productSettings = useProductSettings()
   const customFeatured = useMemo(
     () => (branchId ? (publicFeatured[branchId] ?? []) : []),
     [publicFeatured, branchId],
@@ -45,7 +52,8 @@ function ProductsProvider({ children }) {
   const [catalog, setCatalog] = useState(null)
   const [status, setStatus] = useState('loading') // 'loading', 'ready' or 'failed'
   const [attempt, setAttempt] = useState(1)
-  const [rawByCategory, setRawByCategory] = useState({})
+  // The files as they were loaded, and below, the same lists as the staff left them.
+  const [loadedByCategory, setLoadedByCategory] = useState({})
   // Category id -> the promise of its products, so a second request waits for the first one.
   const requests = useRef({})
 
@@ -76,7 +84,7 @@ function ProductsProvider({ children }) {
     requests.current[id] ??= fetchJson(`products/${id}.json`)
       .then((list) => {
         const products = prepareProducts(list)
-        setRawByCategory((current) => ({ ...current, [id]: products }))
+        setLoadedByCategory((current) => ({ ...current, [id]: products }))
         return products
       })
       .catch((error) => {
@@ -86,7 +94,20 @@ function ProductsProvider({ children }) {
     return requests.current[id]
   }, [])
 
-  const defaultFeatured = useMemo(() => catalog?.featured ?? [], [catalog])
+  const rawByCategory = useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(loadedByCategory).map(([id, list]) => [
+          id,
+          applyProductSettings(list, productSettings),
+        ]),
+      ),
+    [loadedByCategory, productSettings],
+  )
+  const defaultFeatured = useMemo(
+    () => applyProductSettings(catalog?.featured ?? [], productSettings),
+    [catalog, productSettings],
+  )
 
   // The categories of the staff's featured list are loaded as soon as it is known.
   const customCategories = featuredCategories(customFeatured).join(' ')
@@ -123,12 +144,14 @@ function ProductsProvider({ children }) {
   // chosen branch sells.
   const loadAll = useCallback(async () => {
     const all = {}
-    for (const { id } of categories) all[id] = await loadCategory(id)
+    for (const { id } of categories) {
+      all[id] = applyProductSettings(await loadCategory(id), productSettings)
+    }
     return joinProducts(
       forBranch(rawFeatured, branchId),
       mapLists(all, branchId),
     )
-  }, [loadCategory, rawFeatured, branchId])
+  }, [loadCategory, rawFeatured, branchId, productSettings])
 
   const value = {
     status,
@@ -136,10 +159,15 @@ function ProductsProvider({ children }) {
     branchId,
     // How many products each category has in the chosen branch: { dairy: 1096, ... }, empty
     // until the catalog loads. Without a branch, the products of every branch.
+    // Once a category has loaded, its own list counts (it knows what the staff hid).
     categoryCounts: Object.fromEntries(
       (catalog?.categories ?? []).map(({ id, count, counts }) => [
         id,
-        branchId ? (counts?.[branchId] ?? 0) : count,
+        byCategory[id]
+          ? byCategory[id].length
+          : branchId
+            ? (counts?.[branchId] ?? 0)
+            : count,
       ]),
     ),
     featured,
@@ -151,7 +179,7 @@ function ProductsProvider({ children }) {
     inBranch: (product) => forBranch([product], branchId)[0] ?? null,
     loadCategory,
     loadAll,
-    isComplete: categories.every(({ id }) => rawByCategory[id]),
+    isComplete: categories.every(({ id }) => loadedByCategory[id]),
   }
 
   return <ProductsContext value={value}>{children}</ProductsContext>

@@ -49,3 +49,28 @@ export async function openScreen(page, name, language = 'ar') {
     page.getByRole('heading', { name: texts[name].title, level: 1 }),
   ).toBeVisible()
 }
+
+// The buttons and fields on the screen in view that are smaller than 44 px (the panel is used with
+// a thumb). The file input that is never shown, and radio buttons and checkboxes that sit inside a
+// label that is itself 44 px tall, are not counted.
+export async function smallTargets(page) {
+  return page
+    .locator('main:visible')
+    .locator(
+      'button:visible, select:visible, input:visible:not([type="file"]):not([type="radio"]):not([type="checkbox"]), textarea:visible, summary:visible',
+    )
+    .evaluateAll((elements) =>
+      elements
+        .map((element) => {
+          const box = element.getBoundingClientRect()
+          return {
+            name:
+              element.getAttribute('aria-label') ||
+              element.textContent.trim().slice(0, 40),
+            width: Math.round(box.width),
+            height: Math.round(box.height),
+          }
+        })
+        .filter((item) => item.width < 43.5 || item.height < 43.5),
+    )
+}

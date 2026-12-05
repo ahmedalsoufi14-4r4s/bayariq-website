@@ -1459,7 +1459,7 @@ test('at 360 x 740 the last thing of every screen and every offer step can be sc
   const nav = page.getByRole('navigation', { name: a.nav.label })
 
   // Each screen of the panel, with the bottom bar over it.
-  for (const name of ['orders', 'offers', 'featured', 'settings']) {
+  for (const name of ['orders', 'offers', 'featured', 'products', 'settings']) {
     await openScreen(page, name)
     const room = await bottomRoom(page)
     expect(room.scrolledToEnd, name).toBe(true)
