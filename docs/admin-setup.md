@@ -15,7 +15,7 @@ Supabase dashboard → your project → **Authentication** → **Sign In / Provi
 ```
 npx supabase login
 npx supabase link --project-ref umvrwruvwmznbfwejjws
-npx supabase db push
+npx supabase db push --remote
 ```
 
 - `login` opens the browser to sign in to Supabase.

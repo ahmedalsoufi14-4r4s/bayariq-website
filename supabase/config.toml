@@ -1,4 +1,4 @@
-# The Supabase CLI's settings for this project (`npx supabase link`, `npx supabase db push`).
+# The Supabase CLI's settings for this project (`npx supabase link`, `npx supabase db push --remote`).
 # Only the database is managed from here (supabase/migrations/). The hosted project's Auth
 # settings (sign-up off, redirect URLs) are set in the dashboard: see docs/admin-setup.md.
 # Do not run `supabase config push`: it would overwrite them with the defaults of this file.
