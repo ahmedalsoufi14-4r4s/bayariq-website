@@ -95,7 +95,9 @@ for (const theme of ['light', 'dark']) {
         `${onMain.replace(/[()]/g, '\\$&')} 0px 0px 0px 2px`,
       )
 
-      // The first Tab lands on the skip link in the green header: its outline is white.
+      // The first Tab lands on the skip link in the green header: its outline is white. (Waits
+      // for the page to be drawn first, as on GitHub's slower computers a Tab can come too early.)
+      await expect(page.locator('main h1')).toBeVisible()
       await page.keyboard.press('Tab')
       await expect(page.locator(':focus')).toHaveCSS('outline-color', onMain)
 

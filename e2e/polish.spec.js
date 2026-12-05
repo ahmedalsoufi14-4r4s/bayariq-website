@@ -129,6 +129,9 @@ test('visitors who ask for less motion get no animation', async ({ page }) => {
 
 test('keyboard focus shows a clear outline', async ({ page }) => {
   await page.goto('./')
+  // Waits for the page to be drawn: a Tab pressed before that lands on the empty page, which
+  // happened on GitHub's slower computers.
+  await expect(page.locator('main h1')).toBeVisible()
   await page.keyboard.press('Tab')
 
   const focused = page.locator(':focus')
