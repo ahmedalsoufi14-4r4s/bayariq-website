@@ -168,7 +168,10 @@ test('Nafhat Bun is nowhere on the site: not in the data, the texts or the built
     ...filesUnder('public/data'),
     ...filesUnder('src/data'),
     ...filesUnder('src/i18n'),
-    ...filesUnder('dist').filter((file) => /\.(html|js|json|css)$/.test(file)),
+    // The build these browser checks run against (npm run build:e2e).
+    ...filesUnder('dist-e2e').filter((file) =>
+      /\.(html|js|json|css)$/.test(file),
+    ),
   ]
   expect(files.length).toBeGreaterThan(categories.length * 2)
   for (const file of files) {

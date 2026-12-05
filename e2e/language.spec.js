@@ -27,9 +27,11 @@ test('skip link appears on the first Tab and points to the main content', async 
   page,
 }) => {
   await page.goto('./')
-  await page.keyboard.press('Tab')
-
   const skipLink = page.getByRole('link', { name: texts.ar.skipToContent })
+  // Waits for the page to be drawn: a Tab pressed before that lands on the empty page, which
+  // happened on GitHub's slower computers.
+  await expect(skipLink).toBeAttached()
+  await page.keyboard.press('Tab')
   await expect(skipLink).toBeFocused()
   await expect(skipLink).toHaveAttribute('href', '#main')
 
