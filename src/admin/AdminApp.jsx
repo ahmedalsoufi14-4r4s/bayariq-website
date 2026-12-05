@@ -84,6 +84,8 @@ function Screens({ staff }) {
   const [screen, setScreen] = useState('orders')
   // The screens opened so far.
   const [opened, setOpened] = useState(['orders'])
+  // The offer steps are open: a phone's bottom bar is hidden meanwhile (see OffersScreen).
+  const [isInFlow, setIsInFlow] = useState(false)
 
   function show(next) {
     setScreen(next)
@@ -97,7 +99,7 @@ function Screens({ staff }) {
       {/* A phone's bottom bar like an app's (icon over name, 64px tall); from md up a bar under the header. */}
       <nav
         aria-label={t.admin.nav.label}
-        className="fixed inset-x-0 bottom-0 z-30 h-16 border-t border-line bg-surface md:static md:h-auto md:border-t-0 md:border-b"
+        className={`fixed inset-x-0 bottom-0 z-30 h-16 border-t border-line bg-surface md:static md:h-auto md:border-t-0 md:border-b ${isInFlow ? 'max-md:hidden' : ''}`}
       >
         <div className="mx-auto grid h-full max-w-6xl grid-cols-4 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
           {Object.keys(SCREENS).map((name) => {
@@ -122,13 +124,13 @@ function Screens({ staff }) {
           })}
         </div>
       </nav>
-      {/* Room for the phone's bottom bar. */}
-      <div className="pb-20 md:pb-0">
+      {/* Room for the phone's bottom bar (none while it is hidden). */}
+      <div className={isInFlow ? 'pb-0' : 'pb-20 md:pb-0'}>
         {opened.map((name) => {
           const Screen = SCREENS[name]
           return (
             <div key={name} hidden={screen !== name}>
-              <Screen staff={staff} />
+              <Screen staff={staff} onFlowChange={setIsInFlow} />
             </div>
           )
         })}

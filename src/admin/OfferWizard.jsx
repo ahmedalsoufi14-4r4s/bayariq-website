@@ -10,7 +10,7 @@ import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { saveOffer } from '../lib/backend/admin.js'
 import { countDays } from '../lib/calendar.js'
-import { formatDate } from '../lib/offers.js'
+import { formatDate, formatDayName } from '../lib/offers.js'
 import {
   OFFER_LIMITS,
   cleanOffer,
@@ -89,9 +89,11 @@ function OfferWizard({ initial, staff, catalog, onSaved, onCancel }) {
   const chosenProducts = draft.items
     .map((code) => catalog.byCode.get(code))
     .filter(Boolean)
-  // Products chosen for other branches before the branches changed.
+  // Products chosen for other branches before the branches changed. Nothing is said before at
+  // least one branch is chosen: with none, every product would look "not sold".
+  const hasBranch = !isOwner || isAllBranches || branchIds.length > 0
   const unsold =
-    catalog.status === 'ready'
+    catalog.status === 'ready' && hasBranch
       ? findUnsoldItems(draft.items, catalog.byCode, branchIds, BRANCH_IDS)
       : []
 
@@ -167,18 +169,38 @@ function OfferWizard({ initial, staff, catalog, onSaved, onCancel }) {
       })
       return
     }
+    // A published offer that starts later says from which day customers will see it.
+    const startsLater = isPublished && draft.startsOn > today
     onSaved({
       tone: 'done',
-      text: fillIn(isPublished ? texts.published : texts.savedHidden, {
-        title: draft.titleAr.trim(),
-      }),
+      text: fillIn(
+        !isPublished
+          ? texts.savedHidden
+          : startsLater
+            ? texts.publishedLater
+            : texts.published,
+        {
+          title: draft.titleAr.trim(),
+          day: formatDayName(draft.startsOn, t.dateLocale),
+        },
+      ),
     })
   }
 
+  const hasChanges = JSON.stringify(draft) !== JSON.stringify(initial)
+
+  // Closing the tab or going back with unsaved changes: the browser asks first.
+  useEffect(() => {
+    if (!hasChanges) return undefined
+    const ask = (event) => event.preventDefault()
+    window.addEventListener('beforeunload', ask)
+    return () => window.removeEventListener('beforeunload', ask)
+  }, [hasChanges])
+
   function leave() {
     // Nothing changed: leave at once. Otherwise ask, so a stray tap loses nothing.
-    if (JSON.stringify(draft) === JSON.stringify(initial)) onCancel()
-    else setIsLeaving(true)
+    if (hasChanges) setIsLeaving(true)
+    else onCancel()
   }
 
   const branchName = (id) => {
@@ -507,8 +529,8 @@ function OfferWizard({ initial, staff, catalog, onSaved, onCancel }) {
 
       <MessageArea message={message} />
 
-      {/* On a phone the bottom bar of the panel is 4rem tall, so this one sits above it. */}
-      <div className="sticky bottom-16 z-20 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur md:bottom-0">
+      {/* The panel's bottom bar is hidden while the steps are open, so this one sits at the bottom. */}
+      <div className="sticky bottom-0 z-20 -mx-4 border-t border-line bg-canvas/95 px-4 py-3 backdrop-blur">
         <div className="flex flex-wrap items-center gap-2">
           {step > 0 && (
             <button

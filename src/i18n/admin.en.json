@@ -160,8 +160,8 @@
     "label": "Panel sections",
     "orders": "Orders",
     "offers": "Offers",
-    "featured": "Featured products",
-    "settings": "Branch settings"
+    "featured": "Featured",
+    "settings": "Branch"
   },
   "settings": {
     "title": "Branch settings",
@@ -227,9 +227,7 @@
     "listLabel": "Offers",
     "status": {
       "running": "Running",
-      "scheduled": "Scheduled",
-      "paused": "Paused",
-      "ended": "Ended"
+      "paused": "Paused"
     },
     "dates": "From {from} to {to}",
     "for": "Branches: {branches}",
@@ -251,7 +249,10 @@
     "paused": "The offer “{title}” is paused. Customers will not see it until you resume it.",
     "resumed": "The offer “{title}” is on. Customers see it on its days.",
     "undo": "Undo",
-    "readOnly": "View only: this offer is not for your branch alone."
+    "readOnly": "View only: this offer is not for your branch alone.",
+    "startsTomorrow": "Starts tomorrow, {day}",
+    "startsOn": "Starts {day}",
+    "endedOn": "Ended on {day}"
   },
   "picker": {
     "label": "Search for a product to add",
@@ -372,7 +373,8 @@
     "publish": "Publish offer",
     "saving": "Saving…",
     "published": "The offer “{title}” is published. Customers will see it within moments.",
-    "savedHidden": "The offer “{title}” was saved without publishing. Customers will not see it until you turn it on."
+    "savedHidden": "The offer “{title}” was saved without publishing. Customers will not see it until you turn it on.",
+    "publishedLater": "Offer “{title}” is published. Customers will see it from {day}."
   },
   "calendar": {
     "shortcuts": "Shortcuts",

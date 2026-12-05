@@ -17,7 +17,8 @@ import {
   listOffers,
   saveOffer,
 } from '../lib/backend/admin.js'
-import { formatDate } from '../lib/offers.js'
+import { countDays } from '../lib/calendar.js'
+import { formatDate, formatDayName } from '../lib/offers.js'
 import {
   canEditOffer,
   cleanOffer,
@@ -48,15 +49,30 @@ const STATUS_LOOKS = {
   },
 }
 
-function OfferStatusBadge({ status }) {
+// An offer that has not started says the day it starts, and one that is over the day it ended, in
+// plain words ("starts tomorrow, Sunday 6 December"), instead of "scheduled" and "ended".
+function OfferStatusBadge({ offer, today }) {
   const { t } = useLanguage()
+  const texts = t.admin.offers
+  const status = getOfferStatus(offer, today)
   const { Icon, className } = STATUS_LOOKS[status]
+  let text = texts.status[status]
+  if (status === 'scheduled') {
+    const isTomorrow = countDays(today, offer.startsOn) === 2
+    text = fillIn(isTomorrow ? texts.startsTomorrow : texts.startsOn, {
+      day: formatDayName(offer.startsOn, t.dateLocale),
+    })
+  } else if (status === 'ended') {
+    text = fillIn(texts.endedOn, {
+      day: formatDayName(offer.endsOn, t.dateLocale),
+    })
+  }
   return (
     <span
-      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold whitespace-nowrap ${className}`}
+      className={`inline-flex items-center gap-1 rounded-full px-3 py-1 text-sm font-bold ${className}`}
     >
       <Icon className="size-4 shrink-0" />
-      {t.admin.offers.status[status]}
+      {text}
     </span>
   )
 }
@@ -66,7 +82,7 @@ function OfferStatusBadge({ status }) {
 // (which asks first, and can be undone). An owner changes any offer; a manager only the offers of
 // their own branch alone (the database decides again). Offers have no special prices: each lists
 // products at their usual price.
-function OffersScreen({ staff }) {
+function OffersScreen({ staff, onFlowChange }) {
   const { t, localize } = useLanguage()
   const texts = t.admin.offers
   const catalog = useCatalog()
@@ -79,6 +95,14 @@ function OffersScreen({ staff }) {
   const [confirmingId, setConfirmingId] = useState(null)
   const [busyId, setBusyId] = useState(null)
   const today = getSaudiToday()
+  const isEditing = editing !== null
+
+  // While the steps are open the panel hides its bottom bar (more room, and nobody leaves by
+  // accident).
+  useEffect(() => {
+    onFlowChange(isEditing)
+    return () => onFlowChange(false)
+  }, [isEditing, onFlowChange])
 
   function reload() {
     return listOffers()
@@ -190,7 +214,9 @@ function OffersScreen({ staff }) {
       : texts.allBranches
 
   return (
-    <main className="mx-auto max-w-4xl space-y-5 px-4 pt-6 pb-16">
+    <main
+      className={`mx-auto max-w-4xl space-y-5 px-4 pt-6 ${isEditing ? 'pb-4' : 'pb-16'}`}
+    >
       <h1 className="text-2xl font-bold">{texts.title}</h1>
 
       {editing ? (
@@ -248,9 +274,7 @@ function OffersScreen({ staff }) {
                         <h2 className="text-lg font-bold">
                           <bdi>{offer.titleAr}</bdi>
                         </h2>
-                        <OfferStatusBadge
-                          status={getOfferStatus(offer, today)}
-                        />
+                        <OfferStatusBadge offer={offer} today={today} />
                       </div>
                     </div>
                     <p className="text-sm text-muted">

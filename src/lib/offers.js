@@ -104,3 +104,20 @@ export function formatDate(isoDate, locale) {
     year: 'numeric',
   }).format(date)
 }
+
+// "2026-12-06" -> "الأحد 6 ديسمبر" or "Sunday 6 December": the day in plain words, for sentences
+// like "starts Sunday 6 December". The panel says it this way instead of "scheduled" or "ended".
+export function formatDayName(isoDate, locale) {
+  const [year, month, day] = isoDate.split('-').map(Number)
+  const date = new Date(year, month - 1, day)
+  return (
+    new Intl.DateTimeFormat(locale, {
+      weekday: 'long',
+      day: 'numeric',
+      month: 'long',
+    })
+      .format(date)
+      // Arabic puts a comma after the weekday ("الأحد، 6 ديسمبر"): people say it without.
+      .replace('،', '')
+  )
+}
