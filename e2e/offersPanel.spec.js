@@ -5,6 +5,7 @@
 // offer lists products at their usual price, among them the POS's own offer items.
 import { Buffer } from 'node:buffer'
 import { MOCK_ACCOUNTS } from '../src/lib/backend/mockAccounts.js'
+import { formatDayName } from '../src/lib/offers.js'
 import { formatPrice } from '../src/lib/price.js'
 import { fillIn } from '../src/lib/text.js'
 import {
@@ -465,10 +466,17 @@ test('an offer follows its days: one for the future waits, one in the past is ov
     seededOffer('عرض منتهٍ', '2020-01-01', '2020-01-10'),
   ])
   await openOwnerOffers(page)
+  // Plain words: the day it starts and the day it ended, not "scheduled" and "ended".
   await expect(offerRow(page, 'عرض قادم')).toContainText(
-    a.offers.status.scheduled,
+    fillIn(a.offers.startsOn, {
+      day: formatDayName('2099-01-01', t.dateLocale),
+    }),
   )
-  await expect(offerRow(page, 'عرض منتهٍ')).toContainText(a.offers.status.ended)
+  await expect(offerRow(page, 'عرض منتهٍ')).toContainText(
+    fillIn(a.offers.endedOn, {
+      day: formatDayName('2020-01-10', t.dateLocale),
+    }),
+  )
   // Running first, then scheduled, then ended.
   await makeOffer(page, { titleAr: 'عرض جار', days: 'todayOnly' })
   await expect(
@@ -544,8 +552,17 @@ test('the calendar: shortcuts, two taps for the days, no days in the past', asyn
     screen(page).getByText(a.wizard.summary.days, { exact: true }),
   ).toBeVisible()
   await button(page, a.wizard.publish).click()
+  // Publishing an offer that starts later says from which day customers will see it.
+  await expect(
+    screen(page).getByText(
+      a.wizard.publishedLater
+        .replace('{title}', 'عرض التقويم')
+        .split('{day}')[0],
+      { exact: false },
+    ),
+  ).toBeVisible()
   await expect(offerRow(page, 'عرض التقويم')).toContainText(
-    a.offers.status.scheduled,
+    a.offers.startsOn.replace('{day}', ''),
   )
 })
 
@@ -576,6 +593,11 @@ test('each step is checked before the next, with a sentence that says what to do
     .check()
   await nextStep(page)
   await expect(screen(page).getByText(a.wizard.errors.noBranch)).toBeVisible()
+
+  // Nothing is said about unsold products before a branch is chosen.
+  await expect(
+    screen(page).getByText(fillIn(a.wizard.branches.unsold, { count: 1 })),
+  ).toHaveCount(0)
 
   // Only Al Harazat: the product is not sold there, and the screen offers to remove it.
   await screen(page).getByRole('checkbox', { name: 'الحرازات' }).check()
@@ -1039,7 +1061,11 @@ test.describe('a computer in another time zone', () => {
       seededOffer('عرض أمس', '2026-12-01', '2026-12-05'),
     ])
     await openOwnerOffers(page)
-    await expect(offerRow(page, 'عرض أمس')).toContainText(a.offers.status.ended)
+    await expect(offerRow(page, 'عرض أمس')).toContainText(
+      fillIn(a.offers.endedOn, {
+        day: formatDayName('2026-12-05', t.dateLocale),
+      }),
+    )
 
     // Its first day is today in Riyadh, but tomorrow in Los Angeles.
     await makeOffer(page, { titleAr: 'عرض اليوم', days: 'todayOnly' })
@@ -1370,4 +1396,116 @@ test('the offer steps in English at 1280 px, then at 360 px in Arabic: no sidewa
   )
   expect(overflow).toBeLessThanOrEqual(0)
   expect(errors).toEqual([])
+})
+
+// The room at the bottom of the screen, after scrolling all the way down: the lowest content
+// against the top of the lowest bar on top of it (the panel's tab bar, the steps' action bar).
+// Content below the top of a bar would be hidden behind it.
+async function bottomRoom(page) {
+  return page.evaluate(() => {
+    window.scrollTo(0, document.documentElement.scrollHeight)
+    const view = window.innerHeight
+    const isShown = (element) => element.getClientRects().length > 0
+    const bars = [...document.querySelectorAll('*')].filter((element) => {
+      const { position } = getComputedStyle(element)
+      if (position !== 'fixed' && position !== 'sticky') return false
+      const box = element.getBoundingClientRect()
+      return isShown(element) && box.height > 0 && box.bottom > view - 2
+    })
+    const main = [...document.querySelectorAll('main')].find(isShown)
+    const content = [...main.querySelectorAll('*')].filter((element) => {
+      const { position, visibility } = getComputedStyle(element)
+      if (position === 'absolute' || position === 'fixed') return false
+      if (visibility === 'hidden' || !isShown(element)) return false
+      // What a closed "details" folds away is not on the page, though the browser still sizes it.
+      const folded = element.closest('details:not([open])')
+      if (folded && !element.closest('summary')) return false
+      return !bars.some((bar) => bar.contains(element))
+    })
+    const lowest = Math.max(
+      ...content.map((element) => element.getBoundingClientRect().bottom),
+    )
+    const lowestElement = content.find(
+      (element) => element.getBoundingClientRect().bottom === lowest,
+    )
+    const barTop = Math.min(
+      view,
+      ...bars.map((bar) => bar.getBoundingClientRect().top),
+    )
+    return {
+      lowest,
+      lowestElement: lowestElement.outerHTML.slice(0, 200),
+      barTop,
+      scrolledToEnd:
+        Math.abs(
+          window.scrollY + view - document.documentElement.scrollHeight,
+        ) < 2,
+    }
+  })
+}
+
+test('at 360 x 740 the last thing of every screen and every offer step can be scrolled into view, not covered by a bar', async ({
+  page,
+}) => {
+  test.skip(!dairyOne, 'no dairy product')
+  await seedOffers(page, [
+    seededOffer('عرض أول', '2099-01-01', '2099-01-10'),
+    seededOffer('عرض ثانٍ', '2099-02-01', '2099-02-10'),
+    seededOffer('عرض ثالث', '2020-01-01', '2020-01-10'),
+  ])
+  await openPanel(page)
+  await page.setViewportSize({ width: 360, height: 740 })
+  await signIn(page, owner)
+  const nav = page.getByRole('navigation', { name: a.nav.label })
+
+  // Each screen of the panel, with the bottom bar over it.
+  for (const name of ['orders', 'offers', 'featured', 'settings']) {
+    await openScreen(page, name)
+    const room = await bottomRoom(page)
+    expect(room.scrolledToEnd, name).toBe(true)
+    expect(room.lowest, name + room.lowestElement).toBeLessThanOrEqual(
+      room.barTop,
+    )
+  }
+
+  // The steps of an offer: the bottom bar goes away, the action bar stays, and the last thing of
+  // each step is above it.
+  await openScreen(page, 'offers')
+  await expect(nav).toBeVisible()
+  await button(page, a.offers.new).click()
+  await expect(nav).toBeHidden()
+  const checkStep = async (name) => {
+    await expect(stepHeading(page, name)).toBeVisible()
+    const room = await bottomRoom(page)
+    expect(room.scrolledToEnd, name).toBe(true)
+    expect(room.lowest, name).toBeLessThanOrEqual(room.barTop)
+  }
+  await checkStep('name')
+  await fillName(page, 'عرض الفحص')
+  await nextStep(page)
+  await addProduct(page, dairyOne)
+  await addProduct(page, dairyTwo)
+  await addProduct(page, dairyThree)
+  await checkStep('products')
+  await nextStep(page)
+  await checkStep('days')
+  await nextStep(page)
+  // All four branches are on the page (a manager must not think there are only two).
+  await screen(page)
+    .getByRole('radio', { name: a.wizard.branches.chosen })
+    .check()
+  await checkStep('branches')
+  await expect(screen(page).getByRole('checkbox')).toHaveCount(4)
+  await expect(
+    screen(page).getByRole('checkbox', { name: 'الحرازات' }),
+  ).toBeInViewport()
+  await screen(page).getByRole('radio', { name: a.wizard.branches.all }).check()
+  await nextStep(page)
+  await checkStep('preview')
+  await expect(button(page, a.wizard.publish)).toBeInViewport()
+
+  // Leaving with changes asks first; afterwards the bottom bar is back.
+  await button(page, a.wizard.leave).click()
+  await button(page, a.wizard.leaveYes).click()
+  await expect(nav).toBeVisible()
 })

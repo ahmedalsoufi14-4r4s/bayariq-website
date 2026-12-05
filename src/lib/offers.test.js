@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   formatDate,
+  formatDayName,
   getActiveOffers,
   getOfferProducts,
   getOffersForBranch,
@@ -261,5 +262,14 @@ describe('offersFromSettings: the picture and the English texts', () => {
       () => 'never',
     )
     expect(offer.image).toBe(null)
+  })
+})
+
+describe('formatDayName', () => {
+  it('says the weekday, the day and the month', () => {
+    expect(formatDayName('2026-12-06', 'en-GB')).toBe('Sunday 6 December')
+    expect(formatDayName('2026-12-06', 'ar-SA-u-ca-gregory-nu-latn')).toBe(
+      'الأحد 6 ديسمبر',
+    )
   })
 })
