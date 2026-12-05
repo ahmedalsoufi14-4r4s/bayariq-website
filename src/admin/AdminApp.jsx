@@ -11,6 +11,7 @@ import AdminHeader from './AdminHeader.jsx'
 import LoginScreen from './LoginScreen.jsx'
 import NewPasswordScreen from './NewPasswordScreen.jsx'
 import OrdersScreen from './OrdersScreen.jsx'
+import SettingsScreen from './SettingsScreen.jsx'
 import { useAdminTitle } from './useAdminTitle.js'
 
 // A short message in a card, for the moments without a screen: loading, no access, no database.
@@ -52,6 +53,56 @@ function StaffGate({ user, children }) {
   return children(staff)
 }
 
+// The two screens of the panel and the bar that switches between them. The orders screen stays
+// on the page (hidden) while the settings are open, so new orders keep arriving with their sound,
+// the badge and the tab title.
+function Screens({ staff }) {
+  const { t } = useLanguage()
+  const [screen, setScreen] = useState('orders')
+  // The settings screen loads only when it is first opened.
+  const [hasOpenedSettings, setHasOpenedSettings] = useState(false)
+
+  function show(next) {
+    setScreen(next)
+    if (next === 'settings') setHasOpenedSettings(true)
+  }
+
+  return (
+    <>
+      <nav
+        aria-label={t.admin.nav.label}
+        className="border-b border-line bg-surface"
+      >
+        <div className="mx-auto flex max-w-6xl gap-2 px-4 py-2">
+          {['orders', 'settings'].map((name) => (
+            <button
+              key={name}
+              type="button"
+              onClick={() => show(name)}
+              aria-current={screen === name ? 'page' : undefined}
+              className={`min-h-11 rounded-full px-4 font-bold transition duration-150 ease-out motion-safe:active:scale-96 ${
+                screen === name
+                  ? 'bg-main-soft text-main-ink ring-1 ring-main-ink'
+                  : 'hover:bg-main-soft'
+              }`}
+            >
+              {t.admin.nav[name]}
+            </button>
+          ))}
+        </div>
+      </nav>
+      <div hidden={screen !== 'orders'}>
+        <OrdersScreen staff={staff} />
+      </div>
+      {hasOpenedSettings && (
+        <div hidden={screen !== 'settings'}>
+          <SettingsScreen staff={staff} />
+        </div>
+      )}
+    </>
+  )
+}
+
 // The control panel (admin.html): sign in, then the orders. Who may see what is decided by the
 // database (Row Level Security): a manager's login only ever gets their branch.
 function AdminApp() {
@@ -88,7 +139,7 @@ function AdminApp() {
       {(staff) => (
         <>
           <AdminHeader staff={staff} onSignOut={signOut} />
-          <OrdersScreen staff={staff} />
+          <Screens staff={staff} />
         </>
       )}
     </StaffGate>

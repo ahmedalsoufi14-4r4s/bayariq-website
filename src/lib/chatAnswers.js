@@ -5,6 +5,7 @@ import { formatDate, getActiveOffers } from './offers.js'
 import { formatPaymentMethods } from './payment.js'
 import { isPlaceholder } from './placeholder.js'
 import { formatPrice } from './price.js'
+import { getDeliveryOffMessage } from './storeSettings.js'
 import { fillIn } from './text.js'
 
 // Builds the chat helper's answers, using only the site's data: store.json, offers.json and the
@@ -121,11 +122,13 @@ function locationAnswer(branch, name, { t, language }) {
   }
 }
 
-// The delivery rules in store.json as rows: the fee and the time of each zone, the minimum order,
-// free delivery, the hours, how to pay, and that cartons and packs are for pickup only.
-function deliveryRules(context) {
+// The delivery rules as rows: the fee and the time of each zone, the minimum order, free
+// delivery, the hours, how to pay, and that cartons and packs are for pickup only. rules are the
+// zones, minimum and free amount of the branch asked about (its `delivery`, saved in the panel);
+// the hours of delivery are the store's, from store.json.
+function deliveryRules(context, rules) {
   const { store, t, language } = context
-  const { delivery } = store
+  const delivery = { ...store.delivery, ...rules }
   const price = (amount) => formatPrice(amount, t.currency)
   const methods = paymentMethods(context)
   return [
@@ -161,15 +164,23 @@ function deliveryAnswer(branch, name, context) {
   const { store, t } = context
   const links = whatsAppLinks(branch, name, t)
   if (branch.delivers === true) {
+    const rules = branch.delivery ?? store.delivery
     return {
       text: fillIn(t.chat.delivers, { branch: name }),
-      list: deliveryRules(context),
-      note: fillIn(t.chat.deliveryTooFar, { km: getMaxKm(store.delivery) }),
+      list: deliveryRules(context, rules),
+      note: fillIn(t.chat.deliveryTooFar, { km: getMaxKm(rules) }),
       links,
     }
   }
   if (branch.delivers === false) {
-    return { text: fillIn(t.chat.noDelivery, { branch: name }), links }
+    // The sentence the branch's staff saved, or the usual one.
+    const saved = getDeliveryOffMessage(branch, context.language)
+    return {
+      text: saved
+        ? `${name}: ${saved}`
+        : fillIn(t.chat.noDelivery, { branch: name }),
+      links,
+    }
   }
   return { text: fillIn(t.chat.deliveryComingSoon, { branch: name }), links }
 }

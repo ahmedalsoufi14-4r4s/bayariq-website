@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { matchQuestion, needsProducts } from '../lib/chatQuestions.js'
 import { useProducts } from '../products/ProductsContext.js'
+import { useStore } from '../settings/SettingsContext.js'
 import { findTarget } from '../tour/findTarget.js'
 import { useTour } from '../tour/TourContext.js'
 import ChatMessage from './ChatMessage.jsx'
@@ -41,6 +41,7 @@ function prefersReducedMotion() {
 // the data files (src/lib/chatAnswers.js). isOpen and onOpenChange come from App.jsx.
 function ChatBot({ isOpen, onOpenChange }) {
   const { t } = useLanguage()
+  const store = useStore()
   const { products, loadAll } = useProducts()
   const { isRunning: isTourRunning } = useTour()
   const [messages, setMessages] = useState([GREETING])

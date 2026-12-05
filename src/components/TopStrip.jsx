@@ -1,10 +1,8 @@
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { fillIn } from '../lib/text.js'
+import { useDelivery } from '../settings/SettingsContext.js'
 import Link from '../router/Link.jsx'
 import { TruckIcon } from './Icons.jsx'
-
-const { zones, freeFrom } = store.delivery
 
 // The skip link jumps to the page's content. The site's addresses use the # part (#/cart), so
 // instead of a "#main" address it moves focus to <main> itself (App.jsx gives it tabIndex -1).
@@ -19,6 +17,7 @@ function skipToContent(event) {
 // --focus-color makes keyboard focus white here, like in the other green areas (index.css).
 function TopStrip() {
   const { t } = useLanguage()
+  const { zones, freeFrom } = useDelivery()
   const lowestFee = Math.min(...zones.map((zone) => zone.fee))
 
   return (

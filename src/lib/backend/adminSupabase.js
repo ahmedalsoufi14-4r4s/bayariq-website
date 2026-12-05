@@ -242,3 +242,56 @@ export async function setOrderStatus(orderId, status, reason = null) {
     code: error.message ? readRefusal(error).code : 'offline',
   }
 }
+
+// ── Branch settings ────────────────────────────────────────────────────────────────────────
+
+// A branches row (snake_case) as the settings the panel's form works with (src/lib/branchSettings.js).
+// The database gives numbers as numbers; Number() only makes sure.
+function toSettings(row) {
+  return {
+    delivers: row.delivers,
+    deliveryOffMessage: {
+      ar: row.delivery_off_message_ar,
+      en: row.delivery_off_message_en,
+    },
+    hours: row.hours,
+    zones: row.zones.map((zone) => ({
+      ...zone,
+      maxKm: Number(zone.maxKm),
+      fee: Number(zone.fee),
+    })),
+    minimumOrder: Number(row.minimum_order),
+    freeFrom: row.free_from === null ? null : Number(row.free_from),
+  }
+}
+
+// Every branch's settings: [{ id, settings, updatedAt }], or null when the database does not
+// answer. (Everyone may read the branches; saving them is what needs a login.)
+export async function listBranchSettings() {
+  const { data, error } = await db()
+    .from('branches')
+    .select(
+      'id, delivers, delivery_off_message_ar, delivery_off_message_en, hours, zones, minimum_order, free_from, updated_at',
+    )
+    .order('id')
+  if (error) return null
+  return data.map((row) => ({
+    id: row.id,
+    settings: toSettings(row),
+    updatedAt: row.updated_at,
+  }))
+}
+
+// Saves one branch's settings (save_branch_settings checks the branch, the login and every value
+// again). { ok: true, updatedAt } or { ok: false, code }.
+export async function saveBranchSettings(branchId, settings) {
+  const { data, error } = await db().rpc('save_branch_settings', {
+    p_branch_id: branchId,
+    p_settings: settings,
+  })
+  if (!error) return { ok: true, updatedAt: data?.updatedAt ?? null }
+  return {
+    ok: false,
+    code: error.message ? readRefusal(error).code : 'offline',
+  }
+}

@@ -39,7 +39,16 @@
     "unknown": "Something went wrong. Please try again.",
     "loadFailed": "The orders could not be loaded.",
     "retry": "Try again",
-    "weak_password": "This password is too weak. Choose a longer one (at least 8 characters)."
+    "weak_password": "This password is too weak. Choose a longer one (at least 8 characters).",
+    "not_allowed": "You are not allowed to change this branch’s settings.",
+    "unknown_branch": "This branch does not exist.",
+    "invalid_settings": "The settings are incomplete. Check the fields and try again.",
+    "invalid_delivers": "Choose whether this branch delivers.",
+    "invalid_message": "The message for when delivery is off is longer than 300 characters.",
+    "invalid_hours": "Opening hours: 1 to 7 rows, every box filled in (up to 60 characters).",
+    "invalid_zones": "Delivery zones: 1 to 5 zones, each farther than the one before (up to 50 km), a fee from 0 to 100 SAR, and the arrival time written in Arabic and in English (up to 60 characters).",
+    "invalid_minimum": "The minimum order is a number from 0 to 10000.",
+    "invalid_free_from": "The free-delivery amount is a number above zero, and not less than the minimum order."
   },
   "orders": {
     "title": "Orders",
@@ -127,5 +136,53 @@
     "saving": "Saving…",
     "loadingDetails": "Loading the details…",
     "finished": "This order is finished: there are no more steps."
+  },
+  "nav": {
+    "label": "Panel sections",
+    "orders": "Orders",
+    "settings": "Branch settings"
+  },
+  "settings": {
+    "title": "Branch settings",
+    "intro": "What you save here shows on the site within moments, and the database applies it to every new order: an order that goes against these settings is not accepted.",
+    "branch": "Branch",
+    "loadFailed": "The settings could not be loaded.",
+    "delivery": {
+      "title": "Delivery",
+      "delivers": "This branch delivers",
+      "deliversHint": "When it is off, no delivery order is accepted from this branch, and the customer is shown that pickup is available.",
+      "offMessageAr": "Message when delivery is off, in Arabic",
+      "offMessageEn": "Message when delivery is off, in English",
+      "offMessageHint": "Leave it empty to show the usual sentence."
+    },
+    "rules": {
+      "title": "Fees and minimum",
+      "minimum": "Minimum for a delivery order (SAR)",
+      "freeFrom": "Delivery is free from (SAR)",
+      "freeFromHint": "Not less than the minimum.",
+      "zones": "Delivery zones",
+      "zonesHint": "From the nearest to the farthest. Each zone reaches its distance, and there is no delivery beyond the last one.",
+      "zone": "Zone {number}",
+      "maxKm": "Up to (km)",
+      "fee": "Fee (SAR)",
+      "timeAr": "Arrival time in Arabic",
+      "timeEn": "Arrival time in English",
+      "addZone": "Add a zone",
+      "removeZone": "Remove zone {number}"
+    },
+    "hours": {
+      "title": "Opening hours",
+      "hint": "As the branches page shows them, one row for each group of days.",
+      "row": "Row {number}",
+      "daysAr": "Days in Arabic",
+      "daysEn": "Days in English",
+      "timeAr": "Time in Arabic",
+      "timeEn": "Time in English",
+      "add": "Add a row",
+      "remove": "Remove row {number}"
+    },
+    "save": "Save the settings",
+    "saving": "Saving…",
+    "saved": "Saved. The changes show on the site within moments."
   }
 }

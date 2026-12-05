@@ -1,11 +1,11 @@
 import { useCart } from '../cart/CartContext.js'
 import offers from '../data/offers.json'
-import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { buildAnswer, getQuestionLabel } from '../lib/chatAnswers.js'
 import { formatProductPrice } from '../lib/price.js'
 import { productHash } from '../lib/routes.js'
 import { useProducts } from '../products/ProductsContext.js'
+import { useStore } from '../settings/SettingsContext.js'
 import {
   CartIcon,
   ChatIcon,
@@ -106,6 +106,7 @@ function ChatProduct({ product }) {
 // The hidden "أنت:" / "مساعد بيارق:" tells screen reader users who is speaking.
 function ChatMessage({ message, isTyping, onAsk }) {
   const { t, language } = useLanguage()
+  const store = useStore()
   const { products } = useProducts()
   const context = { store, offers, products, t, language, now: new Date() }
 

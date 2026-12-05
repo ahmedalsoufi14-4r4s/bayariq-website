@@ -1,21 +1,20 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import BranchChooser from '../components/BranchChooser.jsx'
 import { useCustomerLocation } from '../components/useCustomerLocation.js'
-import store from '../data/store.json'
+import staticStore from '../data/store.json'
 import { readChoice } from '../lib/branchChoice.js'
+import { useStore } from '../settings/SettingsContext.js'
 import { BranchChoiceContext } from './BranchChoiceContext.js'
 
 // GitHub Pages sites of the same user share one localStorage, so the key has a unique prefix.
 // playwright.config.js saves the same key, so the browser tests start with a branch chosen.
 const STORAGE_KEY = 'bayariq-branch-choice'
 
-// The saved choice, or null on the first visit (or when it no longer fits, see readChoice).
+// The choice saved in the browser as it was written (or null), not yet checked against the
+// branches: whether it still fits is decided in the provider, with the settings the panel saved.
 function getSavedChoice() {
   try {
-    return readChoice(
-      JSON.parse(localStorage.getItem(STORAGE_KEY)),
-      store.branches,
-    )
+    return JSON.parse(localStorage.getItem(STORAGE_KEY))
   } catch {
     return null
   }
@@ -26,14 +25,21 @@ function getSavedChoice() {
 // branch. The customer's location (only when they share it) lives here too, so the chooser and
 // the cart use the same one. It is never saved.
 function BranchChoiceProvider({ children }) {
-  const [choice, setChoice] = useState(getSavedChoice)
+  const store = useStore()
+  const [savedChoice, setSavedChoice] = useState(getSavedChoice)
+  // A choice is only used while it still fits the store: a branch that stops delivering (the panel
+  // switched it off) no longer fits a saved "delivery from there", and the visitor chooses again.
+  const choice = useMemo(
+    () => readChoice(savedChoice, store.branches),
+    [savedChoice, store.branches],
+  )
   const [isChooserOpen, setIsChooserOpen] = useState(
-    () => getSavedChoice() === null,
+    () => readChoice(getSavedChoice(), staticStore.branches) === null,
   )
   const customerLocation = useCustomerLocation()
 
   function saveChoice(next) {
-    setChoice(next)
+    setSavedChoice(next)
     setIsChooserOpen(false)
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(next))

@@ -4,7 +4,7 @@
 // (mock.js) in another tab, which share their orders through localStorage like two computers share
 // the database.
 import { readFileSync } from 'node:fs'
-import { MOCK_ACCOUNTS } from '../src/lib/backend/adminMock.js'
+import { MOCK_ACCOUNTS } from '../src/lib/backend/mockAccounts.js'
 import { formatOrderNumber } from '../src/lib/orderNumber.js'
 import { fillIn } from '../src/lib/text.js'
 import { chooseBranch, fillCart, products, store, texts } from './helpers.js'

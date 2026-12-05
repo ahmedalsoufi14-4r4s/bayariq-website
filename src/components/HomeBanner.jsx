@@ -5,6 +5,7 @@ import { useLanguage } from '../i18n/LanguageContext.js'
 import { categoryHash } from '../lib/routes.js'
 import { fillIn } from '../lib/text.js'
 import { useProducts } from '../products/ProductsContext.js'
+import { useDelivery } from '../settings/SettingsContext.js'
 import Link from '../router/Link.jsx'
 import Circle from './Circle.jsx'
 import { PauseIcon, PlayIcon, TruckIcon } from './Icons.jsx'
@@ -194,7 +195,7 @@ function HomeBanner({ onBrowse }) {
   const [isPlaying, setIsPlaying] = useState(() => !prefersReducedMotion())
   const [isHeld, setIsHeld] = useState(false)
   const texts = t.banner
-  const { zones, freeFrom } = store.delivery
+  const { zones, freeFrom } = useDelivery()
   const isMoving = isPlaying && !isHeld
   const showPictures = useMediaQuery('(min-width: 640px)')
 

@@ -136,6 +136,17 @@ describe('findNearestDeliveringBranch', () => {
     const place = north(shop, 30)
     expect(findNearestDeliveringBranch(place, [near, far], delivery)).toBe(null)
   })
+
+  it('uses the zones of each branch when it has its own', () => {
+    // A customer at the shop is 4 km from `far`: inside the store's 5 km, but this branch now
+    // delivers only to 2 km.
+    const narrow = {
+      ...far,
+      delivery: { ...delivery, zones: [{ maxKm: 2, fee: 5 }] },
+    }
+    expect(findNearestDeliveringBranch(shop, [narrow], delivery)).toBe(null)
+    expect(findNearestDeliveringBranch(shop, [far], delivery)).toBe(far)
+  })
 })
 
 describe('formatFees and formatDistance', () => {

@@ -2,6 +2,12 @@
 // VITE_BACKEND=mock, see .env.e2e; every other build leaves this file out). Same answers, with
 // two test logins, the orders the shop's mock saved (mockOrders.js), and live updates between
 // tabs through the browser's "storage" event, as Supabase Realtime gives them between computers.
+import store from '../../data/store.json'
+import {
+  cleanBranchSettings,
+  settingsFromStore,
+  validateBranchSettings,
+} from '../branchSettings.js'
 import { canMoveTo } from '../orderStatus.js'
 import {
   ORDER_LIST_LIMIT,
@@ -13,26 +19,8 @@ import {
   readMockOrders,
   saveMockOrders,
 } from './mockOrders.js'
-
-// Test logins. They exist only in the Playwright build.
-export const MOCK_ACCOUNTS = [
-  {
-    id: 'owner-1',
-    email: 'owner@example.com',
-    password: 'owner-password',
-    staff: { role: 'owner', branchId: null, displayName: 'أحمد' },
-  },
-  {
-    id: 'manager-1',
-    email: 'manager@example.com',
-    password: 'manager-password',
-    staff: {
-      role: 'manager',
-      branchId: 'al-mahamid',
-      displayName: 'مدير المحاميد',
-    },
-  },
-]
+import { MOCK_ACCOUNTS } from './mockAccounts.js'
+import { readMockSettings, saveMockSettings } from './mockSettings.js'
 
 const SESSION_KEY = 'bayariq-mock-session'
 const authListeners = new Set()
@@ -201,4 +189,35 @@ export async function setOrderStatus(orderId, status, reason = null) {
   // The storage event only reaches other tabs; this tab hears it here.
   tellOrders({ type: 'update', order })
   return { ok: true }
+}
+
+// ── Branch settings ────────────────────────────────────────────────────────────────────────
+
+// Every branch's settings, as the database holds them: what was saved, else store.json's.
+export async function listBranchSettings() {
+  const saved = readMockSettings()
+  return store.branches.map((branch) => ({
+    id: branch.id,
+    settings: saved[branch.id] ?? settingsFromStore(store, branch),
+    updatedAt: null,
+  }))
+}
+
+// Like save_branch_settings: an owner saves any branch, a manager only their own, and what the
+// database would refuse is refused with the same code.
+export async function saveBranchSettings(branchId, settings) {
+  const account = currentAccount()
+  const { role, branchId: ownBranch } = account?.staff ?? {}
+  if (!account || (role !== 'owner' && branchId !== ownBranch)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  if (!store.branches.some((branch) => branch.id === branchId)) {
+    return { ok: false, code: 'unknown_branch' }
+  }
+  const problem = validateBranchSettings(settings)
+  if (problem) return { ok: false, code: problem }
+  const saved = readMockSettings()
+  saved[branchId] = cleanBranchSettings(settings)
+  saveMockSettings(saved)
+  return { ok: true, updatedAt: new Date().toISOString() }
 }
