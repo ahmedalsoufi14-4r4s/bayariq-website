@@ -181,10 +181,15 @@ describe('the product files', () => {
         expect(typeof review.important, id).toBe('boolean')
         expect(review.onePieceName, id).toBeTruthy()
         expect(review.onePieceName, id).not.toBe(byId.get(id).name)
+        // Only the important ones wait for an answer; the optional ones keep the safe default.
+        expect(review.hideUntilAnswered === true, id).toBe(review.important)
+        if (review.pickupFromCount)
+          expect(byId.get(id).pickupOnly, id).toBe(true)
       }
     }
-    // A price that waits for an answer is not counted and not featured.
-    const waiting = (product) => product.review?.kind === 'price'
+    // What waits for an answer (a price, an important carton count) is not counted and not
+    // featured; an optional carton question stays on the site.
+    const waiting = (product) => product.review?.hideUntilAnswered === true
     expect(catalog.featured.filter(waiting)).toEqual([])
     for (const category of catalog.categories) {
       const list = readJson(`public/data/${category.dataFile}`)

@@ -38,18 +38,27 @@ export function productSettingsFromSettings(settings) {
   return { hidden, reviews }
 }
 
-// Is this product's price still waiting for an owner's answer? A price that was flagged is hidden
-// until the answer is "approved" or "fixed".
+// Is this product still waiting for an owner's answer? A flagged price and an important carton
+// count are hidden until the answer is "approved" or "fixed"; the optional carton counts are not
+// (the build leaves `hideUntilAnswered` off them).
 export function isWaitingForReview(product, reviews) {
-  if (product.review?.kind !== 'price') return false
+  if (product.review?.hideUntilAnswered !== true) return false
   const decision = reviews[product.id]?.decision
   return decision !== 'approved' && decision !== 'fixed'
 }
 
+// Did an owner answer "one piece" to the carton question of this product? That is the only way a
+// carton question ends as "fixed" (the other answers are "approved" or "hidden").
+function isOnePieceAnswer(product, answer) {
+  return product.review?.kind === 'carton_count' && answer?.decision === 'fixed'
+}
+
 // The products as the staff left them: a product an owner hid, or whose price still waits for the
 // review, is gone; a fixed name replaces the name; a product a branch hides loses that branch's
-// price, so that branch does not sell it (and, when every branch hides it, it is gone). A list
-// nothing changes is returned as it is.
+// price, so that branch does not sell it (and, when every branch hides it, it is gone). "One
+// piece" for a carton question also takes away "pickup only" when only the kept count of the pack
+// caused it (`pickupFromCount`), never for a real carton. A list nothing changes is returned as
+// it is.
 export function applyProductSettings(products, settings = NO_SETTINGS) {
   const { hidden, reviews } = settings
   const hiddenIn = Object.entries(hidden).map(([branchId, codes]) => [
@@ -65,6 +74,10 @@ export function applyProductSettings(products, settings = NO_SETTINGS) {
       continue
     }
     let next = product
+    if (isOnePieceAnswer(product, answer) && product.review.pickupFromCount) {
+      next = { ...next }
+      delete next.pickupOnly
+    }
     if (answer?.decision === 'fixed' && answer.name) {
       next = { ...next, name: answer.name }
       // The search reads the normalized name the page made when the files loaded.

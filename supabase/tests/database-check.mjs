@@ -1958,6 +1958,75 @@ r = await as(
 )
 check('and shows it again', !r.error, r)
 
+// "One piece" lifts pickup only when it came only from a kept carton count.
+r = await as(
+  'service_role',
+  null,
+  `select public.start_product_sync('x', 'g', '${'1'.repeat(64)}', 3) as id`,
+)
+const syncPack = r.rows[0].id
+await as(
+  'service_role',
+  null,
+  `insert into public.product_import_rows (sync_id, pos_code, name, category, unit, pickup_only, prices, needs_review, pickup_from_count) values
+   (${syncPack}, 'big-pack', 'عبوة كبيرة 24 * 330 مل', 'beverages', 'piece', true, '{"al-mahamid": 60}', true, true),
+   (${syncPack}, 'real-carton', 'ماء كرتون', 'beverages', 'carton', true, '{"al-mahamid": 60}', false, false),
+   (${syncPack}, 'milk', 'حليب', 'dairy', 'piece', false, '{"al-mahamid": 30}', false, false)`,
+)
+r = await as(
+  'service_role',
+  null,
+  `select public.finish_product_sync(${syncPack}) as result`,
+)
+check(
+  'a sync with the carton mark finishes',
+  r.rows?.[0]?.result?.products === 3,
+  r,
+)
+const deliver = (code, phone) =>
+  place(
+    order({
+      mode: 'delivery',
+      distanceKm: 1,
+      phone,
+      items: [{ posCode: code, quantity: 1 }],
+    }),
+  )
+await decide(OWNER, 'authenticated', {
+  code: 'big-pack',
+  decision: 'approved',
+  kind: 'carton_count',
+  carton: 'wholePack',
+})
+r = await deliver('big-pack', '0562000001')
+check(
+  'a whole pack stays pickup only in a delivery order',
+  r.error === 'pickup_only_in_delivery',
+  r,
+)
+await decide(OWNER, 'authenticated', {
+  code: 'big-pack',
+  decision: 'fixed',
+  kind: 'carton_count',
+  name: 'عبوة كبيرة 330 مل',
+  carton: 'onePiece',
+})
+r = await deliver('big-pack', '0562000002')
+check('"one piece" lets the pack go in a delivery order', !r.error, r)
+await decide(OWNER, 'authenticated', {
+  code: 'real-carton',
+  decision: 'fixed',
+  kind: 'carton_count',
+  name: 'ماء',
+  carton: 'onePiece',
+})
+r = await deliver('real-carton', '0562000003')
+check(
+  'a real carton stays pickup only, whatever the answer',
+  r.error === 'pickup_only_in_delivery',
+  r,
+)
+
 await db.exec(
   `update public.orders set created_at = now() - interval '13 months' where number = 'MH-1001'`,
 )

@@ -15,13 +15,18 @@ const price = (id, name, reason = 'veryHigh') => ({
   id,
   name,
   prices: { 'kilo-14': 250 },
-  review: { kind: 'price', reason },
+  review: { kind: 'price', reason, hideUntilAnswered: true },
 })
 const carton = (id, name, important) => ({
   id,
   name,
   prices: { 'kilo-14': 2.5 },
-  review: { kind: 'carton_count', important, onePieceName: `${name} حبة` },
+  review: {
+    kind: 'carton_count',
+    important,
+    onePieceName: `${name} حبة`,
+    ...(important && { hideUntilAnswered: true }),
+  },
 })
 const plain = { id: 'milk', name: 'حليب', prices: { 'kilo-14': 17 } }
 
@@ -161,13 +166,14 @@ describe('the hidden list', () => {
 })
 
 describe('isOnSite', () => {
-  it('is false for a price that waits and for a product an owner hid', () => {
+  it('is false for what waits for an answer and for a product an owner hid', () => {
     expect(isOnSite(price('p1', 'x'), {})).toBe(false)
     expect(isOnSite(price('p1', 'x'), { p1: { decision: 'approved' } })).toBe(
       true,
     )
     expect(isOnSite(plain, { milk: { decision: 'hidden' } })).toBe(false)
-    expect(isOnSite(carton('c1', 'x', true), {})).toBe(true)
+    expect(isOnSite(carton('c1', 'x', true), {})).toBe(false)
+    expect(isOnSite(carton('c2', 'x', false), {})).toBe(true)
     expect(isOnSite(plain, {})).toBe(true)
   })
 })

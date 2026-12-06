@@ -463,7 +463,7 @@
     },
     "review": {
       "title": "Price review",
-      "intro": "Some prices and names from the till report look odd. Answer each question and the website will show what you decide. Odd prices stay hidden from customers until you answer.",
+      "intro": "Some prices and names from the till report look odd. Answer each question and the website will show what you decide. Products under “Important questions” stay hidden from customers until you answer; the ones you can put off stay on the site as they are.",
       "important": "Important questions ({count})",
       "optional": "Can wait ({count})",
       "emptyTitle": "No questions waiting",

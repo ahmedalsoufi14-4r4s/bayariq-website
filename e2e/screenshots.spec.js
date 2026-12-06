@@ -31,16 +31,18 @@ async function loadPhotos(page) {
   }
   await page.evaluate(() => window.scrollTo(0, 0))
   await expect
-    .poll(() =>
-      page
-        .locator('img')
-        .evaluateAll((photos) =>
-          photos.every(
-            (photo) =>
-              photo.complete ||
-              !photo.checkVisibility({ visibilityProperty: true }),
+    .poll(
+      () =>
+        page
+          .locator('img')
+          .evaluateAll((photos) =>
+            photos.every(
+              (photo) =>
+                photo.complete ||
+                !photo.checkVisibility({ visibilityProperty: true }),
+            ),
           ),
-        ),
+      { timeout: 20_000 },
     )
     .toBe(true)
 }

@@ -69,6 +69,12 @@ const firstOf = (question, group) =>
 // The first questions of the queue are on the first page (20 cards), so tests need no "show more".
 const [priceOne, priceTwo, priceThree] = firstOf('price')
 const [cartonOne, cartonTwo] = firstOf('cartonCount', 'important')
+// An optional carton question stays on the site with the safe default (the count kept).
+const [optionalCarton] = firstOf('cartonCount', 'optional')
+// A pack that is pickup only just because of its kept count: "one piece" lifts it.
+const packFromCount = queue
+  .map((entry) => entry.product)
+  .find((product) => product.review.pickupFromCount && isDistinct(product))
 
 // ── Helpers ────────────────────────────────────────────────────────────────────────────────
 
@@ -330,14 +336,52 @@ test('a product a branch hides is not offered when making an offer for that bran
 test('the data holds questions for owners, and the shop hides a price nobody has approved', async ({
   context,
 }) => {
-  test.skip(!priceOne || !cartonOne, 'no review questions in the data')
+  test.skip(
+    !priceOne || !cartonOne || !optionalCarton,
+    'no review questions in the data',
+  )
   expect(reviewIds.length).toBe(queue.length)
   // A flagged price is in the files but not on the site.
   const { shop } = await openShop(context, priceOne)
   await expect(shop.getByText(t.notFound.title)).toBeVisible()
-  // A carton question is on the site as it is, with its count.
+  // An important carton question waits too, because the shown name may mislead.
   const carton = await openShop(context, cartonOne)
-  await expect(shownName(carton.shop, cartonOne.name)).toBeVisible()
+  await expect(carton.shop.getByText(t.notFound.title)).toBeVisible()
+  // An optional one is on the site as it is, with its count, and can be ordered.
+  const optional = await openShop(context, optionalCarton)
+  await expect(shownName(optional.shop, optionalCarton.name)).toBeVisible()
+})
+
+test('"one piece" for a pack made pickup only by its count lets it be delivered', async ({
+  page,
+  context,
+}) => {
+  test.skip(!packFromCount, 'no such pack in the data')
+  const pickupText = t.products.pickupOnly
+  await openProducts(page, owner)
+  await tab(page, fillIn(p.tabs.review, { count: queue.length })).click()
+  await revealCard(page, packFromCount)
+  // "Whole pack" keeps pickup only.
+  await answerButton(page, packFromCount, 'wholePack').click()
+  const whole = await openShop(context, packFromCount, { branchId: 'kilo-14' })
+  await expect(shownName(whole.shop, packFromCount.name)).toBeVisible()
+  await expect(whole.shop.getByText(pickupText).first()).toBeVisible()
+  // Undo, then "one piece": the name loses the count and the pickup-only mark goes.
+  await screen(page).getByRole('button', { name: p.undo }).click()
+  await revealCard(page, packFromCount)
+  await answerButton(page, packFromCount, 'onePiece').click()
+  await expect(
+    screen(page).getByText(
+      fillIn(p.review.saved.onePiece, {
+        name: packFromCount.review.onePieceName,
+      }),
+    ),
+  ).toBeVisible()
+  const piece = await openShop(context, packFromCount, { branchId: 'kilo-14' })
+  await expect(
+    shownName(piece.shop, packFromCount.review.onePieceName),
+  ).toBeVisible()
+  await expect(piece.shop.getByText(pickupText)).toHaveCount(0)
 })
 
 test('an owner answers the price review: correct, hide, fix the name, one piece or the whole pack, and the shop follows', async ({

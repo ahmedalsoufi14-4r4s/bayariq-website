@@ -5,8 +5,10 @@ const SITE_ORIGIN = 'http://localhost:4173'
 const SITE_URL = `${SITE_ORIGIN}/bayariq-website/`
 
 // Playwright's own default is one browser per two CPU cores. On a computer with many cores that
-// is so many browsers at once that they slow each other down until tests time out, so at most 4.
-// A smaller computer, like GitHub's (4 cores, so 2), keeps its lower default.
+// is so many browsers at once that they slow each other down until tests time out, and they all
+// ask the one `vite preview` server for the product files at the same time (the chat and the
+// photo checks load every category), so at most 3. A smaller computer, like GitHub's (4 cores, so
+// 2), keeps its lower default.
 const PLAYWRIGHT_DEFAULT_WORKERS = Math.max(
   1,
   Math.floor(availableParallelism() / 2),
@@ -21,7 +23,13 @@ export default defineConfig({
   // On GitHub each failed test also becomes an annotation on the run's summary page, so the
   // failure can be read there without opening the whole log.
   reporter: process.env.GITHUB_ACTIONS ? [['list'], ['github']] : 'list',
-  workers: Math.min(4, PLAYWRIGHT_DEFAULT_WORKERS),
+  // A test that is only slow because the computer is busy gets 45 s instead of 30.
+  timeout: 45_000,
+  workers: Math.min(3, PLAYWRIGHT_DEFAULT_WORKERS),
+  // Every wait is for an element or a state, never a fixed time. 5 s (the default) was too short
+  // for the ones that need every category file (the chat's product answers) when other browsers
+  // were busy, so they get 15 s: they still end the moment the element is there.
+  expect: { timeout: 15_000 },
   use: {
     baseURL: SITE_URL,
     // Tests act like a visitor who asked for less motion, so they never wait for animations.

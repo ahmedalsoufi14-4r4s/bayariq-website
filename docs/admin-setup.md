@@ -106,11 +106,13 @@ The Products screen (hide or show a product in a branch; for owners also the pri
 2. `npm.cmd run sync-products` (uploads the products with their review mark and writes `data/product-sync.json`).
 3. Commit and push `data/product-sync.json`. Until then the deploy stops on purpose (the site's files and the database differ), and the live site stays on the last good version.
 
+A second migration, `20261206100000_carton_one_piece.sql`, goes the same way (`db push`, then `sync-products`, then commit `data/product-sync.json`): the answer "one piece" lifts "pickup only" for a pack whose mark came only from a kept carton count.
+
 What staff decide here is kept by POS code, so it survives the next replacement of the product data.
 
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 308 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 313 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite
