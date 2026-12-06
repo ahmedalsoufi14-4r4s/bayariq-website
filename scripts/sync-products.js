@@ -128,6 +128,7 @@ for (let start = 0; start < rows.length; start += BATCH_SIZE) {
     unit: row.unit,
     pickup_only: row.pickupOnly,
     needs_review: row.needsReview,
+    pickup_from_count: row.pickupFromCount,
     prices: row.prices,
   }))
   await post('product_import_rows', batch, secretKey)

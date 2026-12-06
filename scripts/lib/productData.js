@@ -21,9 +21,11 @@ export function toSyncRows(products) {
       category: product.category,
       unit: product.unit,
       pickupOnly: product.pickupOnly === true,
-      // A price that waits for the panel's review: the database does not sell it until an owner
-      // answers.
-      needsReview: product.review?.kind === 'price',
+      // Waits for the panel's review (a flagged price, an important carton count): the database
+      // does not sell it until an owner answers.
+      needsReview: product.review?.hideUntilAnswered === true,
+      // Pickup only just because of a kept carton count: the answer "one piece" lifts it.
+      pickupFromCount: product.review?.pickupFromCount === true,
       prices: Object.fromEntries(
         Object.entries(product.prices).sort(([a], [b]) => byText(a, b)),
       ),

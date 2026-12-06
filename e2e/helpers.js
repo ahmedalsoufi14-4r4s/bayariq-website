@@ -46,9 +46,9 @@ export function allCategoryProducts(id) {
   return readJson(`../public/data/products/${id}.json`)
 }
 
-// A price flagged for the panel's review stays hidden on the site until an owner says it is right.
+// A flagged price or an important carton count stays hidden on the site until an owner answers.
 export function isWaitingForReview(product) {
-  return product.review?.kind === 'price'
+  return product.review?.hideUntilAnswered === true
 }
 
 // The products of one category in every branch as the site shows them before anyone answered a

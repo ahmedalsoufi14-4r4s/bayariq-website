@@ -42,6 +42,7 @@ describe('toSyncRows', () => {
         unit: 'piece',
         pickupOnly: false,
         needsReview: false,
+        pickupFromCount: false,
         prices: { 'al-harazat': 17, 'kilo-14': 16.5 },
       },
     ])
@@ -52,14 +53,43 @@ describe('toSyncRows', () => {
     expect(toSyncRows([cartonOfWater])[0].pickupOnly).toBe(true)
   })
 
-  it('marks a price that waits for the panel’s review, and only that', () => {
-    const odd = { ...milk, review: { kind: 'price', reason: 'veryHigh' } }
-    const carton = {
+  it('marks what waits for the panel’s review (a price, an important carton count), and only that', () => {
+    const odd = {
       ...milk,
-      review: { kind: 'carton_count', important: true, onePieceName: 'x' },
+      review: { kind: 'price', reason: 'veryHigh', hideUntilAnswered: true },
+    }
+    const important = {
+      ...milk,
+      review: {
+        kind: 'carton_count',
+        important: true,
+        onePieceName: 'x',
+        hideUntilAnswered: true,
+      },
+    }
+    const optional = {
+      ...milk,
+      review: { kind: 'carton_count', important: false, onePieceName: 'x' },
     }
     expect(toSyncRows([odd])[0].needsReview).toBe(true)
-    expect(toSyncRows([carton])[0].needsReview).toBe(false)
+    expect(toSyncRows([important])[0].needsReview).toBe(true)
+    expect(toSyncRows([optional])[0].needsReview).toBe(false)
+    expect(toSyncRows([milk])[0].needsReview).toBe(false)
+  })
+
+  it('marks a pack whose pickup-only mark comes only from its kept count', () => {
+    const pack = {
+      ...milk,
+      pickupOnly: true,
+      review: {
+        kind: 'carton_count',
+        important: true,
+        onePieceName: 'x',
+        pickupFromCount: true,
+      },
+    }
+    expect(toSyncRows([pack])[0].pickupFromCount).toBe(true)
+    expect(toSyncRows([milk])[0].pickupFromCount).toBe(false)
   })
 
   it('sorts the rows and the branch prices', () => {
@@ -82,7 +112,10 @@ describe('hashProducts', () => {
   })
 
   it('changes when a product starts waiting for a price review', () => {
-    const odd = { ...milk, review: { kind: 'price', reason: 'sameName' } }
+    const odd = {
+      ...milk,
+      review: { kind: 'price', reason: 'sameName', hideUntilAnswered: true },
+    }
     expect(hashProducts([odd])).not.toBe(hashProducts([milk]))
   })
 

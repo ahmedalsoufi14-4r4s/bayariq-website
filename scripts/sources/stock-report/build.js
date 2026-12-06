@@ -207,7 +207,11 @@ export function buildProducts() {
     .filter((product) => flaggedIds.has(product.id))
     .map((product) => ({
       ...product,
-      review: { kind: 'price', reason: flagReason(product.id) },
+      review: {
+        kind: 'price',
+        reason: flagReason(product.id),
+        hideUntilAnswered: true,
+      },
     }))
 
   const branchIds = Object.values(BRANCH_FILES)
@@ -294,12 +298,21 @@ ${rows.join('\n')}`
     (product) => whyAsked(product) === 'optional',
   )
   // The panel asks the same question: is the price for one piece or the whole pack? The answer
-  // "one piece" gives the name without the count.
+  // "one piece" gives the name without the count. An important one is hidden until it is answered
+  // (the price may mislead); an optional one stays on the site with the safe default, the count
+  // kept. When the pickup-only mark comes only from a count of 12 or more kept because the price
+  // is for the whole carton, "one piece" takes the mark away (pickupFromCount): never for a real
+  // carton, by its unit, its name or data/pickup-only.json.
   for (const product of asked) {
+    const candidate = byId.get(product.id)
+    const important = whyAsked(product) !== 'optional'
     product.review = {
       kind: 'carton_count',
-      important: whyAsked(product) !== 'optional',
-      onePieceName: stripCount(byId.get(product.id).posName, 1),
+      important,
+      onePieceName: stripCount(candidate.posName, 1),
+      ...(important && { hideUntilAnswered: true }),
+      ...(product.pickupOnly &&
+        !isPickupOnly(candidate, pickupOverrides) && { pickupFromCount: true }),
     }
   }
   function perUnit(price, kind) {
@@ -356,13 +369,13 @@ These keep the count for now, with the POS name. Either the price looks like the
 
 ### Important: ${askedImportant.length}
 
-The price looks like the whole pack, or leans to one piece while the name shows the count. A wrong name here can mislead a customer.
+The price looks like the whole pack, or leans to one piece while the name shows the count. A wrong name here can mislead a customer, so these are hidden on the site until an owner answers in the control panel (Products, then Price review): one piece or the whole pack. "One piece" also lifts "pickup only" when only the kept count caused it.
 
 ${countTable(askedImportant)}
 
 ### Optional: ${askedOptional.length}
 
-Small packs the price cannot decide. Keeping the count is the safe default, so these can wait.
+Small packs the price cannot decide. Keeping the count is the safe default, so these stay on the site and can wait.
 
 ${countTable(askedOptional)}
 

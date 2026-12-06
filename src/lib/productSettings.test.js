@@ -15,17 +15,38 @@ const oddPrice = {
   id: 'odd',
   name: 'منتج سعره غريب',
   prices: { 'kilo-14': 250 },
-  review: { kind: 'price', reason: 'veryHigh' },
+  review: { kind: 'price', reason: 'veryHigh', hideUntilAnswered: true },
 }
+// An optional carton question: the product stays on the site with its default.
 const carton = {
   id: 'cola',
   name: 'كولا 24 * 330 مل',
   prices: { 'kilo-14': 2.5 },
   review: {
     kind: 'carton_count',
-    important: true,
+    important: false,
     onePieceName: 'كولا 330 مل',
   },
+}
+// An important carton question: hidden until an owner answers.
+const bigPack = {
+  id: 'pack',
+  name: 'عبوة 24 * 330 مل',
+  prices: { 'kilo-14': 60 },
+  pickupOnly: true,
+  review: {
+    kind: 'carton_count',
+    important: true,
+    onePieceName: 'عبوة 330 مل',
+    hideUntilAnswered: true,
+    pickupFromCount: true,
+  },
+}
+// A real carton (by its unit or name): pickup only whatever the answer.
+const waterCarton = {
+  ...bigPack,
+  id: 'water',
+  review: { ...bigPack.review, pickupFromCount: undefined },
 }
 const none = { hidden: {}, reviews: {} }
 const answer = (decision, name = null) => ({ decision, name })
@@ -77,7 +98,17 @@ describe('isWaitingForReview', () => {
     )
   })
 
-  it('is never true for a carton question or a plain product', () => {
+  it('is true for an important carton count until it is answered', () => {
+    expect(isWaitingForReview(bigPack, {})).toBe(true)
+    expect(isWaitingForReview(bigPack, { pack: answer('approved') })).toBe(
+      false,
+    )
+    expect(isWaitingForReview(bigPack, { pack: answer('fixed', 'x') })).toBe(
+      false,
+    )
+  })
+
+  it('is never true for an optional carton question or a plain product', () => {
     expect(isWaitingForReview(carton, {})).toBe(false)
     expect(isWaitingForReview(milk, {})).toBe(false)
   })
@@ -111,8 +142,37 @@ describe('applyProductSettings', () => {
     expect(fixed.searchText).toBe('كولا 330 مل')
   })
 
-  it('keeps the carton question as it is until it is answered', () => {
+  it('keeps an optional carton question as it is until it is answered', () => {
     expect(applyProductSettings([carton], none)).toEqual([carton])
+  })
+
+  it('hides an important carton count until it is answered', () => {
+    expect(applyProductSettings([bigPack], none)).toEqual([])
+    const wholePack = { ...none, reviews: { pack: answer('approved') } }
+    expect(applyProductSettings([bigPack], wholePack)).toEqual([bigPack])
+  })
+
+  it('"one piece" lifts pickup only when only the kept count caused it', () => {
+    const onePiece = {
+      ...none,
+      reviews: { pack: answer('fixed', 'عبوة 330 مل') },
+    }
+    const [shown] = applyProductSettings([bigPack], onePiece)
+    expect(shown.name).toBe('عبوة 330 مل')
+    expect(shown.pickupOnly).toBeUndefined()
+    // The product in the list is not changed.
+    expect(bigPack.pickupOnly).toBe(true)
+  })
+
+  it('"one piece" never lifts pickup only for a real carton', () => {
+    const onePiece = { ...none, reviews: { water: answer('fixed', 'ماء') } }
+    const [shown] = applyProductSettings([waterCarton], onePiece)
+    expect(shown.pickupOnly).toBe(true)
+  })
+
+  it('"whole pack" keeps pickup only', () => {
+    const wholePack = { ...none, reviews: { pack: answer('approved') } }
+    expect(applyProductSettings([bigPack], wholePack)[0].pickupOnly).toBe(true)
   })
 
   it('takes away the price of a branch that hides the product', () => {

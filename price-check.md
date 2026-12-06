@@ -10,7 +10,7 @@ These keep the count for now, with the POS name. Either the price looks like the
 
 ### Important: 89
 
-The price looks like the whole pack, or leans to one piece while the name shows the count. A wrong name here can mislead a customer.
+The price looks like the whole pack, or leans to one piece while the name shows the count. A wrong name here can mislead a customer, so these are hidden on the site until an owner answers in the control panel (Products, then Price review): one piece or the whole pack. "One piece" also lifts "pickup only" when only the kept count caused it.
 
 | Id | Name in the POS (shown for now) | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -106,7 +106,7 @@ The price looks like the whole pack, or leans to one piece while the name shows 
 
 ### Optional: 176
 
-Small packs the price cannot decide. Keeping the count is the safe default, so these can wait.
+Small packs the price cannot decide. Keeping the count is the safe default, so these stay on the site and can wait.
 
 | Id | Name in the POS (shown for now) | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
 | --- | --- | --- | --- | --- | --- | --- |
