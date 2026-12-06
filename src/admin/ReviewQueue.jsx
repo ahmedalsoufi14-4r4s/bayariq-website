@@ -98,9 +98,13 @@ function ReviewQueue({ queue, busyCode, onAnswer }) {
                   <p className="text-sm">
                     {question === 'price'
                       ? `${texts.reason[product.review.reason]} ${texts.priceHint}`
-                      : fillIn(texts.cartonHint, {
-                          name: product.review.onePieceName,
-                        })}
+                      : product.review.shownAs === 'onePiece'
+                        ? fillIn(texts.cartonHintShownAsOne, {
+                            name: product.review.wholePackName,
+                          })
+                        : fillIn(texts.cartonHint, {
+                            name: product.review.onePieceName,
+                          })}
                   </p>
                 </div>
                 {isRenaming ? (

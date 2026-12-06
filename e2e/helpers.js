@@ -46,7 +46,7 @@ export function allCategoryProducts(id) {
   return readJson(`../public/data/products/${id}.json`)
 }
 
-// A flagged price or an important carton count stays hidden on the site until an owner answers.
+// A flagged price stays hidden on the site until an owner answers (the carton questions do not).
 export function isWaitingForReview(product) {
   return product.review?.hideUntilAnswered === true
 }

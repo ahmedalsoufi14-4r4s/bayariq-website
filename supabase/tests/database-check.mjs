@@ -17,7 +17,7 @@ await db.exec(`
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key, email text);
+  create table auth.users (id uuid primary key, email text, last_sign_in_at timestamptz);
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated, service_role;
@@ -2025,6 +2025,260 @@ check(
   'a real carton stays pickup only, whatever the answer',
   r.error === 'pickup_only_in_delivery',
   r,
+)
+
+// ── Stage F: the Users screen ───────────────────────────────────────────────────────────────
+const OWNER_2 = '00000000-0000-0000-0000-000000000004'
+const NEW_MANAGER = '00000000-0000-0000-0000-000000000005'
+await db.exec(`
+  insert into auth.users values ('${OWNER_2}', 'o2@x', now()), ('${NEW_MANAGER}', 'new@x', null);
+  update auth.users set last_sign_in_at = now() where id = '${OWNER}';
+`)
+const staffRow = async (id) =>
+  (
+    await db.query(
+      'select role, branch_id, display_name, active from public.staff where user_id = $1',
+      [id],
+    )
+  ).rows[0]
+r = await as('authenticated', OWNER, 'select public.list_staff() as s')
+check(
+  'an owner lists the staff with their emails, owners first, and who they are',
+  r.rows?.[0]?.s?.length === 2 &&
+    r.rows[0].s[0].email === 'o@x' &&
+    r.rows[0].s[0].isMe === true &&
+    r.rows[0].s[0].signedIn === true &&
+    r.rows[0].s[1].branchId === 'kilo-14',
+  r,
+)
+for (const [role, sub, who] of [
+  ['authenticated', MANAGER_K14, 'a manager'],
+  ['authenticated', STRANGER, 'a login without a staff row'],
+  ['anon', null, 'a visitor'],
+]) {
+  r = await as(role, sub, 'select public.list_staff() as s')
+  check(`${who} cannot list the staff`, !!r.error, r)
+  r = await as(
+    role,
+    sub,
+    `select public.add_staff_member('${NEW_MANAGER}', 'x', 'kilo-14')`,
+  )
+  check(`${who} cannot add a manager`, !!r.error, r)
+  r = await as(role, sub, `select public.set_staff_active('${OWNER}', false)`)
+  check(`${who} cannot turn a login off`, !!r.error, r)
+  r = await as(
+    role,
+    sub,
+    `select public.set_staff_branch('${MANAGER_K14}', 'al-mahamid')`,
+  )
+  check(`${who} cannot move a manager`, !!r.error, r)
+}
+check(
+  'nobody changed a staff row meanwhile',
+  (await staffRow(OWNER)).active === true &&
+    (await staffRow(MANAGER_K14)).branch_id === 'kilo-14',
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `update public.staff set branch_id = 'al-mahamid' where user_id = '${MANAGER_K14}' returning 1`,
+)
+check(
+  'a manager cannot change their own row directly',
+  !!r.error || r.rows.length === 0,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `insert into public.staff (user_id, role) values ('${OWNER_2}', 'owner') returning 1`,
+)
+check(
+  'even an owner cannot write the staff table directly (only through the functions)',
+  !!r.error,
+  r,
+)
+
+const addRefusals = [
+  [NEW_MANAGER, '   ', 'kilo-14', 'invalid_name'],
+  [NEW_MANAGER, 'ا'.repeat(61), 'kilo-14', 'invalid_name'],
+  [NEW_MANAGER, 'سعيد', 'nowhere', 'unknown_branch'],
+  ['00000000-0000-0000-0000-0000000000ff', 'سعيد', 'kilo-14', 'unknown_user'],
+  [MANAGER_K14, 'سعيد', 'kilo-14', 'already_staff'],
+]
+for (const [id, name, branch, code] of addRefusals) {
+  r = await as(
+    'authenticated',
+    OWNER,
+    'select public.add_staff_member($1, $2, $3)',
+    [id, name, branch],
+  )
+  check(`adding a manager is refused: ${code}`, r.error === code, r)
+}
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.add_staff_member($1, $2, $3)',
+  [NEW_MANAGER, '  سعيد  ', 'al-hamdaniyah'],
+)
+const added = await staffRow(NEW_MANAGER)
+check(
+  'an owner adds an invited manager to their branch, name trimmed, active',
+  !r.error &&
+    added?.role === 'manager' &&
+    added.branch_id === 'al-hamdaniyah' &&
+    added.display_name === 'سعيد' &&
+    added.active,
+  { r, added },
+)
+r = await as('authenticated', OWNER, 'select public.list_staff() as s')
+check(
+  'the new manager is listed as not signed in yet',
+  r.rows?.[0]?.s?.find((row) => row.email === 'new@x')?.signedIn === false,
+  r,
+)
+
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_branch('${NEW_MANAGER}', 'al-mahamid')`,
+)
+check(
+  'an owner moves a manager to another branch',
+  !r.error && (await staffRow(NEW_MANAGER)).branch_id === 'al-mahamid',
+  r,
+)
+for (const [id, branch, code] of [
+  [NEW_MANAGER, 'nowhere', 'unknown_branch'],
+  [OWNER, 'kilo-14', 'not_a_manager'],
+  ['00000000-0000-0000-0000-0000000000ff', 'kilo-14', 'unknown_staff'],
+]) {
+  r = await as(
+    'authenticated',
+    OWNER,
+    'select public.set_staff_branch($1, $2)',
+    [id, branch],
+  )
+  check(`moving a manager is refused: ${code}`, r.error === code, r)
+}
+
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${OWNER}', false)`,
+)
+check(
+  'an owner cannot turn themselves off',
+  r.error === 'not_yourself' && (await staffRow(OWNER)).active,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${NEW_MANAGER}', null)`,
+)
+check('turning off needs a clear on or off', r.error === 'invalid_request', r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${MANAGER_K14}', false)`,
+)
+check(
+  'an owner turns a manager off',
+  !r.error && (await staffRow(MANAGER_K14)).active === false,
+  r,
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  'select count(*)::int as n from public.orders',
+)
+check('a manager who is off sees no orders any more', r.rows?.[0]?.n === 0, r)
+const k14Order = (
+  await db.query(
+    `select id from public.orders where branch_id = 'kilo-14' limit 1`,
+  )
+).rows[0]?.id
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `select public.set_order_status($1, 'confirmed', null)`,
+  [k14Order],
+)
+check(
+  'a manager who is off cannot change an order of their branch',
+  !!k14Order && !!r.error,
+  { k14Order, r },
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${MANAGER_K14}', true)`,
+)
+check(
+  'an owner turns the manager on again',
+  !r.error && (await staffRow(MANAGER_K14)).active === true,
+  r,
+)
+
+// A second owner: owners can turn each other off, but never the last one who is on.
+await db.exec(
+  `insert into public.staff (user_id, role, display_name) values ('${OWNER_2}', 'owner', 'مالك 2')`,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${OWNER_2}', false)`,
+)
+check(
+  'an owner turns another owner off',
+  !r.error && (await staffRow(OWNER_2)).active === false,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER_2,
+  `select public.set_staff_active('${OWNER}', false)`,
+)
+check(
+  'an owner who is off can do nothing',
+  r.error === 'not_allowed' && (await staffRow(OWNER)).active,
+  r,
+)
+await db.exec(
+  `update public.staff set active = true where user_id = '${OWNER_2}'`,
+)
+await db.exec(
+  `update public.staff set active = false where user_id = '${OWNER}'`,
+)
+r = await as(
+  'authenticated',
+  OWNER_2,
+  `select public.set_staff_active('${OWNER}', true)`,
+)
+check(
+  'an owner turns another owner on again',
+  !r.error && (await staffRow(OWNER)).active,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${OWNER_2}', false)`,
+)
+check('with two owners on, one can turn the other off', !r.error, r)
+r = await as(
+  'authenticated',
+  OWNER_2,
+  `select public.set_staff_active('${OWNER}', false)`,
+)
+check(
+  'the owner who is off cannot turn the last one off',
+  r.error === 'not_allowed',
+  r,
+)
+await db.exec(
+  `delete from public.staff where user_id in ('${OWNER_2}', '${NEW_MANAGER}')`,
 )
 
 await db.exec(

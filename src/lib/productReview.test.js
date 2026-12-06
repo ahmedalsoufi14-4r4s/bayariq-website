@@ -25,7 +25,6 @@ const carton = (id, name, important) => ({
     kind: 'carton_count',
     important,
     onePieceName: `${name} حبة`,
-    ...(important && { hideUntilAnswered: true }),
   },
 })
 const plain = { id: 'milk', name: 'حليب', prices: { 'kilo-14': 17 } }
@@ -111,6 +110,24 @@ describe('buildAnswer', () => {
     expect(buildAnswer(product, 'hide').decision).toBe('hidden')
   })
 
+  it('puts the count back with "whole pack" on one shown as one piece while it waits', () => {
+    const product = carton('c2', 'لبنة 200 جم', true)
+    product.review = {
+      ...product.review,
+      onePieceName: 'لبنة 200 جم',
+      shownAs: 'onePiece',
+      wholePackName: 'لبنة 2 * 200 جم',
+    }
+    expect(buildAnswer(product, 'wholePack')).toEqual({
+      code: 'c2',
+      kind: 'carton_count',
+      decision: 'fixed',
+      name: 'لبنة 2 * 200 جم',
+      carton: 'wholePack',
+    })
+    expect(buildAnswer(product, 'onePiece').name).toBe('لبنة 200 جم')
+  })
+
   it('refuses an answer that does not fit the question', () => {
     expect(buildAnswer(price('p1', 'x'), 'onePiece')).toBeNull()
     expect(buildAnswer(carton('c1', 'x', true), 'correct')).toBeNull()
@@ -172,7 +189,8 @@ describe('isOnSite', () => {
       true,
     )
     expect(isOnSite(plain, { milk: { decision: 'hidden' } })).toBe(false)
-    expect(isOnSite(carton('c1', 'x', true), {})).toBe(false)
+    // A carton question stays on the site while it waits, important or not.
+    expect(isOnSite(carton('c1', 'x', true), {})).toBe(true)
     expect(isOnSite(carton('c2', 'x', false), {})).toBe(true)
     expect(isOnSite(plain, {})).toBe(true)
   })

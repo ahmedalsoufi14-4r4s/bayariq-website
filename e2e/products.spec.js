@@ -344,9 +344,13 @@ test('the data holds questions for owners, and the shop hides a price nobody has
   // A flagged price is in the files but not on the site.
   const { shop } = await openShop(context, priceOne)
   await expect(shop.getByText(t.notFound.title)).toBeVisible()
-  // An important carton question waits too, because the shown name may mislead.
+  // A carton question never hides the product: an important one whose price leans to one piece is
+  // shown as one piece while it waits.
   const carton = await openShop(context, cartonOne)
-  await expect(carton.shop.getByText(t.notFound.title)).toBeVisible()
+  await expect(shownName(carton.shop, cartonOne.name)).toBeVisible()
+  if (cartonOne.review.shownAs === 'onePiece') {
+    expect(cartonOne.name).toBe(cartonOne.review.onePieceName)
+  }
   // An optional one is on the site as it is, with its count, and can be ordered.
   const optional = await openShop(context, optionalCarton)
   await expect(shownName(optional.shop, optionalCarton.name)).toBeVisible()
@@ -474,7 +478,8 @@ test('an owner answers the price review: correct, hide, fix the name, one piece 
   const renamedShop = await openShop(context, priceThree)
   await expect(shownName(renamedShop.shop, 'اسم جديد للاختبار')).toBeVisible()
 
-  // A carton count: "one piece" shows the name without the count, "whole pack" keeps it.
+  // A carton count: "one piece" shows the name without the count, "whole pack" keeps it (or puts
+  // it back, for one shown as one piece while it waited).
   await revealCard(page, cartonOne)
   await expect(reviewCard(page, cartonOne)).toContainText(
     p.review.question.cartonCount,
@@ -493,15 +498,16 @@ test('an owner answers the price review: correct, hide, fix the name, one piece 
   ).toBeVisible()
 
   await revealCard(page, cartonTwo)
+  const packName = cartonTwo.review.wholePackName ?? cartonTwo.name
   await answerButton(page, cartonTwo, 'wholePack').click()
   await expect(
     screen(page).getByText(
-      fillIn(p.review.saved.wholePack, { name: cartonTwo.name }),
+      fillIn(p.review.saved.wholePack, { name: packName }),
     ),
   ).toBeVisible()
   await expect(reviewCard(page, cartonTwo)).toHaveCount(0)
   const packShop = await openShop(context, cartonTwo)
-  await expect(shownName(packShop.shop, cartonTwo.name)).toBeVisible()
+  await expect(shownName(packShop.shop, packName)).toBeVisible()
 
   // Answered questions are gone from the list for good: a reload still shows the smaller list.
   const left = queue.length - 5

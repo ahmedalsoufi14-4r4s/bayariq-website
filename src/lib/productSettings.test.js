@@ -28,7 +28,8 @@ const carton = {
     onePieceName: 'كولا 330 مل',
   },
 }
-// An important carton question: hidden until an owner answers.
+// An important carton question whose price is for the whole pack: it stays on the site with the
+// count, pickup only because of that count.
 const bigPack = {
   id: 'pack',
   name: 'عبوة 24 * 330 مل',
@@ -38,8 +39,20 @@ const bigPack = {
     kind: 'carton_count',
     important: true,
     onePieceName: 'عبوة 330 مل',
-    hideUntilAnswered: true,
     pickupFromCount: true,
+  },
+}
+// An important carton question whose price leans to one piece: shown as one piece while it waits.
+const leaning = {
+  id: 'lean',
+  name: 'لبنة 200 جم',
+  prices: { 'kilo-14': 6 },
+  review: {
+    kind: 'carton_count',
+    important: true,
+    onePieceName: 'لبنة 200 جم',
+    shownAs: 'onePiece',
+    wholePackName: 'لبنة 2 * 200 جم',
   },
 }
 // A real carton (by its unit or name): pickup only whatever the answer.
@@ -98,17 +111,9 @@ describe('isWaitingForReview', () => {
     )
   })
 
-  it('is true for an important carton count until it is answered', () => {
-    expect(isWaitingForReview(bigPack, {})).toBe(true)
-    expect(isWaitingForReview(bigPack, { pack: answer('approved') })).toBe(
-      false,
-    )
-    expect(isWaitingForReview(bigPack, { pack: answer('fixed', 'x') })).toBe(
-      false,
-    )
-  })
-
-  it('is never true for an optional carton question or a plain product', () => {
+  it('is never true for a carton question, important or not, or a plain product', () => {
+    expect(isWaitingForReview(bigPack, {})).toBe(false)
+    expect(isWaitingForReview(leaning, {})).toBe(false)
     expect(isWaitingForReview(carton, {})).toBe(false)
     expect(isWaitingForReview(milk, {})).toBe(false)
   })
@@ -146,10 +151,23 @@ describe('applyProductSettings', () => {
     expect(applyProductSettings([carton], none)).toEqual([carton])
   })
 
-  it('hides an important carton count until it is answered', () => {
-    expect(applyProductSettings([bigPack], none)).toEqual([])
+  it('keeps an important carton count on the site while it waits', () => {
+    expect(applyProductSettings([bigPack, leaning], none)).toEqual([
+      bigPack,
+      leaning,
+    ])
     const wholePack = { ...none, reviews: { pack: answer('approved') } }
     expect(applyProductSettings([bigPack], wholePack)).toEqual([bigPack])
+  })
+
+  it('"whole pack" puts the count back on one shown as one piece', () => {
+    const wholePack = {
+      ...none,
+      reviews: { lean: answer('fixed', 'لبنة 2 * 200 جم') },
+    }
+    expect(applyProductSettings([leaning], wholePack)[0].name).toBe(
+      'لبنة 2 * 200 جم',
+    )
   })
 
   it('"one piece" lifts pickup only when only the kept count caused it', () => {
@@ -165,7 +183,10 @@ describe('applyProductSettings', () => {
   })
 
   it('"one piece" never lifts pickup only for a real carton', () => {
-    const onePiece = { ...none, reviews: { water: answer('fixed', 'ماء') } }
+    const onePiece = {
+      ...none,
+      reviews: { water: answer('fixed', 'عبوة 330 مل') },
+    }
     const [shown] = applyProductSettings([waterCarton], onePiece)
     expect(shown.pickupOnly).toBe(true)
   })
@@ -173,6 +194,12 @@ describe('applyProductSettings', () => {
   it('"whole pack" keeps pickup only', () => {
     const wholePack = { ...none, reviews: { pack: answer('approved') } }
     expect(applyProductSettings([bigPack], wholePack)[0].pickupOnly).toBe(true)
+    // A name fixed by hand is not "one piece" either.
+    const renamed = {
+      ...none,
+      reviews: { pack: answer('fixed', 'عبوة كبيرة') },
+    }
+    expect(applyProductSettings([bigPack], renamed)[0].pickupOnly).toBe(true)
   })
 
   it('takes away the price of a branch that hides the product', () => {

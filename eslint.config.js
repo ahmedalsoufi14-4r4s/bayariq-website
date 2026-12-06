@@ -23,4 +23,9 @@ export default defineConfig([
     files: ['scripts/**/*.js', '*.config.js'],
     languageOptions: { globals: globals.node },
   },
+  {
+    // The Edge Functions run in Deno on Supabase, which has "Deno" and the web's globals.
+    files: ['supabase/functions/**/*.js'],
+    languageOptions: { globals: { ...globals.browser, Deno: 'readonly' } },
+  },
 ])

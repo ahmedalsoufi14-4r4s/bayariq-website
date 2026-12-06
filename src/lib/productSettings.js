@@ -38,19 +38,24 @@ export function productSettingsFromSettings(settings) {
   return { hidden, reviews }
 }
 
-// Is this product still waiting for an owner's answer? A flagged price and an important carton
-// count are hidden until the answer is "approved" or "fixed"; the optional carton counts are not
-// (the build leaves `hideUntilAnswered` off them).
+// Is this product still waiting for an owner's answer? A flagged price is hidden until the answer
+// is "approved" or "fixed"; the carton counts are not (the build leaves `hideUntilAnswered` off
+// them, they stay on the site while they wait).
 export function isWaitingForReview(product, reviews) {
   if (product.review?.hideUntilAnswered !== true) return false
   const decision = reviews[product.id]?.decision
   return decision !== 'approved' && decision !== 'fixed'
 }
 
-// Did an owner answer "one piece" to the carton question of this product? That is the only way a
-// carton question ends as "fixed" (the other answers are "approved" or "hidden").
+// Did an owner answer "one piece" to the carton question of this product? The answer is "fixed"
+// with the one-piece name ("whole pack" is "approved", or "fixed" with the name that keeps the
+// count when the product is shown as one piece while it waits).
 function isOnePieceAnswer(product, answer) {
-  return product.review?.kind === 'carton_count' && answer?.decision === 'fixed'
+  return (
+    product.review?.kind === 'carton_count' &&
+    answer?.decision === 'fixed' &&
+    answer.name === product.review.onePieceName
+  )
 }
 
 // The products as the staff left them: a product an owner hid, or whose price still waits for the

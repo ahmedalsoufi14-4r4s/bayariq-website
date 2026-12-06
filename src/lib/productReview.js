@@ -2,6 +2,8 @@
 // products flagged by the build carry `review` (scripts/sources/stock-report/build.js):
 //   { kind: 'price', reason: 'sameName' | 'branchGap' | 'veryHigh' }       the price looks wrong
 //   { kind: 'carton_count', important, onePieceName }                      one piece or a pack?
+// A carton count whose price leans to one piece is shown as one piece while it waits
+// (`shownAs: 'onePiece'`, with `wholePackName`, the name that keeps the count).
 // An owner's answer is a row of product_reviews, keyed by the POS code (the product's id), so it
 // still counts after the product data is replaced. This data is temporary (a stand-in until the
 // DataSpace API), so the queue stays simple.
@@ -40,9 +42,10 @@ export const ANSWERS = {
 }
 
 // The answer to save (what saveReview takes), or null when it cannot be made: a new name must be
-// 1 to 200 characters. "One piece" gives the name without the pack's count.
+// 1 to 200 characters. "One piece" gives the name without the pack's count; "whole pack" keeps the
+// name, or puts the count back when the product is shown as one piece while it waits.
 export function buildAnswer(product, choice, newName = '') {
-  const { kind, onePieceName } = product.review
+  const { kind, onePieceName, wholePackName } = product.review
   const base = { code: product.id, kind }
   if (choice === 'hide') return { ...base, decision: 'hidden' }
   if (kind === 'price' && choice === 'correct') {
@@ -62,7 +65,9 @@ export function buildAnswer(product, choice, newName = '') {
     }
   }
   if (kind === 'carton_count' && choice === 'wholePack') {
-    return { ...base, decision: 'approved', carton: 'wholePack' }
+    return wholePackName
+      ? { ...base, decision: 'fixed', name: wholePackName, carton: 'wholePack' }
+      : { ...base, decision: 'approved', carton: 'wholePack' }
   }
   return null
 }

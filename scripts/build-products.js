@@ -42,9 +42,9 @@ const branchIds = readJson('src/data/store.json').branches.map(
 // Each product with its keys always in the same order, so the files only change when the data
 // does: { id, posCode?, name, category, unit, prices, featured?, pickupOnly?, image?, review? }.
 // A product with `review` has a question for the control panel's price review (see the source's
-// build.js). With `hideUntilAnswered` (a flagged price, an important carton count) it is hidden on
-// the site until an owner answers, so it is not counted and never featured; the others stay on
-// the site with their default.
+// build.js). With `hideUntilAnswered` (a flagged price) it is hidden on the site until an owner
+// answers, so it is not counted and never featured; the others (the carton counts) stay on the
+// site with their default.
 const products = sourceProducts.map((product) => ({
   id: product.id,
   ...(product.posCode && { posCode: product.posCode }),

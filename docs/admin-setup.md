@@ -70,7 +70,9 @@ Supabase dashboard → **Authentication** → **URL Configuration**:
 
 "Forgot password" in the panel sends a link to that page, where the person chooses a new password. Supabase only sends people back to addresses on this list.
 
-## 7. Add a branch manager (dashboard, until the users screen in Stage F)
+## 7. Add a branch manager by hand (only if the Users screen cannot be used)
+
+Normally an owner invites managers in the panel's **الفريق** (Users) screen, below. By hand, in the dashboard:
 
 1. **Authentication** → **Users** → **Add user** → **Create new user**: their email and a temporary password, tick **Auto Confirm User**. Give them the password in person; they can change it with "forgot password".
 2. **SQL Editor**, with their email, name and branch (`al-mahamid`, `kilo-14`, `al-hamdaniyah` or `al-harazat`):
@@ -110,9 +112,44 @@ A second migration, `20261206100000_carton_one_piece.sql`, goes the same way (`d
 
 What staff decide here is kept by POS code, so it survives the next replacement of the product data.
 
+On 6 Dec 2026 the carton questions stopped hiding products (only the 168 flagged prices wait hidden): the 86 whose price leans to one piece show the one-piece name, the others keep the count. That changed the data, so `npm.cmd run sync-products` and a commit of `data/product-sync.json` are needed once more (no migration for it).
+
+## Users (Stage F)
+
+The **الفريق** (Users) screen, owners only: invite a branch manager by email (name, email, branch), see who is on, who is invited and has not signed in yet, and who is off, move a manager to another branch, and turn a login off or on (never your own, never the last owner). Inviting and turning off need the secret key, so they run in two **Edge Functions** on Supabase (`supabase/functions/invite-staff` and `set-staff-active`); the panel never sees the key.
+
+Do these once, in this order, in PowerShell in the project folder:
+
+1. **The database part** (`20261206120000_staff_users.sql`): `npx.cmd supabase db push --remote`, answer `Y`.
+2. **Give the functions the secret key**, straight from `.env.secret` (the key never appears on screen or in a chat; Supabase does not accept names that start with `SUPABASE_`, hence `STAFF_SECRET_KEY`):
+   ```powershell
+   (Get-Content .env.secret | Select-String '^SUPABASE_SECRET_KEY=').Line -replace '^SUPABASE_SECRET_KEY=', 'STAFF_SECRET_KEY=' | Set-Content -Encoding ascii .env.functions
+   npx.cmd supabase secrets set --env-file .env.functions
+   Remove-Item .env.functions
+   ```
+   `npx.cmd supabase secrets list` then shows `STAFF_SECRET_KEY` (only a fingerprint of it, never the key).
+3. **Deploy the two functions:**
+   ```powershell
+   npx.cmd supabase functions deploy invite-staff --no-verify-jwt
+   npx.cmd supabase functions deploy set-staff-active --no-verify-jwt
+   ```
+   `--no-verify-jwt` is on purpose (also in `supabase/config.toml`): the functions check the login themselves, through the database, which refuses anyone who is not an owner. If the deploy says it needs Docker, add `--use-api` to each line.
+4. **The invite email in Arabic** (dashboard): **Authentication** → **Emails** → **Templates** → **Invite user**. Subject: `دعوة إلى لوحة أسواق بيارق الخير`. Body: everything in `supabase/templates/invite.html` below the first comment. **Save**. The link in it leads to `admin.html` (the Site URL and Redirect URLs of step 6), where the manager chooses a password.
+5. **An email sender** (dashboard, needed before the first real invite): Supabase's own sender delivers only to the addresses of your Supabase team, and only a few emails an hour. For managers' emails (and "forgot password"), **Authentication** → **Emails** → **SMTP Settings** → turn on **Custom SMTP** with the store's email account or an email service (Gmail with an app password, Brevo, Resend…): host, port, user and password go only into that dashboard form. Sender name: `أسواق بيارق الخير`.
+6. **Try it:** sign in as owner → **الفريق** → **دعوة مدير فرع** with a second email of yours. The email arrives in Arabic; its button opens the panel, which asks for a password ("أهلًا بك! اختر كلمة المرور"), then shows only that branch. Then turn it off in **الفريق**: signing in with it says the account is off.
+
+Until steps 2 and 3 are done, inviting and turning off say "خدمة الدعوات لم تُجهَّز بعد"; the list and moving a manager work after step 1.
+
+## Backups, new branches, the DataSpace API
+
+- `docs/database-export.md`: a backup with `pg_dump`, and moving the database.
+- `docs/new-branch.md`: adding a fifth branch.
+- `docs/dataspace-api.md`: replacing the stock reports with the DataSpace API.
+- `docs/manager-guide/manager-guide-ar.pdf`: the one-page Arabic guide to send the branch managers (made from `guide-ar.html` with `node scripts/make-guide-pdf.js`).
+
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 313 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 357 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite

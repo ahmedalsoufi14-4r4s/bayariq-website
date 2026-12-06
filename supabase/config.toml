@@ -7,3 +7,21 @@ project_id = "bayariq-website"
 [auth]
 # Logins are invite-only, also on a local `supabase start`.
 enable_signup = false
+
+# The invite email in Arabic, for a local `supabase start`. The hosted project gets the same text
+# by hand in the dashboard (docs/admin-setup.md, "Users").
+[auth.email.template.invite]
+subject = "دعوة إلى لوحة أسواق بيارق الخير"
+content_path = "./supabase/templates/invite.html"
+
+# The Users screen's Edge Functions (Stage F), in JavaScript. Supabase's own check of the login
+# before the function runs is off, because the function checks it itself: every call it makes
+# with the caller's login goes through the database's rules, which refuse anyone who is not an
+# owner (see supabase/functions/_shared/staffActions.js).
+[functions.invite-staff]
+entrypoint = "./functions/invite-staff/index.js"
+verify_jwt = false
+
+[functions.set-staff-active]
+entrypoint = "./functions/set-staff-active/index.js"
+verify_jwt = false

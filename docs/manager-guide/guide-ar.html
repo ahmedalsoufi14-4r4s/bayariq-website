@@ -1,0 +1,239 @@
+<!doctype html>
+<!-- The one-page guide for branch managers, in Arabic. `node scripts/make-guide-pdf.js` turns it
+     into docs/manager-guide/manager-guide-ar.pdf (one A4 page) to send them. The words in « »
+     are the panel's own buttons (src/i18n/admin.ar.json): change them here when they change. -->
+<html lang="ar" dir="rtl">
+  <head>
+    <meta charset="utf-8" />
+    <title>دليل مدير الفرع: لوحة أسواق بيارق الخير</title>
+    <style>
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 400;
+        src: url('../../public/fonts/ibm-plex-sans-arabic-400-arabic.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 700;
+        src: url('../../public/fonts/ibm-plex-sans-arabic-700-arabic.woff2')
+          format('woff2');
+      }
+      @font-face {
+        font-family: 'IBM Plex Sans Arabic';
+        font-weight: 400;
+        src: url('../../public/fonts/ibm-plex-sans-arabic-400-latin.woff2')
+          format('woff2');
+        unicode-range: U+0000-00FF;
+      }
+      @page {
+        size: A4;
+        margin: 12mm 14mm;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font-family: 'IBM Plex Sans Arabic', Tahoma, sans-serif;
+        font-size: 10.5pt;
+        line-height: 1.6;
+        color: #10231a;
+      }
+      header {
+        background: #048157;
+        color: #ffffff;
+        border-radius: 10px;
+        padding: 10px 16px;
+        margin-bottom: 10px;
+      }
+      h1 {
+        font-size: 17pt;
+        margin: 0;
+      }
+      header p {
+        margin: 2px 0 0;
+      }
+      .address {
+        direction: ltr;
+        unicode-bidi: isolate;
+        font-weight: 700;
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 10px;
+      }
+      section {
+        border: 1px solid #d4e2da;
+        border-radius: 10px;
+        padding: 8px 12px;
+        break-inside: avoid;
+      }
+      h2 {
+        font-size: 12.5pt;
+        color: #03704b;
+        margin: 0 0 4px;
+      }
+      h2 span {
+        display: inline-block;
+        min-width: 1.6em;
+        text-align: center;
+        background: #03704b;
+        color: #ffffff;
+        border-radius: 999px;
+        margin-inline-end: 6px;
+      }
+      ol,
+      ul {
+        margin: 0;
+        padding-inline-start: 1.2em;
+      }
+      li {
+        margin: 1px 0;
+      }
+      b {
+        color: #03704b;
+      }
+      .wide {
+        grid-column: 1 / -1;
+      }
+      .steps {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 4px;
+        align-items: center;
+        margin: 4px 0;
+      }
+      .steps span {
+        border: 1px solid #03704b;
+        border-radius: 999px;
+        padding: 0 8px;
+        font-weight: 700;
+        color: #03704b;
+      }
+      footer {
+        margin-top: 10px;
+        font-size: 9.5pt;
+        color: #4b5d54;
+      }
+    </style>
+  </head>
+  <body>
+    <header>
+      <h1>دليل مدير الفرع: لوحة أسواق بيارق الخير</h1>
+      <p>
+        اللوحة صفحة على الإنترنت تعمل على الجوال والكمبيوتر:
+        <span class="address"
+          >ahmedalsoufi14-4r4s.github.io/bayariq-website/admin.html</span
+        >
+      </p>
+    </header>
+
+    <div class="grid">
+      <section>
+        <h2><span>1</span>الدخول</h2>
+        <ol>
+          <li>
+            أول مرة: افتح بريد الدعوة واضغط <b>«اختر كلمة المرور»</b>، واكتب
+            كلمة مرور من 8 أحرف على الأقل، ثم <b>«احفظ كلمة المرور»</b>.
+          </li>
+          <li>
+            بعد ذلك: افتح الرابط، واكتب بريدك وكلمة المرور، ثم <b>«دخول»</b>.
+          </li>
+          <li>
+            نسيت كلمة المرور؟ اضغط <b>«نسيت كلمة المرور؟»</b> وسيصلك رابط على
+            بريدك.
+          </li>
+          <li>
+            نصيحة: أضف الصفحة إلى الشاشة الرئيسية للجوال، وأبقِها مفتوحة على
+            جهاز الفرع.
+          </li>
+        </ol>
+      </section>
+
+      <section>
+        <h2><span>2</span>الطلبات</h2>
+        <ul>
+          <li>
+            الطلب الجديد يظهر وحده مع صوت قصير (اضغط على الصفحة مرة واحدة بعد
+            فتحها ليسمح الجهاز بالصوت).
+          </li>
+          <li>
+            اضغط الطلب لترى المنتجات والعنوان والدفع، ومنه
+            <b>«اتصال»</b> بالعميل أو <b>«واتساب»</b>.
+          </li>
+          <li>
+            لإلغاء طلب: <b>«إلغاء الطلب»</b> واكتب السبب. يظهر في السجل من غيّر
+            كل خطوة ومتى.
+          </li>
+        </ul>
+      </section>
+
+      <section class="wide">
+        <h2><span>3</span>خطوات الطلب: اضغط الزر التالي كلما تقدّم الطلب</h2>
+        <div class="steps">
+          توصيل:
+          <span>جديد</span> ← <span>ابدأ التجهيز</span> ←
+          <span>خرج للتوصيل</span> ←
+          <span>تم التوصيل</span>
+        </div>
+        <div class="steps">
+          استلام من الفرع:
+          <span>جديد</span> ← <span>ابدأ التجهيز</span> ←
+          <span>جاهز للاستلام</span> ←
+          <span>تم الاستلام</span>
+        </div>
+        الكراتين والشدّات للاستلام من الفرع فقط، ولا تدخل في طلبات التوصيل.
+      </section>
+
+      <section>
+        <h2><span>4</span>عرض جديد</h2>
+        <ol>
+          <li>من <b>«العروض»</b> اضغط <b>«عرض جديد»</b>.</li>
+          <li><b>الاسم</b>: اسم العرض ووصف قصير، وصورة إن أردت.</li>
+          <li>
+            <b>المنتجات</b>: اكتب حرفين من اسم المنتج واختره (حتى 40 منتجًا).
+          </li>
+          <li><b>الأيام</b>: أول يوم وآخر يوم من التقويم.</li>
+          <li><b>الفروع</b>: فرعك.</li>
+          <li>
+            <b>المعاينة</b>: راجع شكله كما يراه الزبون، ثم
+            <b>«نشر العرض»</b> (أو <b>«حفظ دون نشر»</b>).
+          </li>
+        </ol>
+        الأسعار في العرض هي أسعار الكاشير نفسها. للإيقاف المؤقت: <b>«إيقاف»</b>.
+      </section>
+
+      <section>
+        <h2><span>5</span>إخفاء منتج نفد أو لا يُباع</h2>
+        <ol>
+          <li>
+            من <b>«المنتجات»</b> اكتب في <b>«ابحث عن منتج»</b> اسمه أو رقمه.
+          </li>
+          <li>
+            اضغط المفتاح بجانبه فيتغيّر من <b>«ظاهر»</b> إلى <b>«مخفي»</b>.
+            يختفي من موقع فرعك فورًا.
+          </li>
+          <li>
+            أخطأت؟ اضغط <b>«تراجع»</b> في الرسالة. والمخفي كله تجده في قائمة
+            <b>«المخفية»</b>، ومنها تُظهره من جديد.
+          </li>
+        </ol>
+      </section>
+
+      <section class="wide">
+        <h2><span>6</span>إعدادات الفرع</h2>
+        من <b>«الفرع»</b>: التوصيل متاح أو متوقف (ورسالة تظهر للزبائن بدلًا
+        منه)، ورسوم التوصيل، وأقل مبلغ للطلب، ومبلغ التوصيل المجاني، وساعات
+        العمل. اضغط <b>«حفظ التغييرات»</b> وستظهر رسالة تؤكد الحفظ.
+      </section>
+    </div>
+
+    <footer>
+      بعد كل حفظ تظهر رسالة تقول ما حدث، وأغلب التغييرات فيها زر
+      <b>«تراجع»</b>. إن ظهرت رسالة خطأ فاقرأها، فهي تقول ما يجب فعله. لا تشارك
+      كلمة المرور مع أحد. لأي مشكلة تواصل مع مالك المتجر.
+    </footer>
+  </body>
+</html>

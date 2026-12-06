@@ -297,23 +297,27 @@ ${rows.join('\n')}`
   const askedOptional = asked.filter(
     (product) => whyAsked(product) === 'optional',
   )
-  // The panel asks the same question: is the price for one piece or the whole pack? The answer
-  // "one piece" gives the name without the count. An important one is hidden until it is answered
-  // (the price may mislead); an optional one stays on the site with the safe default, the count
-  // kept. When the pickup-only mark comes only from a count of 12 or more kept because the price
-  // is for the whole carton, "one piece" takes the mark away (pickupFromCount): never for a real
-  // carton, by its unit, its name or data/pickup-only.json.
+  // The panel asks the same question: is the price for one piece or the whole pack? None of them
+  // is hidden while it waits (Ahmed's decision of 6 Dec 2026). The ones whose price leans to one
+  // piece are shown now as one piece, without the count (`shownAs: 'onePiece'`); "whole pack" puts
+  // the count back (`wholePackName`). The others keep the count: the whole-pack prices, and the
+  // optional small packs. When the pickup-only mark comes only from a count of 12 or more kept
+  // because the price is for the whole carton, "one piece" takes the mark away (pickupFromCount):
+  // never for a real carton, by its unit, its name or data/pickup-only.json.
   for (const product of asked) {
     const candidate = byId.get(product.id)
-    const important = whyAsked(product) !== 'optional'
+    const why = whyAsked(product)
+    const onePieceName = stripCount(candidate.posName, 1)
+    const isShownAsOne = why === 'leans'
     product.review = {
       kind: 'carton_count',
-      important,
-      onePieceName: stripCount(candidate.posName, 1),
-      ...(important && { hideUntilAnswered: true }),
+      important: why !== 'optional',
+      onePieceName,
+      ...(isShownAsOne && { shownAs: 'onePiece', wholePackName: product.name }),
       ...(product.pickupOnly &&
         !isPickupOnly(candidate, pickupOverrides) && { pickupFromCount: true }),
     }
+    if (isShownAsOne) product.name = onePieceName
   }
   function perUnit(price, kind) {
     if (price === undefined) return ''
@@ -350,7 +354,7 @@ ${rows.join('\n')}`
           .join(': ')
         return `| ${product.id} | ${markdownText(posName)} | ${pricesText(product.prices)} | ${why} | ${onePiece} | ${wholePack} | ${perUnit(readings?.usual, count.kind)} |`
       })
-    return `| Id | Name in the POS (shown for now) | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
+    return `| Id | Name in the POS | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
 | --- | --- | --- | --- | --- | --- | --- |
 ${rows.join('\n')}`
   }
@@ -365,11 +369,11 @@ All prices are from the branch files in \`data-source/branches/\` and already in
 
 The POS often puts the carton count before the size: "بيبسي علب 24 * 320 مل" at 2.50 SAR is one can from a carton of 24. The rule in \`scripts/sources/stock-report/cartonCounts.js\` dropped the count from ${stripped} names and kept it in ${kept} (cartons and packs that are pickup only stay as they were).
 
-These keep the count for now, with the POS name. Either the price looks like the whole pack (at least ${FAR} times the usual price of products of that size in the category; with a count of 12 or more the product is pickup only until the family answers), or it is a small pack (5 or fewer) whose price does not tell. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in \`data/checked-carton-counts.json\` and runs \`npm run products\`.
+The rule could not decide these by itself. Either the price looks like the whole pack (at least ${FAR} times the usual price of products of that size in the category; with a count of 12 or more the product is pickup only until the family answers), or it is a small pack (5 or fewer) whose price does not tell. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in \`data/checked-carton-counts.json\` and runs \`npm run products\`.
 
 ### Important: ${askedImportant.length}
 
-The price looks like the whole pack, or leans to one piece while the name shows the count. A wrong name here can mislead a customer, so these are hidden on the site until an owner answers in the control panel (Products, then Price review): one piece or the whole pack. "One piece" also lifts "pickup only" when only the kept count caused it.
+The price looks like the whole pack, or leans to one piece while the POS name shows the count. They stay on the site while they wait: the ones that lean to one piece show the one-piece name now (the "one piece" column), the whole-pack ones keep the count (pickup only with 12 or more). An owner confirms in the control panel (Products, then Price review): one piece or the whole pack. "Whole pack" puts the count back; "one piece" also lifts "pickup only" when only the kept count caused it.
 
 ${countTable(askedImportant)}
 

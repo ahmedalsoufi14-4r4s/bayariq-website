@@ -17,6 +17,9 @@ dist-e2e
 # npm run sync-products. Neither is ever committed.
 .env
 .env.secret
+# A copy of the secret key, made for a moment while it is given to the Edge Functions
+# (docs/admin-setup.md, "Users"), and deleted right after.
+.env.functions
 
 # What the Supabase CLI keeps after `supabase link` (the project ref and versions).
 supabase/.temp/
@@ -49,3 +52,6 @@ data-source/**/*.pdf
 # The phone photos of the featured products are originals with metadata (camera, GPS location),
 # so they stay on this computer. Only the finished 400 × 400 WebP files are committed.
 photos/featured/
+
+# Database backups (docs/database-export.md): customers' names and phone numbers, never committed.
+backup/

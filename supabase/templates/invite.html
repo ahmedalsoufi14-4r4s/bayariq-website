@@ -1,0 +1,52 @@
+<!-- The invite email a branch manager gets (Supabase Auth, "Invite user"). Subject:
+     دعوة إلى لوحة أسواق بيارق الخير
+     Supabase fills in {{ .Data.display_name }} (the name the owner typed) and
+     {{ .ConfirmationURL }} (the link to choose a password on admin.html). Paste it in the
+     dashboard as docs/admin-setup.md says. -->
+<div
+  dir="rtl"
+  lang="ar"
+  style="
+    font-family: Tahoma, Arial, sans-serif;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px;
+    color: #10231a;
+    line-height: 1.8;
+    text-align: right;
+  "
+>
+  <h1 style="font-size: 22px; color: #03704b; margin: 0 0 16px">
+    أهلًا {{ .Data.display_name }}
+  </h1>
+  <p style="margin: 0 0 12px">
+    دعاك مالك أسواق بيارق الخير لاستخدام لوحة إدارة فرعك: الطلبات، والعروض،
+    والمنتجات.
+  </p>
+  <p style="margin: 0 0 24px">
+    اضغط الزر لتختار كلمة المرور الخاصة بك، ثم ادخل إلى اللوحة.
+  </p>
+  <p style="margin: 0 0 24px">
+    <a
+      href="{{ .ConfirmationURL }}"
+      style="
+        display: inline-block;
+        background: #03704b;
+        color: #ffffff;
+        font-weight: bold;
+        font-size: 18px;
+        text-decoration: none;
+        padding: 12px 28px;
+        border-radius: 12px;
+      "
+      >اختر كلمة المرور</a
+    >
+  </p>
+  <p style="margin: 0 0 12px; font-size: 14px; color: #4b5d54">
+    الرابط يعمل مرة واحدة ولوقت محدود. إن لم يعمل فاطلب من المالك أن يرسل الدعوة
+    مرة أخرى.
+  </p>
+  <p style="margin: 0; font-size: 14px; color: #4b5d54">
+    إن لم تكن تنتظر هذه الرسالة فتجاهلها، ولن يحدث شيء.
+  </p>
+</div>

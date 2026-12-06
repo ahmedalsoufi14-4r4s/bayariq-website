@@ -180,15 +180,27 @@ describe('the product files', () => {
       } else {
         expect(typeof review.important, id).toBe('boolean')
         expect(review.onePieceName, id).toBeTruthy()
-        expect(review.onePieceName, id).not.toBe(byId.get(id).name)
-        // Only the important ones wait for an answer; the optional ones keep the safe default.
-        expect(review.hideUntilAnswered === true, id).toBe(review.important)
+        // No carton question hides the product. The important ones whose price leans to one piece
+        // show the one-piece name now; the others keep the count.
+        expect(review.hideUntilAnswered, id).toBeUndefined()
+        if (review.shownAs === 'onePiece') {
+          expect(review.important, id).toBe(true)
+          expect(byId.get(id).name, id).toBe(review.onePieceName)
+          expect(review.wholePackName, id).toMatch(/\d\s*\*/)
+          expect(byId.get(id).pickupOnly, id).toBeUndefined()
+        } else {
+          expect(review.onePieceName, id).not.toBe(byId.get(id).name)
+          expect(review.wholePackName, id).toBeUndefined()
+        }
         if (review.pickupFromCount)
           expect(byId.get(id).pickupOnly, id).toBe(true)
       }
     }
-    // What waits for an answer (a price, an important carton count) is not counted and not
-    // featured; an optional carton question stays on the site.
+    // Only a flagged price waits for an answer: it is not counted and not featured; the carton
+    // questions stay on the site.
+    expect(
+      reviewed.filter((product) => product.review.hideUntilAnswered).length,
+    ).toBe(reviewed.filter((product) => product.review.kind === 'price').length)
     const waiting = (product) => product.review?.hideUntilAnswered === true
     expect(catalog.featured.filter(waiting)).toEqual([])
     for (const category of catalog.categories) {

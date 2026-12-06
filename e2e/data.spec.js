@@ -25,8 +25,7 @@ const rawByCategory = Object.fromEntries(
   ]),
 )
 const allProducts = Object.values(rawByCategory).flat()
-// A flagged price or an important carton count is in the files but hidden on the site until an
-// owner answers.
+// A flagged price is in the files but hidden on the site until an owner answers.
 const isWaiting = (product) => product.review?.hideUntilAnswered === true
 const onSite = allProducts.filter((product) => !isWaiting(product))
 const idsOnSite = new Set(onSite.map((product) => product.id))
@@ -116,18 +115,20 @@ test('the products hidden by hand and the ones the price checks flagged are not 
   }
 })
 
-test('price-check.md starts with the carton counts the family should check: the optional ones on the site, the important ones waiting', () => {
+test('price-check.md starts with the carton counts the family should check, all of them on the site', () => {
   expect(countPart).toContain('## 1. Carton counts to decide')
   const asked = idsIn(countPart)
   expect(asked.length).toBeGreaterThan(0)
   expect(asked.length).toBeLessThan(400)
-  // They keep the POS name and its count. The optional ones stay on the site; the important ones
-  // are hidden until an owner answers.
+  // None of them is hidden while it waits. The ones whose price leans to one piece show the name
+  // without the count; the others keep the POS name and its count.
   const byId = new Map(allProducts.map((product) => [product.id, product]))
   for (const id of asked) {
     const { review, name } = byId.get(id)
-    expect(name, id).toMatch(/\d\s*\*/)
-    expect(idsOnSite.has(id), id).toBe(!review.important)
+    expect(idsOnSite.has(id), id).toBe(true)
+    if (review.shownAs === 'onePiece')
+      expect(name, id).toBe(review.onePieceName)
+    else expect(name, id).toMatch(/\d\s*\*/)
   }
 })
 
