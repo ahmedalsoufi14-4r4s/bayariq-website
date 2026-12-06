@@ -53,7 +53,7 @@ describe('toSyncRows', () => {
     expect(toSyncRows([cartonOfWater])[0].pickupOnly).toBe(true)
   })
 
-  it('marks what waits for the panel’s review (a price, an important carton count), and only that', () => {
+  it('marks what waits for the panel’s review hidden (a flagged price), and only that', () => {
     const odd = {
       ...milk,
       review: { kind: 'price', reason: 'veryHigh', hideUntilAnswered: true },
@@ -64,7 +64,8 @@ describe('toSyncRows', () => {
         kind: 'carton_count',
         important: true,
         onePieceName: 'x',
-        hideUntilAnswered: true,
+        shownAs: 'onePiece',
+        wholePackName: 'x 2 * 1',
       },
     }
     const optional = {
@@ -72,7 +73,8 @@ describe('toSyncRows', () => {
       review: { kind: 'carton_count', important: false, onePieceName: 'x' },
     }
     expect(toSyncRows([odd])[0].needsReview).toBe(true)
-    expect(toSyncRows([important])[0].needsReview).toBe(true)
+    // A carton question stays on the site while it waits, important or not.
+    expect(toSyncRows([important])[0].needsReview).toBe(false)
     expect(toSyncRows([optional])[0].needsReview).toBe(false)
     expect(toSyncRows([milk])[0].needsReview).toBe(false)
   })

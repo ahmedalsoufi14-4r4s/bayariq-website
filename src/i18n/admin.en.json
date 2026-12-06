@@ -21,7 +21,9 @@
     "newPasswordTitle": "New password",
     "newPassword": "New password",
     "newPasswordHint": "At least 8 characters.",
-    "newPasswordSubmit": "Save the password"
+    "newPasswordSubmit": "Save the password",
+    "inviteTitle": "Welcome! Choose your password",
+    "inviteHelp": "You will sign in to the shop’s panel with this password and your email."
   },
   "header": {
     "signOut": "Sign out",
@@ -63,7 +65,20 @@
     "image_unreadable": "This picture could not be opened. Choose another (JPG, PNG or WebP).",
     "image_not_a_picture": "This file is not a picture. Choose a picture from your phone.",
     "invalid_review": "The answer is not complete. Choose an answer with the buttons and try again.",
-    "invalid_review_name": "Write the product’s new name (up to 200 characters)."
+    "invalid_review_name": "Write the product’s new name (up to 200 characters).",
+    "account_off": "This account is turned off. If that is a mistake, ask the store owner to turn it on again.",
+    "invalid_name": "Type the manager’s name (up to 60 characters).",
+    "invalid_email": "That email does not look right. Check it, for example: name@gmail.com",
+    "unknown_user": "The account could not be made and nothing was saved. Try again in a moment.",
+    "unknown_staff": "This user is no longer there. Reload the page.",
+    "already_staff": "This email already has an account in the panel. You will find it in the list.",
+    "email_taken": "This email already has an account. If it is turned off, turn it on again from the list.",
+    "not_a_manager": "An owner is not moved to a branch: owners see every branch.",
+    "not_yourself": "You cannot turn off your own account. Ask another owner.",
+    "last_owner": "The last owner who is on cannot be turned off.",
+    "invalid_request": "Something went wrong with the request and nothing was saved. Reload the page and try again.",
+    "invite_failed": "The invite email could not be sent. Check the email and try again in a moment; if it keeps happening, tell the person who runs the website.",
+    "service_missing": "Invites are not set up yet. Tell the person who runs the website to finish setting them up."
   },
   "orders": {
     "title": "Orders",
@@ -165,7 +180,8 @@
     "featured": "Featured",
     "settings": "Branch",
     "products": "Products",
-    "waiting": "{count} waiting for review"
+    "waiting": "{count} waiting for review",
+    "users": "Users"
   },
   "settings": {
     "title": "Branch settings",
@@ -463,7 +479,7 @@
     },
     "review": {
       "title": "Price review",
-      "intro": "Some prices and names from the till report look odd. Answer each question and the website will show what you decide. Products under “Important questions” stay hidden from customers until you answer; the ones you can put off stay on the site as they are.",
+      "intro": "Some prices and names from the till report look odd. Answer each question and the website will show what you decide. Products with an odd price stay hidden from customers until you answer; the ones with a pack count stay on the site as they are until you answer.",
       "important": "Important questions ({count})",
       "optional": "Can wait ({count})",
       "emptyTitle": "No questions waiting",
@@ -479,6 +495,7 @@
         "veryHigh": "Its price is far higher than similar products."
       },
       "cartonHint": "Its name shows a count. If you choose “One piece” the name becomes: “{name}”.",
+      "cartonHintShownAsOne": "Customers see it now as one piece, without the count. If the price is for the whole pack, choose “Whole pack” and the name goes back to: “{name}”.",
       "priceHint": "Customers cannot see it now. If the price is right, press “Correct” and it appears.",
       "prices": "Prices: {prices}",
       "answers": {
@@ -503,5 +520,52 @@
       "undone": "Undone. The question is back in the list.",
       "showMore": "Show {count} more"
     }
+  },
+  "users": {
+    "title": "Users",
+    "intro": "Who can sign in to this panel. Invite a branch manager by email: they get an email with a link to choose their password.",
+    "invite": "Invite a branch manager",
+    "inviteTitle": "Invite a new branch manager",
+    "name": "Manager’s name",
+    "nameHint": "As you want it to show in the panel.",
+    "email": "Their email",
+    "emailHint": "The link to choose a password goes to this email.",
+    "branch": "Their branch",
+    "branchHint": "A manager sees only their branch’s orders and settings.",
+    "send": "Send the invite",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "owners": "Owners ({count})",
+    "managers": "Branch managers ({count})",
+    "owner": "Owner: sees every branch",
+    "managerOf": "Manager of {branch}",
+    "status": {
+      "active": "On",
+      "invited": "Invited, has not signed in yet",
+      "off": "Off: cannot sign in"
+    },
+    "me": "This is you",
+    "changeBranch": "Change branch",
+    "branchLabel": "New branch for {name}",
+    "saveBranch": "Save the branch",
+    "turnOff": "Turn off",
+    "turnOn": "Turn on again",
+    "resend": "Send the invite again",
+    "confirmOff": "Turn off {name}? They cannot sign in to the panel until you turn them on again.",
+    "confirmOffYes": "Yes, turn off",
+    "confirmOffNo": "No, go back",
+    "actionLabel": "{action}: {name}",
+    "done": {
+      "invited": "The invite went to {email}. Ask {name} to open their email (also the spam folder) and choose a password.",
+      "resent": "The invite went to {email} again.",
+      "moved": "{name} now manages {branch}.",
+      "off": "{name} is turned off and can no longer sign in.",
+      "on": "{name} is on again and can sign in now.",
+      "offNotBlocked": "{name} is turned off and sees nothing in the panel, but their sign-in could not be blocked. Press “Turn on again” and then “Turn off” in a moment."
+    },
+    "undo": "Undo",
+    "emptyTitle": "No branch managers yet",
+    "empty": "Press “Invite a branch manager” to add the first one.",
+    "loadFailed": "The users could not be loaded. Check the internet, then press “Try again”."
   }
 }

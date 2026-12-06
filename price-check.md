@@ -6,13 +6,13 @@ All prices are from the branch files in `data-source/branches/` and already incl
 
 The POS often puts the carton count before the size: "بيبسي علب 24 * 320 مل" at 2.50 SAR is one can from a carton of 24. The rule in `scripts/sources/stock-report/cartonCounts.js` dropped the count from 10588 names and kept it in 769 (cartons and packs that are pickup only stay as they were).
 
-These keep the count for now, with the POS name. Either the price looks like the whole pack (at least 10 times the usual price of products of that size in the category; with a count of 12 or more the product is pickup only until the family answers), or it is a small pack (5 or fewer) whose price does not tell. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in `data/checked-carton-counts.json` and runs `npm run products`.
+The rule could not decide these by itself. Either the price looks like the whole pack (at least 10 times the usual price of products of that size in the category; with a count of 12 or more the product is pickup only until the family answers), or it is a small pack (5 or fewer) whose price does not tell. For each one: is the price for one piece, or for the whole pack? Ahmed adds the id to "onePiece" or "wholePack" in `data/checked-carton-counts.json` and runs `npm run products`.
 
 ### Important: 89
 
-The price looks like the whole pack, or leans to one piece while the name shows the count. A wrong name here can mislead a customer, so these are hidden on the site until an owner answers in the control panel (Products, then Price review): one piece or the whole pack. "One piece" also lifts "pickup only" when only the kept count caused it.
+The price looks like the whole pack, or leans to one piece while the POS name shows the count. They stay on the site while they wait: the ones that lean to one piece show the one-piece name now (the "one piece" column), the whole-pack ones keep the count (pickup only with 12 or more). An owner confirms in the control panel (Products, then Price review): one piece or the whole pack. "Whole pack" puts the count back; "one piece" also lifts "pickup only" when only the kept count caused it.
 
-| Id | Name in the POS (shown for now) | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
+| Id | Name in the POS | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1090306 | ارز اسماء مزة هندي 4 \* 10 كجم | كيلو 14 52، الحمدانية 52 | the price leans to one piece, but the name shows the count | "ارز اسماء مزة هندي 10 كجم": 0.52 SAR per 100 g | pack of 4: 0.13 SAR per 100 g | 0.34 SAR per 100 g |
 | 1090320 | ارز الاهرام 4 \* 5 كجم | كيلو 14 29، الحرازات 32 | the price leans to one piece, but the name shows the count | "ارز الاهرام 5 كجم": 0.58 SAR per 100 g | pack of 4: 0.14 SAR per 100 g | 0.35 SAR per 100 g |
@@ -108,7 +108,7 @@ The price looks like the whole pack, or leans to one piece while the name shows 
 
 Small packs the price cannot decide. Keeping the count is the safe default, so these stay on the site and can wait.
 
-| Id | Name in the POS (shown for now) | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
+| Id | Name in the POS | Price in each branch (SAR) | Why it is asked | If the price is for one piece, the site shows | If it is for the whole pack | Usual price for that size |
 | --- | --- | --- | --- | --- | --- | --- |
 | 1090259 | ارز ابو بنت امريكي 4 \* 5 كجم | كيلو 14 42، الحرازات 42 | the price does not tell | "ارز ابو بنت امريكي 5 كجم": 0.84 SAR per 100 g | pack of 4: 0.21 SAR per 100 g | 0.35 SAR per 100 g |
 | 1090368 | ارز ابو سنبلتين مزة هندي 4 \* 10 كيلو | المحاميد 69، الحمدانية 78.75، الحرازات 69.5 | the price does not tell | "ارز ابو سنبلتين مزة هندي 10 كيلو": 0.69 SAR per 100 g | pack of 4: 0.17 SAR per 100 g | 0.34 SAR per 100 g |

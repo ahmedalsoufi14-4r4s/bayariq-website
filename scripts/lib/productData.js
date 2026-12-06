@@ -21,7 +21,7 @@ export function toSyncRows(products) {
       category: product.category,
       unit: product.unit,
       pickupOnly: product.pickupOnly === true,
-      // Waits for the panel's review (a flagged price, an important carton count): the database
+      // Waits for the panel's review (a flagged price): the database
       // does not sell it until an owner answers.
       needsReview: product.review?.hideUntilAnswered === true,
       // Pickup only just because of a kept carton count: the answer "one piece" lifts it.

@@ -99,6 +99,10 @@ export default defineConfig({
   },
   test: {
     // Vitest unit tests live next to the code in src/. The Playwright tests in e2e/ run with `npm run check`.
-    include: ['src/**/*.test.js', 'scripts/**/*.test.js'],
+    include: [
+      'src/**/*.test.js',
+      'scripts/**/*.test.js',
+      'supabase/functions/**/*.test.js',
+    ],
   },
 })

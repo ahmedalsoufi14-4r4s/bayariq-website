@@ -5,12 +5,14 @@ import {
   HeartIcon,
   StoreIcon,
   TagIcon,
+  UsersIcon,
 } from '../components/Icons.jsx'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
   getMyStaff,
   getUser,
   isBackendConfigured,
+  isInviteLink,
   listReviewedCodes,
   loadReviewIds,
   onAuthChange,
@@ -25,6 +27,7 @@ import OffersScreen from './OffersScreen.jsx'
 import OrdersScreen from './OrdersScreen.jsx'
 import ProductsScreen from './ProductsScreen.jsx'
 import SettingsScreen from './SettingsScreen.jsx'
+import UsersScreen from './UsersScreen.jsx'
 import { useAdminTitle } from './useAdminTitle.js'
 
 // A short message in a card, for the moments without a screen: loading, no access, no database.
@@ -68,14 +71,17 @@ function StaffGate({ user, children }) {
 
 // The screens of the panel and the bar that switches between them. The orders screen stays on
 // the page (hidden) while the others are open, so new orders keep arriving with their sound, the
-// badge and the tab title. The other screens load only when first opened, and then stay.
+// badge and the tab title. The other screens load only when first opened, and then stay. Users is
+// for owners only (the database refuses everyone else anyway).
 const SCREENS = {
   orders: OrdersScreen,
   offers: OffersScreen,
   featured: FeaturedScreen,
   products: ProductsScreen,
   settings: SettingsScreen,
+  users: UsersScreen,
 }
+const OWNER_ONLY = ['users']
 
 // The icon above each name in the bottom bar of a phone.
 const SCREEN_ICONS = {
@@ -84,6 +90,7 @@ const SCREEN_ICONS = {
   featured: HeartIcon,
   products: GridIcon,
   settings: StoreIcon,
+  users: UsersIcon,
 }
 
 function Screens({ staff }) {
@@ -112,6 +119,10 @@ function Screens({ staff }) {
     }
   }, [staff.role])
 
+  const names = Object.keys(SCREENS).filter(
+    (name) => staff.role === 'owner' || !OWNER_ONLY.includes(name),
+  )
+
   function show(next) {
     setScreen(next)
     setOpened((current) =>
@@ -126,8 +137,12 @@ function Screens({ staff }) {
         aria-label={t.admin.nav.label}
         className={`fixed inset-x-0 bottom-0 z-30 h-16 border-t border-line bg-surface md:static md:h-auto md:border-t-0 md:border-b ${isInFlow ? 'max-md:hidden' : ''}`}
       >
-        <div className="mx-auto grid h-full max-w-6xl grid-cols-5 md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2">
-          {Object.keys(SCREENS).map((name) => {
+        <div
+          className={`mx-auto grid h-full max-w-6xl md:flex md:flex-wrap md:gap-2 md:px-4 md:py-2 ${
+            names.length === 6 ? 'grid-cols-6' : 'grid-cols-5'
+          }`}
+        >
+          {names.map((name) => {
             const Icon = SCREEN_ICONS[name]
             const isCurrent = screen === name
             return (
@@ -191,8 +206,10 @@ function AdminApp() {
   const { t } = useLanguage()
   // undefined while the saved login is read, null when signed out.
   const [user, setUser] = useState(undefined)
-  // The visitor came from a "reset password" email: they choose a new one first.
+  // The visitor came from a "reset password" email, or from an invite (Users screen): they choose
+  // a new password first.
   const [isRecovery, setIsRecovery] = useState(false)
+  const [isInvite, setIsInvite] = useState(() => isInviteLink())
   // Signed in, the orders screen sets the title (with the number of new orders).
   useAdminTitle(user ? null : t.admin.login.title)
 
@@ -213,8 +230,18 @@ function AdminApp() {
   if (!isBackendConfigured()) return <Notice>{t.admin.notConfigured}</Notice>
   if (user === undefined) return <Notice>{t.admin.loading}</Notice>
   if (!user) return <LoginScreen />
-  if (isRecovery) {
-    return <NewPasswordScreen onDone={() => setIsRecovery(false)} />
+  if (isRecovery || isInvite) {
+    return (
+      <NewPasswordScreen
+        isInvite={isInvite}
+        onDone={() => {
+          setIsRecovery(false)
+          setIsInvite(false)
+          // The invite link's address is used up: a reload must not ask again.
+          history.replaceState(null, '', location.pathname + location.search)
+        }}
+      />
+    )
   }
   return (
     <StaffGate key={user.id} user={user}>

@@ -14,6 +14,16 @@ import { readRefusal } from './rest.js'
 
 let client = null
 
+// The visitor came from the link of an invite email (Stage F): Supabase puts "type=invite" in
+// the address, which the library takes away once it has signed them in, so it is read first.
+const cameFromInvite =
+  typeof location !== 'undefined' &&
+  /(^|[#&])type=invite(&|$)/.test(location.hash)
+
+export function isInviteLink() {
+  return cameFromInvite
+}
+
 // Made on first use, so a build without a URL (a fresh copy of the project) never makes one.
 // The login is kept in localStorage under our own key: every GitHub Pages site of the same user
 // shares one localStorage.
@@ -59,6 +69,8 @@ function toOrder(row) {
 // Why a sign-in failed, as a short code the panel has a sentence for.
 function authErrorCode(error) {
   if (error.code === 'weak_password') return 'weak_password'
+  // An owner turned this login off (Users screen).
+  if (error.code === 'user_banned') return 'account_off'
   if (error.status === 400 || error.code === 'invalid_credentials') {
     return 'invalid_login'
   }
@@ -511,4 +523,61 @@ export async function clearReview(code) {
 export async function listReviewedCodes() {
   const rows = await readAllRows('product_reviews', 'pos_code')
   return rows === null ? null : rows.map((row) => row.pos_code)
+}
+
+// ── Users (Stage F, owners only) ───────────────────────────────────────────────────────────
+
+// Every login of the panel: [{ userId, email, name, role, branchId, active, signedIn, isMe }],
+// owners first. Null when the database does not answer. The database lets only owners ask.
+export async function listStaff() {
+  const { data, error } = await db().rpc('list_staff')
+  return error ? null : data
+}
+
+// Moves a manager to another branch.
+export async function setStaffBranch(userId, branchId) {
+  const { error } = await db().rpc('set_staff_branch', {
+    p_user_id: userId,
+    p_branch: branchId,
+  })
+  return error ? writeRefusal(error) : { ok: true }
+}
+
+// Calls one of the Users screen's Edge Functions (supabase/functions/), which hold the secret key
+// on Supabase. The library sends the owner's own login with the call.
+async function callStaffFunction(name, body) {
+  const { data, error } = await db().functions.invoke(name, { body })
+  if (!error) return data
+  // The function answered with a refusal ({ ok: false, code }) and an error status.
+  if (error.name === 'FunctionsHttpError') {
+    if (error.context?.status === 404)
+      return { ok: false, code: 'service_missing' }
+    try {
+      const answer = await error.context.json()
+      if (typeof answer?.code === 'string')
+        return { ok: false, code: answer.code }
+    } catch {
+      // Not the function's own answer: below.
+    }
+    return { ok: false, code: 'unknown' }
+  }
+  // The call never reached the function: no internet, or the function is not deployed yet.
+  return {
+    ok: false,
+    code: error.name === 'FunctionsFetchError' ? 'offline' : 'service_missing',
+  }
+}
+
+// Invites a branch manager: { email, name, branchId } → { ok, resent } or { ok: false, code }.
+// The invite email's link comes back to this page.
+export async function inviteStaff(invite) {
+  return callStaffFunction('invite-staff', {
+    ...invite,
+    redirectTo: `${location.origin}${location.pathname}`,
+  })
+}
+
+// Turns a login off (it cannot sign in, and sees nothing) or on again.
+export async function setStaffActive(userId, active) {
+  return callStaffFunction('set-staff-active', { userId, active })
 }

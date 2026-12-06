@@ -42,19 +42,71 @@ import {
   saveMockSettings,
 } from './mockSettings.js'
 import { OFFER_IMAGE } from '../offerImage.js'
+import { cleanInvite, inviteProblem } from '../staffRules.js'
 import { loadProducts } from './staticProducts.js'
 
 const SESSION_KEY = 'bayariq-mock-session'
 const authListeners = new Set()
 const orderListeners = new Set()
 
-function currentAccount() {
-  const id = sessionStorage.getItem(SESSION_KEY)
-  return MOCK_ACCOUNTS.find((account) => account.id === id) ?? null
+// Everyone who may use the panel, as the database's staff table with the emails of auth.users
+// (list_staff): the two test logins at first, then whoever an owner invites. Kept in
+// localStorage, so a second tab sees the same people.
+const STAFF_KEY = 'bayariq-mock-staff'
+
+function readStaff() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(STAFF_KEY))
+    if (Array.isArray(saved)) return saved
+  } catch {
+    // Nothing saved yet: the test logins.
+  }
+  return MOCK_ACCOUNTS.map((account) => ({
+    userId: account.id,
+    email: account.email,
+    password: account.password,
+    name: account.staff.displayName,
+    role: account.staff.role,
+    branchId: account.staff.branchId,
+    active: true,
+    signedIn: true,
+  }))
 }
 
-function toUser(account) {
-  return account ? { id: account.id, email: account.email } : null
+function saveStaff(list) {
+  localStorage.setItem(STAFF_KEY, JSON.stringify(list))
+}
+
+// The login of this tab, turned off or not.
+function sessionRow() {
+  const id = sessionStorage.getItem(SESSION_KEY)
+  return readStaff().find((row) => row.userId === id) ?? null
+}
+
+// The login of this tab as the data sees it: nothing at all for one that is off (as RLS does).
+function currentAccount() {
+  const row = sessionRow()
+  if (!row?.active) return null
+  return {
+    id: row.userId,
+    email: row.email,
+    staff: { role: row.role, branchId: row.branchId, displayName: row.name },
+  }
+}
+
+function toUser(row) {
+  return row ? { id: row.userId, email: row.email } : null
+}
+
+// The link of an invite email, as the tests open it: admin.html#type=invite&email=… (Supabase's
+// own link carries a token instead of the email).
+function inviteLinkEmail() {
+  const params = new URLSearchParams(location.hash.slice(1))
+  return params.get('type') === 'invite' ? params.get('email') : null
+}
+
+export function isInviteLink() {
+  return inviteLinkEmail() !== null
 }
 
 // What this login may see: an owner every branch, a manager theirs (as RLS does).
@@ -76,7 +128,12 @@ function summary(order) {
 }
 
 export async function getUser() {
-  return toUser(currentAccount())
+  // The invite link signs the invited person in, to choose their password.
+  const invited = readStaff().find(
+    (row) => row.email === inviteLinkEmail() && !row.signedIn,
+  )
+  if (invited) sessionStorage.setItem(SESSION_KEY, invited.userId)
+  return toUser(sessionRow())
 }
 
 export function onAuthChange(callback) {
@@ -85,17 +142,20 @@ export function onAuthChange(callback) {
 }
 
 function tellAuth(event) {
-  for (const listener of authListeners)
-    listener(event, toUser(currentAccount()))
+  for (const listener of authListeners) listener(event, toUser(sessionRow()))
 }
 
 export async function signIn(email, password) {
-  const account = MOCK_ACCOUNTS.find(
+  const row = readStaff().find(
     (item) =>
-      item.email === email.trim().toLowerCase() && item.password === password,
+      item.email === email.trim().toLowerCase() &&
+      item.password &&
+      item.password === password,
   )
-  if (!account) return { ok: false, code: 'invalid_login' }
-  sessionStorage.setItem(SESSION_KEY, account.id)
+  if (!row) return { ok: false, code: 'invalid_login' }
+  // An owner turned this login off: Supabase refuses it (user_banned).
+  if (!row.active) return { ok: false, code: 'account_off' }
+  sessionStorage.setItem(SESSION_KEY, row.userId)
   tellAuth('SIGNED_IN')
   return { ok: true }
 }
@@ -109,12 +169,23 @@ export async function sendPasswordReset() {
   return { ok: true }
 }
 
-export async function setNewPassword() {
+// Also how an invited person chooses their first password.
+export async function setNewPassword(password) {
+  const me = sessionRow()
+  if (me) {
+    saveStaff(
+      readStaff().map((row) =>
+        row.userId === me.userId ? { ...row, password, signedIn: true } : row,
+      ),
+    )
+  }
   return { ok: true }
 }
 
 export async function getMyStaff(userId) {
-  return MOCK_ACCOUNTS.find((account) => account.id === userId)?.staff ?? null
+  const row = readStaff().find((item) => item.userId === userId)
+  if (!row?.active) return null
+  return { role: row.role, branchId: row.branchId, displayName: row.name }
 }
 
 export async function listOrders(filters) {
@@ -462,4 +533,101 @@ export async function clearReview(code) {
 
 export async function listReviewedCodes() {
   return Object.keys(readMockReviews() ?? {})
+}
+
+// ── Users (Stage F) ────────────────────────────────────────────────────────────────────────
+// The same rules as list_staff, add_staff_member, set_staff_branch and set_staff_active
+// (supabase/migrations/20261206120000_staff_users.sql) and the two Edge Functions.
+
+const activeBranchIds = () =>
+  store.branches
+    .filter((branch) => branch.active !== false)
+    .map((branch) => branch.id)
+
+function isOwnerNow() {
+  return currentAccount()?.staff.role === 'owner'
+}
+
+export async function listStaff() {
+  if (!isOwnerNow()) return null
+  const me = currentAccount().id
+  const rank = (row) => (row.role === 'owner' ? 0 : 1)
+  return readStaff()
+    .map((row) => ({
+      userId: row.userId,
+      email: row.email,
+      name: row.name,
+      role: row.role,
+      branchId: row.branchId,
+      active: row.active,
+      signedIn: row.signedIn,
+      isMe: row.userId === me,
+    }))
+    .sort(
+      (a, b) =>
+        rank(a) - rank(b) ||
+        (a.branchId ?? '').localeCompare(b.branchId ?? '') ||
+        a.name.localeCompare(b.name, 'ar'),
+    )
+}
+
+export async function inviteStaff(input) {
+  const invite = cleanInvite(input)
+  const problem = inviteProblem(invite, activeBranchIds())
+  if (problem) return { ok: false, code: problem }
+  if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
+  const list = readStaff()
+  const known = list.find((row) => row.email === invite.email)
+  if (known) {
+    return known.signedIn
+      ? { ok: false, code: 'email_taken' }
+      : { ok: true, resent: true }
+  }
+  saveStaff([
+    ...list,
+    {
+      userId: crypto.randomUUID(),
+      email: invite.email,
+      password: null,
+      name: invite.name,
+      role: 'manager',
+      branchId: invite.branchId,
+      active: true,
+      signedIn: false,
+    },
+  ])
+  return { ok: true, resent: false }
+}
+
+export async function setStaffBranch(userId, branchId) {
+  if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
+  const list = readStaff()
+  const target = list.find((row) => row.userId === userId)
+  if (!target) return { ok: false, code: 'unknown_staff' }
+  if (target.role !== 'manager') return { ok: false, code: 'not_a_manager' }
+  if (!activeBranchIds().includes(branchId)) {
+    return { ok: false, code: 'unknown_branch' }
+  }
+  saveStaff(
+    list.map((row) => (row.userId === userId ? { ...row, branchId } : row)),
+  )
+  return { ok: true }
+}
+
+export async function setStaffActive(userId, active) {
+  if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
+  if (userId === currentAccount().id) return { ok: false, code: 'not_yourself' }
+  const list = readStaff()
+  const target = list.find((row) => row.userId === userId)
+  if (!target) return { ok: false, code: 'unknown_staff' }
+  const otherOwnersOn = list.filter(
+    (row) => row.role === 'owner' && row.active && row.userId !== userId,
+  )
+  if (target.role === 'owner' && !active && otherOwnersOn.length === 0) {
+    return { ok: false, code: 'last_owner' }
+  }
+  saveStaff(
+    list.map((row) => (row.userId === userId ? { ...row, active } : row)),
+  )
+  return { ok: true, loginChanged: true }
 }

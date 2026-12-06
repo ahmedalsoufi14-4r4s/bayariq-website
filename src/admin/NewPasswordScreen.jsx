@@ -5,9 +5,10 @@ import { setNewPassword } from '../lib/backend/admin.js'
 import { AUTH_CARD, INPUT } from './fields.js'
 import { FormMessage } from './LoginScreen.jsx'
 
-// After the link in a "reset password" email (Supabase signs the visitor in for this one
-// purpose): choose a new password, then on to the panel.
-function NewPasswordScreen({ onDone }) {
+// After the link in a "reset password" email or an invite email (Supabase signs the visitor in
+// for this one purpose): choose a new password, then on to the panel. An invited manager is
+// welcomed and told what the password is for.
+function NewPasswordScreen({ isInvite = false, onDone }) {
   const { t } = useLanguage()
   const texts = t.admin.login
   const [password, setPassword] = useState('')
@@ -32,8 +33,9 @@ function NewPasswordScreen({ onDone }) {
         className={AUTH_CARD}
       >
         <h1 id="new-password-title" className="text-xl font-bold">
-          {texts.newPasswordTitle}
+          {isInvite ? texts.inviteTitle : texts.newPasswordTitle}
         </h1>
+        {isInvite && <p className="text-muted">{texts.inviteHelp}</p>}
         <div>
           <label htmlFor="admin-new-password">{texts.newPassword}</label>
           <input
