@@ -608,8 +608,8 @@ export async function deleteStaff(userId) {
   return callStaffFunction('delete-staff', { userId })
 }
 
-// Sends the confirmation link to a member's new email (it changes when they open it, and the
-// link comes back to this page): { ok } or { ok: false, code }.
+// Moves a member's login to a new email at once; they get a link there to sign in and choose a
+// password, which comes back to this page. { ok, linkSent } or { ok: false, code }.
 export async function changeStaffEmail(userId, email) {
   return callStaffFunction('change-staff-email', {
     userId,

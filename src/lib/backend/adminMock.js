@@ -77,7 +77,6 @@ function readStaff() {
     branchId: account.staff.branchId,
     active: true,
     signedIn: true,
-    newEmail: null,
     deletedAt: null,
   }))
 }
@@ -592,7 +591,6 @@ export async function listStaff() {
     .map((row) => ({
       userId: row.userId,
       email: row.deletedAt ? null : row.email,
-      newEmail: row.deletedAt ? null : (row.newEmail ?? null),
       name: row.name,
       role: row.role,
       branchId: row.branchId,
@@ -632,7 +630,6 @@ export async function inviteStaff(input) {
       branchId: invite.role === 'owner' ? null : invite.branchId,
       active: true,
       signedIn: false,
-      newEmail: null,
       deletedAt: null,
     },
   ])
@@ -701,7 +698,7 @@ export async function deleteStaff(userId) {
   return { ok: true, loginChanged: true }
 }
 
-// The new email waits for its confirmation (newEmail); the tests never open that link.
+// Like change-staff-email: the login moves to the new email at once (same password).
 export async function changeStaffEmail(userId, email) {
   const clean = cleanEmail(email)
   if (!isEmail(clean)) return { ok: false, code: 'invalid_email' }
@@ -715,6 +712,6 @@ export async function changeStaffEmail(userId, email) {
   if (list.some((row) => row.email === clean)) {
     return { ok: false, code: 'email_taken' }
   }
-  changeMember(list, userId, { newEmail: clean })
-  return { ok: true }
+  changeMember(list, userId, { email: clean })
+  return { ok: true, linkSent: true }
 }

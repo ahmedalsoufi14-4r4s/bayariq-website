@@ -142,11 +142,11 @@ Until steps 2 and 3 are done, inviting and turning off say "خدمة الدعو�
 
 ## Team, second part (8 Dec 2026)
 
-Owners can now change a member's name or email, invite another owner, and delete an account that is already off (its name stays on old orders and offers). Managers change nothing about any account; they can still use "forgot password". Offers now belong to who made them: a manager only sees an owner's offer ("هذا العرض من المالك، للاطلاع فقط"), and changes the offers managers made for their branch; owners change every offer.
+Owners can now change a member's name or email, invite another owner, and delete an account that is already off (its name stays on old orders and offers). Managers change nothing about any account; they can still use "forgot password". Offers now belong to who made them: a manager only sees an owner's offer ("هذا العرض من المالك، للاطلاع فقط"), and changes the offers managers made for their branch (any manager of that branch); owners change every offer. Every change to an account (added, name, email, branch, off, on, deleted) is written in the staff history (`staff_changes`: who, by whom, when, before and after), which only owners can read.
 
 Do these once, in this order, in PowerShell in the project folder (the secret of step 2 above is already set, nothing new to paste):
 
-1. **The database part** (`20261206140000_offer_creators.sql` and `20261206150000_team_accounts.sql`): `npx.cmd supabase db push --remote`, answer `Y`. First, because the new `invite-staff` asks the database for the kind of account.
+1. **The database part** (`20261206140000_offer_creators.sql`, `20261206150000_team_accounts.sql` and `20261208120000_staff_history.sql`): `npx.cmd supabase db push --remote`, answer `Y`. First, because the functions ask the database for the kind of account and write the history.
 2. **The four functions** (the first two again, because their shared code changed):
    ```powershell
    npx.cmd supabase functions deploy invite-staff --no-verify-jwt
@@ -155,15 +155,12 @@ Do these once, in this order, in PowerShell in the project folder (the secret of
    npx.cmd supabase functions deploy change-staff-email --no-verify-jwt
    ```
    If it says it needs Docker, add `--use-api` to each line.
-3. **Only the new address confirms** (dashboard): **Authentication** → **Sign In / Providers** → **Email** → turn off **Secure email change** → Save. (With it on, the old address would have to confirm too.)
-4. **The email to the new address** (dashboard): **Authentication** → **Emails** → **Templates** → **Change email address**. Subject: `أكّد بريدك الجديد للوحة أسواق بيارق الخير`. Body: everything in `supabase/templates/email-change.html` below the first comment. **Save**.
-5. **The notice to the old address** (dashboard): in the same **Emails** page, the security notifications → **Email address changed** → turn it on. Subject: `تغيّر بريد دخولك إلى لوحة أسواق بيارق الخير`. Body: everything in `supabase/templates/email-changed.html` below the first comment. **Save**.
-6. **Try it** with your test manager: **الفريق** → **تغيير البريد** → a third email of yours. The new address gets the Arabic link; opening it opens the panel, and from then on the manager signs in with the new email (same password). The old address gets the notice. Supabase's documents do not say clearly which address that notice goes to: if it arrives at the new address instead of the old one, tell Claude.
-7. **Try deleting**: **إيقاف** the test manager, then **حذف** → **نعم، احذفه نهائيًا**. Signing in with it is refused, and it is listed under **الحسابات المحذوفة (1)** at the bottom.
+3. **Try changing an email** with your test manager: **الفريق** → **تغيير البريد** → type a third email of yours twice → **نعم، انقل الحساب**. The login moves at once: the old email no longer signs in. The new address gets Supabase's "Reset password" email (through the store's email sender); its link opens the panel to choose a password. If that email is still in English, it is the **Reset password** template under **Authentication** → **Emails** → **Templates**.
+4. **Try deleting**: **إيقاف** the test manager, then **حذف** → **نعم، احذفه نهائيًا**. Signing in with it is refused, and it is listed under **الحسابات المحذوفة (1)** at the bottom.
 
 Delete accounts only in **الفريق**, never in the dashboard (Authentication → Users → Delete): the dashboard removes the login completely, and the person's name disappears from the history of their orders and offers.
 
-How it works: changing an email cannot be asked of Supabase for someone else with a confirmation, so `change-staff-email` makes a one-time sign-in of that member with the secret key (never sent anywhere), asks for the change as they would, and ends that session at once; Supabase then sends its "confirm your new email" email. It counts as a sign-in of theirs in Supabase's log. Deleting marks the staff row deleted (the row stays for history) and closes the login with Supabase's soft delete.
+How it works: `change-staff-email` first asks the database, with the owner's own login, whether this member's email may change to that address (owners only; not yourself, not someone who has not signed in yet, not an address already used). Then it sets the new email with Supabase's admin API (the secret key, never sent anywhere), already confirmed, without ever signing in as the member; then the database writes the history row (`record_staff_email_change`, only when the login really has the new email); then it sends the "Reset password" link to the new address. Nothing waits for the old address, so "Secure email change" and the email-change templates are not needed. Deleting marks the staff row deleted (the row stays for history) and closes the login with Supabase's soft delete.
 
 ## Backups, new branches, the DataSpace API
 
@@ -174,7 +171,7 @@ How it works: changing an email cannot be asked of Supabase for someone else wit
 
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 424 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 439 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite
