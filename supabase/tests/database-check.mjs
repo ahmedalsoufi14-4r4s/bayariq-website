@@ -2563,13 +2563,57 @@ check(
   r.rows?.[0]?.e === 'm2@x.sa',
   r,
 )
+// The Edge Function then moves the login (admin API) and records it with the owner's login.
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.record_staff_email_change($1, $2, $3)',
+  [MANAGER_K14_B, 'm2@x.sa', 'salem@x.com'],
+)
+check(
+  'the history is not written before the login really has the new email',
+  r.error === 'invalid_request',
+  r,
+)
 await db.exec(
-  `update auth.users set email_change = 'salem@x.com' where id = '${MANAGER_K14_B}'`,
+  `update auth.users set email = 'salem@x.com' where id = '${MANAGER_K14_B}'`,
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  'select public.record_staff_email_change($1, $2, $3)',
+  [MANAGER_K14_B, 'm2@x.sa', 'salem@x.com'],
+)
+check('a manager cannot write the history', r.error === 'not_allowed', r)
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.record_staff_email_change($1, $2, $3)',
+  [MANAGER_K14_B, 'm2@x.sa', 'Salem@x.com'],
+)
+const historyOf = async (id) =>
+  (
+    await db.query(
+      'select change, old_value, new_value, changed_by from public.staff_changes where user_id = $1 order by id',
+      [id],
+    )
+  ).rows
+check(
+  'an owner records the email change: who, old and new',
+  !r.error &&
+    JSON.stringify((await historyOf(MANAGER_K14_B)).at(-1)) ===
+      JSON.stringify({
+        change: 'email',
+        old_value: 'm2@x.sa',
+        new_value: 'salem@x.com',
+        changed_by: OWNER,
+      }),
+  { r, history: await historyOf(MANAGER_K14_B) },
 )
 r = await as('authenticated', OWNER, 'select public.list_staff() as s')
 check(
-  'the list shows the new email that waits for its confirmation',
-  r.rows?.[0]?.s?.find((row) => row.userId === MANAGER_K14_B)?.newEmail ===
+  'the list shows the new email at once',
+  r.rows?.[0]?.s?.find((row) => row.userId === MANAGER_K14_B)?.email ===
     'salem@x.com',
   r,
 )
@@ -2745,6 +2789,61 @@ check(
   !r.error && !!(await staffRow(OWNER_3)).deleted_at,
   r,
 )
+
+// ── The history of staff changes ────────────────────────────────────────────────────────────
+check(
+  'every change of an account is in the history, with who made it',
+  JSON.stringify(
+    (await historyOf(MANAGER_K14_B)).map((row) => [row.change, row.changed_by]),
+  ) ===
+    JSON.stringify([
+      ['added', OWNER],
+      ['name', OWNER],
+      ['email', OWNER],
+      ['off', OWNER],
+      ['deleted', OWNER],
+    ]),
+  await historyOf(MANAGER_K14_B),
+)
+check(
+  'a name change keeps the old and the new name',
+  (await historyOf(MANAGER_K14_B)).find((row) => row.change === 'name')
+    ?.new_value === 'سالم',
+)
+check(
+  'an owner added as owner, turned off and on, is in the history too',
+  JSON.stringify((await historyOf(OWNER_3)).map((row) => row.change)) ===
+    JSON.stringify(['added', 'off', 'deleted']) &&
+    (await historyOf(OWNER)).some((row) => row.change === 'on'),
+  { owner3: await historyOf(OWNER_3), owner: await historyOf(OWNER) },
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  'select count(*)::int as n from public.staff_changes',
+)
+check('owners read the history', r.rows?.[0]?.n > 0, r)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  'select count(*)::int as n from public.staff_changes',
+)
+check('managers do not', !!r.error || r.rows?.[0]?.n === 0, r)
+r = await as('anon', null, 'select count(*) from public.staff_changes')
+check('visitors do not', !!r.error, r)
+for (const sql of [
+  `insert into public.staff_changes (user_id, change) values ('${OWNER}', 'name')`,
+  'delete from public.staff_changes where true',
+  `select public.log_staff_change('${OWNER}', 'name', null, null)`,
+]) {
+  r = await as('authenticated', OWNER, sql)
+  check(
+    `nobody writes the history directly: ${sql.slice(0, 30)}…`,
+    !!r.error,
+    r,
+  )
+}
+
 await db.exec(
   `update public.staff set display_name = '' where user_id = '${OWNER}'`,
 )

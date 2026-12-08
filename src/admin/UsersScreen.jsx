@@ -274,13 +274,12 @@ function StatusLine({ person }) {
   )
 }
 
-// One small form of a card (a new name, a new email): a box, Save and Cancel.
-function OneFieldForm({ id, label, hint, initial, type, onSave, onCancel }) {
+// A new name: a box, Save and Cancel.
+function NameForm({ id, label, initial, onSave, onCancel }) {
   const { t } = useLanguage()
   const texts = t.admin.users
   const [value, setValue] = useState(initial)
   const [isBusy, setIsBusy] = useState(false)
-  const isEmailBox = type === 'email'
   return (
     <form
       onSubmit={async (event) => {
@@ -293,17 +292,14 @@ function OneFieldForm({ id, label, hint, initial, type, onSave, onCancel }) {
       noValidate
       className="space-y-3"
     >
-      <Field id={id} label={label} hint={hint}>
+      <Field id={id} label={label}>
         <input
           id={id}
-          type={isEmailBox ? 'email' : 'text'}
-          dir={isEmailBox ? 'ltr' : undefined}
           value={value}
           onChange={(event) => setValue(event.target.value)}
-          maxLength={isEmailBox ? undefined : STAFF_NAME_MAX}
+          maxLength={STAFF_NAME_MAX}
           autoComplete="off"
           autoFocus
-          aria-describedby={hint ? `${id}-hint` : undefined}
           className={INPUT}
         />
       </Field>
@@ -313,7 +309,7 @@ function OneFieldForm({ id, label, hint, initial, type, onSave, onCancel }) {
           disabled={isBusy}
           className={`${BUTTON_MAIN} min-h-12 px-4 font-bold`}
         >
-          {isEmailBox ? texts.sendConfirm : texts.saveName}
+          {texts.saveName}
         </button>
         <button
           type="button"
@@ -323,6 +319,90 @@ function OneFieldForm({ id, label, hint, initial, type, onSave, onCancel }) {
           {texts.cancel}
         </button>
       </div>
+    </form>
+  )
+}
+
+// A new email, typed twice (a typo would lock the person out), then a question before the
+// account moves: the old email stops working at once.
+function EmailForm({ id, name, onProblem, onSave, onCancel }) {
+  const { t } = useLanguage()
+  const texts = t.admin.users
+  const [first, setFirst] = useState('')
+  const [second, setSecond] = useState('')
+  const [isConfirming, setIsConfirming] = useState(false)
+  const [isBusy, setIsBusy] = useState(false)
+  const email = cleanEmail(first)
+
+  function handleSubmit(event) {
+    event.preventDefault()
+    if (!isEmail(email)) onProblem('invalid_email')
+    else if (cleanEmail(second) !== email) onProblem('emails_differ')
+    else setIsConfirming(true)
+  }
+
+  async function move() {
+    setIsBusy(true)
+    const isDone = await onSave(email)
+    setIsBusy(false)
+    if (isDone) onCancel()
+    else setIsConfirming(false)
+  }
+
+  const box = (boxId, label, value, setValue, hint) => (
+    <Field id={boxId} label={label} hint={hint}>
+      <input
+        id={boxId}
+        type="email"
+        dir="ltr"
+        value={value}
+        onChange={(event) => {
+          setValue(event.target.value)
+          setIsConfirming(false)
+        }}
+        autoComplete="off"
+        aria-describedby={hint ? `${boxId}-hint` : undefined}
+        className={INPUT}
+      />
+    </Field>
+  )
+
+  return (
+    <form onSubmit={handleSubmit} noValidate className="space-y-3">
+      {box(
+        id,
+        fillIn(texts.newEmailLabel, { name }),
+        first,
+        setFirst,
+        texts.newEmailHint,
+      )}
+      {box(`${id}-again`, texts.newEmailAgain, second, setSecond)}
+      {isConfirming ? (
+        <Question
+          text={fillIn(texts.confirmEmail, { name })}
+          yes={texts.confirmEmailYes}
+          no={texts.confirmOffNo}
+          onYes={move}
+          onNo={() => setIsConfirming(false)}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="submit"
+            disabled={isBusy}
+            className={`${BUTTON_MAIN} min-h-12 px-4 font-bold`}
+          >
+            {texts.saveEmail}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className={`${BUTTON_OUTLINE} min-h-12 px-4`}
+          >
+            {texts.cancel}
+          </button>
+        </div>
+      )}
     </form>
   )
 }
@@ -373,17 +453,6 @@ function PersonCard({ person, isBusy, actions }) {
               })}
         </p>
         <StatusLine person={person} />
-        {person.newEmail && (
-          <p className="flex items-center gap-2 text-sm">
-            <ClockIcon className="size-5 shrink-0 text-main-ink" />
-            <span>
-              {fillIn(texts.pendingEmail, { email: '' })}
-              <bdi dir="ltr" className="break-all">
-                {person.newEmail}
-              </bdi>
-            </span>
-          </p>
-        )}
       </div>
 
       {mode === null && (
@@ -418,7 +487,7 @@ function PersonCard({ person, isBusy, actions }) {
       )}
 
       {mode === 'name' && (
-        <OneFieldForm
+        <NameForm
           id={`name-${person.userId}`}
           label={fillIn(texts.nameLabel, { name: shownName })}
           initial={person.name}
@@ -427,13 +496,11 @@ function PersonCard({ person, isBusy, actions }) {
         />
       )}
       {mode === 'email' && (
-        <OneFieldForm
+        <EmailForm
           id={`email-${person.userId}`}
-          type="email"
-          label={fillIn(texts.newEmailLabel, { name: shownName })}
-          hint={texts.newEmailHint}
-          initial=""
-          onSave={(value) => actions.changeEmail(person, value)}
+          name={shownName}
+          onProblem={actions.problem}
+          onSave={(email) => actions.changeEmail(person, email)}
           onCancel={close}
         />
       )}
@@ -647,20 +714,23 @@ function UsersScreen() {
       return true
     },
 
-    // Sends the confirmation link to the new address. Gives true when it went.
-    async changeEmail(person, value) {
-      const email = cleanEmail(value)
-      if (!isEmail(email)) {
-        problem('invalid_email')
-        return false
-      }
+    problem,
+
+    // Moves the login to the new email (checked and confirmed by the card's form); a link goes
+    // there to sign in. Gives true when it moved.
+    async changeEmail(person, email) {
       const result = await change(person, () =>
         changeStaffEmail(person.userId, email),
       )
       if (!result) return false
       setMessage({
         tone: 'done',
-        text: fillIn(texts.done.emailSent, { email, name: nameOf(person) }),
+        text: fillIn(
+          result.linkSent === false
+            ? texts.done.emailChangedNoLink
+            : texts.done.emailChanged,
+          { email, name: nameOf(person) },
+        ),
       })
       return true
     },

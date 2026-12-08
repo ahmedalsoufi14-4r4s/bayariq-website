@@ -84,7 +84,8 @@
     "same_email": "That is their current email. Write the new one.",
     "not_signed_in": "They have not chosen a password yet, so their email cannot change. Turn the account off, delete it, then invite them with the right email.",
     "still_active": "Turn the account off first, then delete it. “Delete” shows only on accounts that are off.",
-    "change_failed": "The confirmation link could not be sent to the new email. Try again in a moment; if it keeps happening, tell whoever looks after the site."
+    "change_failed": "The account could not move to the new email, and nothing changed. Try again in a moment; if it keeps happening, tell whoever looks after the site.",
+    "emails_differ": "The two emails are not the same. Type the same new email in both boxes."
   },
   "orders": {
     "title": "Orders",
@@ -571,9 +572,10 @@
       "on": "{name} is on again and can sign in now.",
       "offNotBlocked": "{name} is turned off and sees nothing in the panel, but their sign-in could not be blocked. Press “Turn on again” and then “Turn off” in a moment.",
       "named": "The name is now “{name}”.",
-      "emailSent": "The confirmation link went to {email}. The email changes when {name} opens it; until then they sign in with the current one.",
       "deleted": "{name}’s account is deleted for good; their name stays in the history.",
-      "deletedNotClosed": "{name} is out of the team and sees nothing, but their sign-in itself could not be closed (it is already off). Tell whoever looks after the site."
+      "deletedNotClosed": "{name} is out of the team and sees nothing, but their sign-in itself could not be closed (it is already off). Tell whoever looks after the site.",
+      "emailChanged": "{name}’s account moved to {email}, and a link went there to sign in and choose a password.",
+      "emailChangedNoLink": "{name}’s account moved to {email}, but the link could not be sent. Ask them to use “Forgot password” with the new email."
     },
     "undo": "Undo",
     "emptyTitle": "No branch managers yet",
@@ -591,14 +593,16 @@
     "saveName": "Save the name",
     "changeEmail": "Change email",
     "newEmailLabel": "New email for {name}",
-    "newEmailHint": "A confirmation link goes there. The current email keeps working until the link is opened; then the old email gets a notice of the change.",
-    "sendConfirm": "Send the confirmation link",
-    "pendingEmail": "Waiting for the new email to be confirmed: {email}",
+    "newEmailHint": "Type it twice. The account moves to it at once, with the same password, and a link goes there to sign in and choose a password.",
     "delete": "Delete",
     "confirmDelete": "Delete {name}’s account for good? They can never sign in again, and this cannot be undone. Their name stays in the order and offer history.",
     "confirmDeleteYes": "Yes, delete for good",
     "deletedTitle": "Deleted accounts ({count})",
     "deletedNote": "View only. Each name stays in the order and offer history.",
-    "deletedOn": "Deleted on {date}"
+    "deletedOn": "Deleted on {date}",
+    "newEmailAgain": "The new email again",
+    "saveEmail": "Move the account",
+    "confirmEmail": "{name}’s account will move to the new email, and the old email will no longer work.",
+    "confirmEmailYes": "Yes, move the account"
   }
 }

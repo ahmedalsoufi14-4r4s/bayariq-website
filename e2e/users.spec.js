@@ -65,7 +65,11 @@ async function signInElsewhere(page, browser, account) {
   await otherPage
     .getByRole('button', { name: a.login.submit, exact: true })
     .click()
-  const sentence = await otherPage.getByRole('alert').textContent()
+  // Signed in (the orders screen) or refused (a sentence that says why).
+  const alert = otherPage.getByRole('alert')
+  const orders = otherPage.getByRole('heading', { name: a.orders.title })
+  await expect(alert.or(orders).first()).toBeVisible()
+  const sentence = (await alert.count()) ? await alert.textContent() : null
   await other.close()
   return sentence
 }
@@ -375,38 +379,64 @@ test('an owner changes a member’s name, with an Undo', async ({ page }) => {
   expect(errors).toEqual([])
 })
 
-test('changing an email sends a link to the new address and shows it as waiting', async ({
+test('changing an email: typed twice, a question, then the account moves at once and the old email stops working', async ({
   page,
+  browser,
 }) => {
   const errors = await openUsers(page)
   const name = manager.staff.displayName
   const theManager = card(page, manager.email)
   await action(theManager, name, u.changeEmail).click()
-  const box = theManager.getByLabel(fillIn(u.newEmailLabel, { name }))
+  const first = theManager.getByLabel(fillIn(u.newEmailLabel, { name }))
+  const second = theManager.getByLabel(u.newEmailAgain)
+  const save = theManager.getByRole('button', { name: u.saveEmail })
   await expect(theManager.getByText(u.newEmailHint)).toBeVisible()
-  // The same address, and one that already has a login, are refused.
-  for (const [email, code] of [
-    [manager.email, 'same_email'],
-    [owner.email, 'email_taken'],
-  ]) {
-    await box.fill(email)
-    await theManager.getByRole('button', { name: u.sendConfirm }).click()
-    await expect(page.getByRole('alert')).toContainText(a.errors[code])
-  }
-  await box.fill(' New.Manager@Example.com ')
-  await theManager.getByRole('button', { name: u.sendConfirm }).click()
+
+  // Two different emails: said at once, no question.
+  await first.fill('a@example.com')
+  await second.fill('b@example.com')
+  await save.click()
+  await expect(page.getByRole('alert')).toContainText(a.errors.emails_differ)
+  await expect(theManager.getByRole('alertdialog')).toHaveCount(0)
+
+  // The same address: refused after the question.
+  await first.fill(manager.email)
+  await second.fill(manager.email)
+  await save.click()
+  await theManager.getByRole('button', { name: u.confirmEmailYes }).click()
+  await expect(page.getByRole('alert')).toContainText(a.errors.same_email)
+
+  // The question, in the words agreed; "no" changes nothing.
+  await first.fill(' Mahamid.Boss@Example.com ')
+  await second.fill('mahamid.boss@example.com')
+  await save.click()
+  await expect(theManager.getByRole('alertdialog')).toContainText(
+    fillIn(u.confirmEmail, { name }),
+  )
+  await theManager.getByRole('button', { name: u.confirmOffNo }).click()
+  await expect(theManager).toContainText(manager.email)
+  await save.click()
+  await theManager.getByRole('button', { name: u.confirmEmailYes }).click()
   await expect(
     message(
       page,
-      fillIn(u.done.emailSent, { email: 'new.manager@example.com', name }),
+      fillIn(u.done.emailChanged, { email: 'mahamid.boss@example.com', name }),
     ),
   ).toBeVisible()
-  await expect(theManager).toContainText(
-    fillIn(u.pendingEmail, { email: '' }).trim(),
+  const moved = card(page, 'mahamid.boss@example.com')
+  await expect(moved).toContainText(name)
+  await expect(card(page, manager.email)).toHaveCount(0)
+
+  // The old email no longer signs in; the new one does, with the same password.
+  expect(await signInElsewhere(page, browser, manager)).toContain(
+    a.errors.invalid_login,
   )
-  await expect(theManager).toContainText('new.manager@example.com')
-  // Until the link is opened the current email still signs in.
-  await expect(theManager).toContainText(manager.email)
+  expect(
+    await signInElsewhere(page, browser, {
+      ...manager,
+      email: 'mahamid.boss@example.com',
+    }),
+  ).toBe(null)
   expect(errors).toEqual([])
 })
 

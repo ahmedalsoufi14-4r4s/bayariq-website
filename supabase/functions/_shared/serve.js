@@ -58,14 +58,11 @@ export function serveStaffAction(action) {
       global: { headers: { Authorization: authorization } },
     })
     const adminAuth = createClient(url, secretKey, NO_SESSION).auth.admin
-    // Without the caller's login: for the one short session of an email change.
-    const newAuth = () => createClient(url, publicKey, NO_SESSION).auth
     try {
       const { status, body } = await action({
         input,
         callerDb,
         adminAuth,
-        newAuth,
       })
       return reply(status, body)
     } catch (error) {

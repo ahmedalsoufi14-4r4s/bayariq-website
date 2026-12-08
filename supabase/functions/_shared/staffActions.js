@@ -5,9 +5,7 @@
 //              exactly as in the panel, so only an owner gets anywhere.
 //   adminAuth: Supabase Auth with the secret key (auth.admin), for what the panel itself may
 //              never do: create a login and send its invite email, block or unblock a login, close
-//              one for good, and make a sign-in link.
-//   newAuth(): a fresh Supabase Auth client with the publishable key and no login, for one short
-//              session (changing an email, below).
+//              one for good, and move a login to a new email.
 // Each gives back { status, body }, where body is { ok: true, ... } or { ok: false, code }.
 import {
   STAFF_ERROR_CODES,
@@ -146,21 +144,13 @@ export async function deleteStaff({ input, callerDb, adminAuth }) {
   return { status: 200, body: { ok: true, loginChanged: !closed.error } }
 }
 
-// change-staff-email: { userId, email, redirectTo } → Supabase sends "confirm your new email" to
-// the new address; the email changes only when its link is opened. The old address gets
-// Supabase's "your email was changed" notice (docs/admin-setup.md, Team).
-//
-// Supabase changes another person's email only at once and without any confirmation (the admin
-// API), so the change is asked for the way the person would ask it: with a short session of
-// theirs, made from a one-time sign-in link (made with the secret key, never sent anywhere) and
-// closed right after. The database first checks that the caller is an owner and that this
-// member's email may change to that address, and gives their current email.
-export async function changeStaffEmail({
-  input,
-  callerDb,
-  adminAuth,
-  newAuth,
-}) {
+// change-staff-email: { userId, email, redirectTo } → the member's login moves to the new email at
+// once (Supabase's admin API, already confirmed: the owner typed it twice and answered a
+// question), the change goes into the staff history, and the member gets a link at the new
+// address to sign in and choose a password. No session of the member is ever made.
+// The database first checks that the caller is an owner and that this member's email may change
+// to that address, and gives their current email.
+export async function changeStaffEmail({ input, callerDb, adminAuth }) {
   const userId = input?.userId
   const email = cleanEmail(input?.email)
   if (!isUserId(userId)) return fail(400, 'invalid_request')
@@ -173,28 +163,28 @@ export async function changeStaffEmail({
   })
   if (current.error) return refusal(current.error)
 
-  const link = await adminAuth.generateLink({
-    type: 'magiclink',
-    email: current.data,
+  const changed = await adminAuth.updateUserById(userId, {
+    email,
+    email_confirm: true,
   })
-  const tokenHash = link.data?.properties?.hashed_token
-  if (link.error || !tokenHash) return fail(502, 'change_failed')
-  const auth = newAuth()
-  const session = await auth.verifyOtp({
-    type: 'magiclink',
-    token_hash: tokenHash,
-  })
-  if (session.error) return fail(502, 'change_failed')
-  const changed = await auth.updateUser(
-    { email },
-    { emailRedirectTo: input.redirectTo },
-  )
-  // The short session ends here, whatever the answer was.
-  await auth.signOut({ scope: 'local' })
   if (changed.error) {
     return isTaken(changed.error)
       ? fail(409, 'email_taken')
       : fail(502, 'change_failed')
   }
-  return { status: 200, body: { ok: true } }
+  // Who changed it and when (the database checks that the login has the new email now).
+  const recorded = await callerDb.rpc('record_staff_email_change', {
+    p_user_id: userId,
+    p_old_email: current.data,
+    p_new_email: email,
+  })
+  // Supabase's "reset password" email, through the store's email sender: the member learns of the
+  // change and can get in with the new address.
+  const link = await callerDb.auth.resetPasswordForEmail(email, {
+    redirectTo: input.redirectTo,
+  })
+  return {
+    status: 200,
+    body: { ok: true, recorded: !recorded.error, linkSent: !link.error },
+  }
 }

@@ -11,20 +11,19 @@ const PANEL = 'https://example.github.io/bayariq-website/admin.html'
 
 // Stand-ins for the two Supabase clients, which record what was asked of them.
 // rpcAnswers: { is_owner: { data, error }, add_staff_member: { error }, ... }
-function fakes({
-  rpcAnswers = {},
-  invite,
-  ban,
-  closed,
-  link,
-  verified,
-  changed,
-} = {}) {
+// updated: the answer of updateUserById (blocking a login, or moving it to a new email).
+function fakes({ rpcAnswers = {}, invite, updated, closed, reset } = {}) {
   const calls = []
   const callerDb = {
     async rpc(name, args) {
       calls.push(['rpc', name, args])
       return rpcAnswers[name] ?? { data: null, error: null }
+    },
+    auth: {
+      async resetPasswordForEmail(email, options) {
+        calls.push(['resetLink', email, options])
+        return reset ?? { error: null }
+      },
     },
   }
   const adminAuth = {
@@ -41,36 +40,12 @@ function fakes({
       calls.push(soft ? ['softDelete', id] : ['delete', id])
       return closed ?? { error: null }
     },
-    async generateLink(options) {
-      calls.push(['link', options])
-      return (
-        link ?? {
-          data: { properties: { hashed_token: 'hash-1' } },
-          error: null,
-        }
-      )
-    },
     async updateUserById(id, changes) {
       calls.push(['update', id, changes])
-      return ban ?? { error: null }
+      return updated ?? { error: null }
     },
   }
-  // The short session of an email change.
-  const newAuth = () => ({
-    async verifyOtp(options) {
-      calls.push(['verify', options])
-      return verified ?? { error: null }
-    },
-    async updateUser(changes, options) {
-      calls.push(['updateUser', changes, options])
-      return changed ?? { error: null }
-    },
-    async signOut(options) {
-      calls.push(['signOut', options])
-      return { error: null }
-    },
-  })
-  return { callerDb, adminAuth, newAuth, calls }
+  return { callerDb, adminAuth, calls }
 }
 const owner = { is_owner: { data: true, error: null } }
 const input = {
@@ -246,7 +221,9 @@ describe('setStaffActive', () => {
   })
 
   it('says when the login itself could not be blocked', async () => {
-    const { callerDb, adminAuth } = fakes({ ban: { error: { status: 500 } } })
+    const { callerDb, adminAuth } = fakes({
+      updated: { error: { status: 500 } },
+    })
     const result = await setStaffActive({
       input: { userId: USER_ID, active: false },
       callerDb,
@@ -312,40 +289,54 @@ describe('changeStaffEmail', () => {
     staff_email_for_change: { data: 'old@example.com', error: null },
   }
 
-  it('asks the database, then asks for the change in a short session of that person', async () => {
-    const { callerDb, adminAuth, newAuth, calls } = fakes({
-      rpcAnswers: allowed,
-    })
+  it('asks the database, moves the login to the new email at once, records it, and sends a link there', async () => {
+    const { callerDb, adminAuth, calls } = fakes({ rpcAnswers: allowed })
     const result = await changeStaffEmail({
       input: change,
       callerDb,
       adminAuth,
-      newAuth,
     })
-    expect(result).toEqual({ status: 200, body: { ok: true } })
+    expect(result).toEqual({
+      status: 200,
+      body: { ok: true, recorded: true, linkSent: true },
+    })
     expect(calls).toEqual([
       [
         'rpc',
         'staff_email_for_change',
         { p_user_id: USER_ID, p_email: 'new@example.com' },
       ],
-      ['link', { type: 'magiclink', email: 'old@example.com' }],
-      ['verify', { type: 'magiclink', token_hash: 'hash-1' }],
-      ['updateUser', { email: 'new@example.com' }, { emailRedirectTo: PANEL }],
-      ['signOut', { scope: 'local' }],
+      ['update', USER_ID, { email: 'new@example.com', email_confirm: true }],
+      [
+        'rpc',
+        'record_staff_email_change',
+        {
+          p_user_id: USER_ID,
+          p_old_email: 'old@example.com',
+          p_new_email: 'new@example.com',
+        },
+      ],
+      ['resetLink', 'new@example.com', { redirectTo: PANEL }],
     ])
   })
 
-  it('makes no link when the database refuses', async () => {
-    for (const code of ['not_allowed', 'same_email', 'not_signed_in']) {
-      const { callerDb, adminAuth, newAuth, calls } = fakes({
+  it('never makes a session of the member', async () => {
+    const { callerDb, adminAuth, calls } = fakes({ rpcAnswers: allowed })
+    await changeStaffEmail({ input: change, callerDb, adminAuth })
+    const kinds = calls.map(([kind]) => kind)
+    expect(kinds).not.toContain('link')
+    expect(kinds).not.toContain('verify')
+  })
+
+  it('changes nothing when the database refuses', async () => {
+    for (const code of ['not_allowed', 'same_email', 'email_taken']) {
+      const { callerDb, adminAuth, calls } = fakes({
         rpcAnswers: { staff_email_for_change: { error: { message: code } } },
       })
       const result = await changeStaffEmail({
         input: change,
         callerDb,
         adminAuth,
-        newAuth,
       })
       expect(result.body).toEqual({ ok: false, code })
       expect(calls).toHaveLength(1)
@@ -358,52 +349,46 @@ describe('changeStaffEmail', () => {
       [{ userId: 'x' }, 'invalid_request'],
       [{ redirectTo: 'https://evil.example/' }, 'invalid_request'],
     ]) {
-      const { callerDb, adminAuth, newAuth, calls } = fakes({
-        rpcAnswers: allowed,
-      })
+      const { callerDb, adminAuth, calls } = fakes({ rpcAnswers: allowed })
       const result = await changeStaffEmail({
         input: { ...change, ...changes },
         callerDb,
         adminAuth,
-        newAuth,
       })
       expect(result.body).toEqual({ ok: false, code })
       expect(calls).toEqual([])
     }
   })
 
-  it('ends the short session even when Supabase refuses the new email', async () => {
-    const { callerDb, adminAuth, newAuth, calls } = fakes({
-      rpcAnswers: allowed,
-      changed: { error: { status: 422, code: 'email_exists' } },
-    })
-    const result = await changeStaffEmail({
-      input: change,
-      callerDb,
-      adminAuth,
-      newAuth,
-    })
-    expect(result.body).toEqual({ ok: false, code: 'email_taken' })
-    expect(calls.at(-1)).toEqual(['signOut', { scope: 'local' }])
-  })
-
-  it('says so when the sign-in link cannot be made or used', async () => {
-    for (const trouble of [
-      { link: { data: null, error: { status: 500 } } },
-      { verified: { error: { status: 403 } } },
+  it('records nothing and sends no link when Supabase refuses the new email', async () => {
+    for (const [error, code] of [
+      [{ status: 422, code: 'email_exists' }, 'email_taken'],
+      [{ status: 500 }, 'change_failed'],
     ]) {
-      const { callerDb, adminAuth, newAuth, calls } = fakes({
+      const { callerDb, adminAuth, calls } = fakes({
         rpcAnswers: allowed,
-        ...trouble,
+        updated: { error },
       })
       const result = await changeStaffEmail({
         input: change,
         callerDb,
         adminAuth,
-        newAuth,
       })
-      expect(result.body).toEqual({ ok: false, code: 'change_failed' })
-      expect(calls.some(([kind]) => kind === 'updateUser')).toBe(false)
+      expect(result.body).toEqual({ ok: false, code })
+      expect(calls.at(-1)[0]).toBe('update')
     }
+  })
+
+  it('says when the link could not be sent (the email is changed all the same)', async () => {
+    const { callerDb, adminAuth } = fakes({
+      rpcAnswers: allowed,
+      reset: { error: { status: 429 } },
+    })
+    const result = await changeStaffEmail({
+      input: change,
+      callerDb,
+      adminAuth,
+    })
+    expect(result.body).toEqual({ ok: true, recorded: true, linkSent: false })
   })
 })

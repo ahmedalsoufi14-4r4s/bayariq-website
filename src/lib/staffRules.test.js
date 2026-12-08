@@ -112,6 +112,7 @@ describe('the refusals of the Team screen', () => {
     const sql = [
       '20261206120000_staff_users.sql',
       '20261206150000_team_accounts.sql',
+      '20261208120000_staff_history.sql',
     ]
       .map((file) =>
         readFileSync(
