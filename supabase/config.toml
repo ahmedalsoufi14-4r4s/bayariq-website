@@ -14,7 +14,14 @@ enable_signup = false
 subject = "دعوة إلى لوحة أسواق بيارق الخير"
 content_path = "./supabase/templates/invite.html"
 
-# The Users screen's Edge Functions (Stage F), in JavaScript. Supabase's own check of the login
+# Sent to the NEW address when an owner changes a member's email (Team screen). The notice to the
+# old address ("Email address changed", supabase/templates/email-changed.html) is turned on in
+# the dashboard only (docs/admin-setup.md, Team).
+[auth.email.template.email_change]
+subject = "أكّد بريدك الجديد للوحة أسواق بيارق الخير"
+content_path = "./supabase/templates/email-change.html"
+
+# The Team screen's Edge Functions (Stage F), in JavaScript. Supabase's own check of the login
 # before the function runs is off, because the function checks it itself: every call it makes
 # with the caller's login goes through the database's rules, which refuse anyone who is not an
 # owner (see supabase/functions/_shared/staffActions.js).
@@ -24,4 +31,12 @@ verify_jwt = false
 
 [functions.set-staff-active]
 entrypoint = "./functions/set-staff-active/index.js"
+verify_jwt = false
+
+[functions.delete-staff]
+entrypoint = "./functions/delete-staff/index.js"
+verify_jwt = false
+
+[functions.change-staff-email]
+entrypoint = "./functions/change-staff-email/index.js"
 verify_jwt = false

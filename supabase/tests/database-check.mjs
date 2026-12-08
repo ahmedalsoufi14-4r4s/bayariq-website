@@ -17,7 +17,9 @@ await db.exec(`
   create role authenticated nologin;
   create role service_role nologin bypassrls;
   create schema auth;
-  create table auth.users (id uuid primary key, email text, last_sign_in_at timestamptz);
+  create table auth.users (
+    id uuid primary key, email text, last_sign_in_at timestamptz, email_change text default ''
+  );
   create function auth.uid() returns uuid language sql stable as
     $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
   grant usage on schema public, auth to anon, authenticated, service_role;
@@ -1043,7 +1045,7 @@ check('the helper functions are not callable by logins', r.error, r)
 r = await as(
   'authenticated',
   OWNER,
-  `select public.can_edit_offer(array['kilo-14'])`,
+  `select public.can_edit_offer(array['kilo-14'], 'manager')`,
 )
 check('can_edit_offer is not callable by logins either', r.error, r)
 
@@ -1210,16 +1212,16 @@ r = await saveOffer(
   MANAGER_K14,
 )
 check(
-  'a manager cannot change an offer for all branches',
-  r.error === 'not_allowed',
+  'a manager cannot change an owner’s offer for all branches',
+  r.error === 'owner_offer',
   r,
 )
 r = await as('authenticated', MANAGER_K14, 'select public.delete_offer($1)', [
   allBranchesOffer,
 ])
 check(
-  'a manager cannot delete an offer for all branches',
-  r.error === 'not_allowed',
+  'a manager cannot delete an owner’s offer for all branches',
+  r.error === 'owner_offer',
   r,
 )
 r = await saveOffer(
@@ -2037,7 +2039,7 @@ await db.exec(`
 const staffRow = async (id) =>
   (
     await db.query(
-      'select role, branch_id, display_name, active from public.staff where user_id = $1',
+      'select role, branch_id, display_name, active, deleted_at from public.staff where user_id = $1',
       [id],
     )
   ).rows[0]
@@ -2279,6 +2281,472 @@ check(
 )
 await db.exec(
   `delete from public.staff where user_id in ('${OWNER_2}', '${NEW_MANAGER}')`,
+)
+
+// ── Offers belong to who made them ──────────────────────────────────────────────────────────
+const MANAGER_K14_B = '00000000-0000-0000-0000-000000000006'
+const OWNER_3 = '00000000-0000-0000-0000-000000000007'
+const INVITED = '00000000-0000-0000-0000-000000000008'
+await db.exec(`
+  insert into auth.users values
+    ('${MANAGER_K14_B}', 'm2@x.sa', now()), ('${OWNER_3}', 'o3@x.sa', now()), ('${INVITED}', 'inv@x.sa', null);
+`)
+// An empty list of products: what Kilo 14 sells has changed with the later syncs.
+const k14OfferFor = (changes) =>
+  offerFor({ branchIds: ['kilo-14'], items: [], ...changes })
+const offerRow = async (id) =>
+  (
+    await db.query(
+      'select title_ar, active, created_by, created_by_role from public.offers where id = $1',
+      [id],
+    )
+  ).rows[0]
+r = await saveOffer(
+  await k14OfferFor({ titleAr: 'عرض المالك لكيلو 14', branchIds: ['kilo-14'] }),
+)
+const ownerK14Offer = r.rows?.[0]?.r?.id
+check(
+  'an offer an owner makes, even for one branch, is kept as the owner’s',
+  (await offerRow(ownerK14Offer))?.created_by_role === 'owner' &&
+    (await offerRow(ownerK14Offer)).created_by === OWNER,
+  r,
+)
+const ownerOfferBefore = JSON.stringify(await offerRow(ownerK14Offer))
+for (const [what, changes] of [
+  ['change', { titleAr: 'تعديل المدير' }],
+  ['pause', { titleAr: 'عرض المالك لكيلو 14', active: false }],
+]) {
+  r = await saveOffer(
+    await k14OfferFor({
+      id: ownerK14Offer,
+      branchIds: ['kilo-14'],
+      ...changes,
+    }),
+    MANAGER_K14,
+  )
+  check(
+    `a manager cannot ${what} an owner’s offer for their own branch: owner_offer`,
+    r.error === 'owner_offer',
+    r,
+  )
+}
+r = await as('authenticated', MANAGER_K14, 'select public.delete_offer($1)', [
+  ownerK14Offer,
+])
+check(
+  'a manager cannot delete an owner’s offer for their own branch',
+  r.error === 'owner_offer',
+  r,
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `update public.offers set active = false where id = $1 returning 1`,
+  [ownerK14Offer],
+)
+check('nor change it directly', !!r.error || r.rows.length === 0, r)
+check(
+  'the owner’s offer is unchanged',
+  JSON.stringify(await offerRow(ownerK14Offer)) === ownerOfferBefore,
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  'select count(*)::int as n from public.offers where id = $1',
+  [ownerK14Offer],
+)
+check('the manager still sees the owner’s offer', r.rows?.[0]?.n === 1, r)
+
+r = await saveOffer(
+  await k14OfferFor({ titleAr: 'عرض مدير كيلو 14', branchIds: ['kilo-14'] }),
+  MANAGER_K14,
+)
+const managerK14Offer = r.rows?.[0]?.r?.id
+check(
+  'an offer a manager makes is kept as a manager’s, with who made it',
+  (await offerRow(managerK14Offer))?.created_by_role === 'manager' &&
+    (await offerRow(managerK14Offer)).created_by === MANAGER_K14,
+  r,
+)
+r = await saveOffer(
+  await k14OfferFor({
+    id: managerK14Offer,
+    titleAr: 'عرض مدير كيلو 14 (من المالك)',
+    branchIds: ['kilo-14'],
+  }),
+)
+check(
+  'an owner changes a manager’s offer, and it stays the manager’s',
+  r.rows?.[0]?.r?.saved &&
+    (await offerRow(managerK14Offer)).title_ar ===
+      'عرض مدير كيلو 14 (من المالك)' &&
+    (await offerRow(managerK14Offer)).created_by_role === 'manager',
+  r,
+)
+r = await saveOffer(
+  await k14OfferFor({
+    id: managerK14Offer,
+    titleAr: 'عرض مدير كيلو 14',
+    branchIds: ['kilo-14'],
+    active: false,
+  }),
+  MANAGER_K14,
+)
+check(
+  'the manager still pauses their own offer after the owner’s change',
+  r.rows?.[0]?.r?.saved && (await offerRow(managerK14Offer)).active === false,
+  r,
+)
+
+// ── Two managers on one branch ──────────────────────────────────────────────────────────────
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.add_staff_member($1, $2, $3)',
+  [MANAGER_K14_B, 'مدير كيلو 14 الثاني', 'kilo-14'],
+)
+check('an owner adds a second manager to Kilo 14', !r.error, r)
+const countAs = async (sub, table) =>
+  (
+    await as(
+      'authenticated',
+      sub,
+      `select count(*)::int as n from public.${table}`,
+    )
+  ).rows?.[0]?.n
+const ordersA = await countAs(MANAGER_K14, 'orders')
+check(
+  'two managers of one branch see the same orders',
+  ordersA > 0 && ordersA === (await countAs(MANAGER_K14_B, 'orders')),
+  { ordersA },
+)
+check(
+  'and the same offers',
+  (await countAs(MANAGER_K14, 'offers')) ===
+    (await countAs(MANAGER_K14_B, 'offers')),
+)
+r = await saveOffer(
+  await k14OfferFor({
+    id: managerK14Offer,
+    titleAr: 'عرض مدير كيلو 14',
+    branchIds: ['kilo-14'],
+    active: true,
+  }),
+  MANAGER_K14_B,
+)
+check(
+  'the second manager changes an offer a manager of their branch made',
+  r.rows?.[0]?.r?.saved && (await offerRow(managerK14Offer)).active === true,
+  r,
+)
+r = await saveOffer(
+  await k14OfferFor({ id: ownerK14Offer, branchIds: ['kilo-14'] }),
+  MANAGER_K14_B,
+)
+check('but not the owner’s offer either', r.error === 'owner_offer', r)
+// The second manager takes a step of an order; their name stays on it after they are deleted.
+const k14Step = (
+  await db.query(
+    `update public.orders set status = 'new' where id = (select id from public.orders where branch_id = 'kilo-14' limit 1) returning id`,
+  )
+).rows[0]?.id
+r = await as(
+  'authenticated',
+  MANAGER_K14_B,
+  `select public.set_order_status($1, 'preparing', null)`,
+  [k14Step],
+)
+check('the second manager takes a step of a Kilo 14 order', !r.error, r)
+
+// ── Managers change nothing about any account ───────────────────────────────────────────────
+for (const [what, sql] of [
+  [
+    'their own name',
+    `select public.set_staff_name('${MANAGER_K14}', 'اسم جديد')`,
+  ],
+  [
+    'another member’s name',
+    `select public.set_staff_name('${MANAGER_K14_B}', 'اسم جديد')`,
+  ],
+  [
+    'their own email',
+    `select public.staff_email_for_change('${MANAGER_K14}', 'mine@x.com')`,
+  ],
+  [
+    'another member’s email',
+    `select public.staff_email_for_change('${OWNER}', 'mine@x.com')`,
+  ],
+  ['an account (delete)', `select public.delete_staff_member('${INVITED}')`],
+  [
+    'who is an owner',
+    `select public.add_staff_member('${INVITED}', 'x', null, 'owner')`,
+  ],
+]) {
+  r = await as('authenticated', MANAGER_K14, sql)
+  check(`a manager cannot change ${what}`, r.error === 'not_allowed', r)
+}
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `update public.staff set display_name = 'x' where user_id = '${MANAGER_K14}' returning 1`,
+)
+check('nor their own name directly', !!r.error || r.rows.length === 0, r)
+for (const sql of [
+  `select public.set_staff_name('${MANAGER_K14}', 'x')`,
+  `select public.delete_staff_member('${MANAGER_K14}')`,
+  `select public.staff_email_for_change('${MANAGER_K14}', 'a@b.co')`,
+  'select public.staff_names()',
+]) {
+  r = await as('anon', null, sql)
+  check(`a visitor cannot call ${sql.slice(14, 40)}…`, !!r.error, r)
+}
+
+// ── Names ───────────────────────────────────────────────────────────────────────────────────
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_name('${MANAGER_K14_B}', '  سالم  ')`,
+)
+check(
+  'an owner changes a member’s name, trimmed',
+  !r.error && (await staffRow(MANAGER_K14_B)).display_name === 'سالم',
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_name('${OWNER}', 'أحمد')`,
+)
+check('an owner changes their own name', !r.error, r)
+for (const [id, name, code] of [
+  [MANAGER_K14_B, '  ', 'invalid_name'],
+  [MANAGER_K14_B, 'ا'.repeat(61), 'invalid_name'],
+  [STRANGER, 'سالم', 'unknown_staff'],
+]) {
+  r = await as('authenticated', OWNER, 'select public.set_staff_name($1, $2)', [
+    id,
+    name,
+  ])
+  check(`changing a name is refused: ${code}`, r.error === code, r)
+}
+
+// ── Email changes (the Edge Function asks first) ────────────────────────────────────────────
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.add_staff_member($1, $2, $3)',
+  [INVITED, 'مدعو', 'al-mahamid'],
+)
+for (const [id, email, code] of [
+  [MANAGER_K14_B, 'not an email', 'invalid_email'],
+  [MANAGER_K14_B, 'M2@x.sa', 'same_email'],
+  [MANAGER_K14_B, 'inv@x.sa', 'email_taken'],
+  [INVITED, 'new-address@x.com', 'not_signed_in'],
+  [STRANGER, 'new-address@x.com', 'unknown_staff'],
+]) {
+  r = await as(
+    'authenticated',
+    OWNER,
+    'select public.staff_email_for_change($1, $2)',
+    [id, email],
+  )
+  check(`an email change is refused: ${code}`, r.error === code, r)
+}
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.staff_email_for_change($1, $2) as e',
+  [MANAGER_K14_B, 'salem@x.com'],
+)
+check(
+  'an owner may change a member’s email: the current one comes back',
+  r.rows?.[0]?.e === 'm2@x.sa',
+  r,
+)
+await db.exec(
+  `update auth.users set email_change = 'salem@x.com' where id = '${MANAGER_K14_B}'`,
+)
+r = await as('authenticated', OWNER, 'select public.list_staff() as s')
+check(
+  'the list shows the new email that waits for its confirmation',
+  r.rows?.[0]?.s?.find((row) => row.userId === MANAGER_K14_B)?.newEmail ===
+    'salem@x.com',
+  r,
+)
+
+// ── Deleting: only an account that is off ───────────────────────────────────────────────────
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.delete_staff_member('${MANAGER_K14_B}')`,
+)
+check(
+  'an account that is on cannot be deleted: still_active',
+  r.error === 'still_active' && !(await staffRow(MANAGER_K14_B)).deleted_at,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.delete_staff_member('${OWNER}')`,
+)
+check('an owner cannot delete themselves', r.error === 'not_yourself', r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${MANAGER_K14_B}', false)`,
+)
+check('an owner turns that account off, then deletes it', !r.error, r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.delete_staff_member('${MANAGER_K14_B}')`,
+)
+const deletedRow = (
+  await db.query(
+    'select active, deleted_at, display_name from public.staff where user_id = $1',
+    [MANAGER_K14_B],
+  )
+).rows[0]
+check(
+  'deleting keeps the row (for history), off and marked deleted',
+  !r.error &&
+    deletedRow?.active === false &&
+    deletedRow.deleted_at &&
+    deletedRow.display_name === 'سالم',
+  { r, deletedRow },
+)
+check(
+  'the deleted account sees nothing and can do nothing',
+  (await countAs(MANAGER_K14_B, 'orders')) === 0 &&
+    (await saveOffer(await k14OfferFor({}), MANAGER_K14_B)).error ===
+      'not_allowed',
+)
+for (const [what, sql] of [
+  [
+    'turned on again',
+    `select public.set_staff_active('${MANAGER_K14_B}', true)`,
+  ],
+  ['deleted again', `select public.delete_staff_member('${MANAGER_K14_B}')`],
+  ['renamed', `select public.set_staff_name('${MANAGER_K14_B}', 'x')`],
+  ['moved', `select public.set_staff_branch('${MANAGER_K14_B}', 'al-mahamid')`],
+  [
+    'given a new email',
+    `select public.staff_email_for_change('${MANAGER_K14_B}', 'z@x.com')`,
+  ],
+]) {
+  r = await as('authenticated', OWNER, sql)
+  check(`a deleted account cannot be ${what}`, r.error === 'unknown_staff', r)
+}
+r = await as('authenticated', OWNER, 'select public.list_staff() as s')
+const listed = r.rows?.[0]?.s ?? []
+check(
+  'the list shows the deleted account last, without its email',
+  listed.at(-1)?.userId === MANAGER_K14_B &&
+    listed.at(-1).deletedAt &&
+    listed.at(-1).email === null,
+  listed,
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `select h.changed_by, public.staff_names() ->> h.changed_by::text as name
+   from public.order_status_history h
+   where h.order_id = $1 and h.to_status = 'preparing'`,
+  [k14Step],
+)
+check(
+  'the order’s history still shows the deleted manager’s name',
+  r.rows?.[0]?.changed_by === MANAGER_K14_B && r.rows[0].name === 'سالم',
+  r,
+)
+check(
+  'and their offer still names its maker',
+  (await offerRow(managerK14Offer)).created_by === MANAGER_K14,
+)
+
+// ── Owners add owners; the last owner who is on stays ───────────────────────────────────────
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.add_staff_member($1, $2, $3, $4)',
+  [OWNER_3, 'المالك الثاني', 'kilo-14', 'owner'],
+)
+check(
+  'an owner adds another owner, who has no branch',
+  !r.error &&
+    (await staffRow(OWNER_3)).role === 'owner' &&
+    (await staffRow(OWNER_3)).branch_id === null,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  'select public.add_staff_member($1, $2, $3, $4)',
+  [STRANGER, 'x', 'kilo-14', 'boss'],
+)
+check('a role that does not exist is refused', r.error === 'invalid_role', r)
+r = await as(
+  'authenticated',
+  OWNER_3,
+  'select count(*)::int as n from public.orders',
+)
+check(
+  'the new owner sees every branch’s orders',
+  r.rows?.[0]?.n ===
+    (await db.query('select count(*)::int as n from public.orders')).rows[0].n,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER_3,
+  `select public.set_staff_active('${OWNER}', false)`,
+)
+check('the new owner turns the first owner off', !r.error, r)
+for (const sql of [
+  `select public.set_staff_active('${OWNER_3}', false)`,
+  `select public.delete_staff_member('${OWNER_3}')`,
+]) {
+  r = await as('authenticated', OWNER_3, sql)
+  check(
+    `the last owner who is on cannot ${sql.includes('delete') ? 'delete' : 'turn off'} themselves`,
+    r.error === 'not_yourself',
+    r,
+  )
+}
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.delete_staff_member('${OWNER_3}')`,
+)
+check(
+  'an owner who is off cannot delete the last one who is on',
+  r.error === 'not_allowed' && !(await staffRow(OWNER_3)).deleted_at,
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER_3,
+  `select public.set_staff_active('${OWNER}', true)`,
+)
+check('the first owner is turned on again', !r.error, r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${OWNER_3}', false)`,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.delete_staff_member('${OWNER_3}')`,
+)
+check(
+  'an owner deletes another owner who is off',
+  !r.error && !!(await staffRow(OWNER_3)).deleted_at,
+  r,
+)
+await db.exec(
+  `update public.staff set display_name = '' where user_id = '${OWNER}'`,
 )
 
 await db.exec(

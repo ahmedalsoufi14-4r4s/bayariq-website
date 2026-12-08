@@ -637,11 +637,11 @@ test('an offer for one branch shows only to that branch, and a manager can only 
   ).toBeVisible()
   await page.getByRole('button', { name: a.header.signOut }).click()
 
-  // The manager of Al Mahamid: the owner's offer is view only.
+  // The manager of Al Mahamid: the owner's offer is view only, and says why.
   await signIn(page, manager)
   await openScreen(page, 'offers')
   await expect(offerRow(page, 'عرض لكل الفروع')).toContainText(
-    a.offers.readOnly,
+    a.offers.readOnlyOwner,
   )
   await expect(
     screen(page).getByRole('button', {

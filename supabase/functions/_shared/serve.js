@@ -1,5 +1,5 @@
-// The part of the Users screen's Edge Functions that runs only on Supabase (Deno): it answers the
-// panel's request (and the browser's CORS question before it), makes the two clients
+// The part of the Team screen's Edge Functions that runs only on Supabase (Deno): it answers the
+// panel's request (and the browser's CORS question before it), makes the clients
 // staffActions.js needs, and sends back what the action says.
 //
 // The secret key never leaves Supabase: the function reads it from the project's secrets
@@ -58,8 +58,15 @@ export function serveStaffAction(action) {
       global: { headers: { Authorization: authorization } },
     })
     const adminAuth = createClient(url, secretKey, NO_SESSION).auth.admin
+    // Without the caller's login: for the one short session of an email change.
+    const newAuth = () => createClient(url, publicKey, NO_SESSION).auth
     try {
-      const { status, body } = await action({ input, callerDb, adminAuth })
+      const { status, body } = await action({
+        input,
+        callerDb,
+        adminAuth,
+        newAuth,
+      })
       return reply(status, body)
     } catch (error) {
       console.error(error)

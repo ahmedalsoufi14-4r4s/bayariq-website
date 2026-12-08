@@ -3,6 +3,7 @@ import {
   CheckIcon,
   ClockIcon,
   CloseIcon,
+  LockIcon,
   PauseIcon,
   PlusIcon,
   TagIcon,
@@ -20,11 +21,11 @@ import {
 import { countDays } from '../lib/calendar.js'
 import { formatDate, formatDayName } from '../lib/offers.js'
 import {
-  canEditOffer,
   cleanOffer,
   emptyOffer,
   getOfferStatus,
   getSaudiToday,
+  offerLockReason,
   sortOffersForPanel,
 } from '../lib/offerSettings.js'
 import { fillIn } from '../lib/text.js'
@@ -79,8 +80,9 @@ function OfferStatusBadge({ offer, today }) {
 
 // The offers screen: every offer with where it stands today (running, scheduled, paused or ended),
 // the button that starts the new-offer steps, and for each offer Edit, Pause or Resume, and Delete
-// (which asks first, and can be undone). An owner changes any offer; a manager only the offers of
-// their own branch alone (the database decides again). Offers have no special prices: each lists
+// (which asks first, and can be undone). An owner changes any offer; a manager only the offers a
+// manager made for their own branch alone, and sees the others with the reason (the database
+// decides again). Offers have no special prices: each lists
 // products at their usual price.
 function OffersScreen({ staff, onFlowChange }) {
   const { t, localize } = useLanguage()
@@ -257,6 +259,7 @@ function OffersScreen({ staff, onFlowChange }) {
             <ul aria-label={texts.listLabel} className="space-y-3">
               {sortOffersForPanel(offers, today).map((offer) => {
                 const isBusy = busyId === offer.id
+                const lockReason = offerLockReason(staff, offer)
                 return (
                   <li key={offer.id} className={CARD_LOOK}>
                     <div className="flex items-start gap-3">
@@ -286,8 +289,16 @@ function OffersScreen({ staff, onFlowChange }) {
                       {fillIn(texts.for, { branches: branchesText(offer) })}
                       {' · '}
                       {fillIn(texts.products, { count: offer.items.length })}
+                      {offer.createdByName && (
+                        <>
+                          <br />
+                          {fillIn(texts.madeBy, {
+                            name: offer.createdByName,
+                          })}
+                        </>
+                      )}
                     </p>
-                    {canEditOffer(staff, offer) ? (
+                    {lockReason === null ? (
                       <>
                         <div className="flex flex-wrap gap-2">
                           <button
@@ -360,7 +371,12 @@ function OffersScreen({ staff, onFlowChange }) {
                         )}
                       </>
                     ) : (
-                      <p className="text-sm text-muted">{texts.readOnly}</p>
+                      <p className="flex items-center gap-2 text-sm font-bold">
+                        <LockIcon className="size-5 shrink-0 text-main-ink" />
+                        {lockReason === 'owner'
+                          ? texts.readOnlyOwner
+                          : texts.readOnly}
+                      </p>
                     )}
                   </li>
                 )

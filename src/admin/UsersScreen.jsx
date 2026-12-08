@@ -13,15 +13,22 @@ import {
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
+  changeStaffEmail,
+  deleteStaff,
   inviteStaff,
   listStaff,
   setStaffActive,
   setStaffBranch,
+  setStaffName,
 } from '../lib/backend/admin.js'
 import {
   STAFF_NAME_MAX,
+  cleanEmail,
   cleanInvite,
+  cleanName,
   inviteProblem,
+  isEmail,
+  isStaffName,
 } from '../lib/staffRules.js'
 import { fillIn } from '../lib/text.js'
 import Field from './Field.jsx'
@@ -31,6 +38,11 @@ import MessageArea from './MessageArea.jsx'
 // The branches a manager may be given (an inactive branch is not even in the build).
 const BRANCHES = store.branches.filter((branch) => branch.active !== false)
 const BRANCH_IDS = BRANCHES.map((branch) => branch.id)
+
+const CHOICE =
+  'flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 py-2 transition duration-150 ease-out hover:bg-main-soft'
+const chosen = (isChosen) =>
+  isChosen ? 'border-main-ink bg-main-soft font-bold' : 'border-line'
 
 // The branches as big buttons to tap, one per row (a radio group, so the keyboard's arrow keys
 // move between them).
@@ -43,11 +55,7 @@ function BranchChoice({ name, legend, hint, value, onChange }) {
         {BRANCHES.map((branch) => (
           <label
             key={branch.id}
-            className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border px-3 transition duration-150 ease-out hover:bg-main-soft ${
-              value === branch.id
-                ? 'border-main-ink bg-main-soft font-bold'
-                : 'border-line'
-            }`}
+            className={`${CHOICE} ${chosen(value === branch.id)}`}
           >
             <input
               type="radio"
@@ -70,24 +78,90 @@ function BranchChoice({ name, legend, hint, value, onChange }) {
   )
 }
 
-// "Invite a branch manager": name, email and branch. Checked here with the same rules as the Edge
-// Function, so most mistakes are said before anything is sent.
+// "Branch manager" or "Owner", each with what it may do, so nobody makes an owner by mistake.
+function RoleChoice({ value, onChange }) {
+  const { t } = useLanguage()
+  const texts = t.admin.users
+  const roles = [
+    ['manager', texts.roleManager, texts.roleManagerHint],
+    ['owner', texts.roleOwner, texts.roleOwnerHint],
+  ]
+  return (
+    <fieldset>
+      <legend className="font-bold">{texts.role}</legend>
+      <div className="mt-1 grid gap-2 sm:grid-cols-2">
+        {roles.map(([role, label, hint]) => (
+          <label key={role} className={`${CHOICE} ${chosen(value === role)}`}>
+            <input
+              type="radio"
+              name="invite-role"
+              value={role}
+              checked={value === role}
+              onChange={() => onChange(role)}
+              aria-describedby={`invite-role-${role}-hint`}
+              className="size-5 shrink-0 accent-main-ink"
+            />
+            <span>
+              {label}
+              <span
+                id={`invite-role-${role}-hint`}
+                className="block text-sm font-normal text-muted"
+              >
+                {hint}
+              </span>
+            </span>
+          </label>
+        ))}
+      </div>
+    </fieldset>
+  )
+}
+
+// A question before something that matters, with "yes" and "no".
+function Question({ text, yes, no, onYes, onNo }) {
+  return (
+    <div
+      role="alertdialog"
+      aria-label={text}
+      className="space-y-3 rounded-xl border border-line bg-canvas p-3"
+    >
+      <p className="font-bold">{text}</p>
+      <div className="flex flex-wrap gap-2">
+        <button
+          type="button"
+          autoFocus
+          onClick={onYes}
+          className={`${BUTTON_MAIN} min-h-11 px-5`}
+        >
+          {yes}
+        </button>
+        <button
+          type="button"
+          onClick={onNo}
+          className={`${BUTTON_OUTLINE} min-h-11 px-5`}
+        >
+          {no}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+// "Invite someone new": the kind of account, name, email and (for a manager) branch. Checked here
+// with the same rules as the Edge Function, so most mistakes are said before anything is sent. An
+// owner sees everything, so making one asks first.
 function InviteForm({ onSent, onCancel, onProblem }) {
   const { t } = useLanguage()
   const texts = t.admin.users
+  const [role, setRole] = useState('manager')
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [branchId, setBranchId] = useState('')
   const [isBusy, setIsBusy] = useState(false)
+  const [isConfirming, setIsConfirming] = useState(false)
 
-  async function handleSubmit(event) {
-    event.preventDefault()
-    const invite = cleanInvite({ name, email, branchId })
-    const problem = inviteProblem(invite, BRANCH_IDS)
-    if (problem) {
-      onProblem(problem)
-      return
-    }
+  async function send(invite) {
+    setIsConfirming(false)
     setIsBusy(true)
     const result = await inviteStaff(invite)
     setIsBusy(false)
@@ -95,6 +169,19 @@ function InviteForm({ onSent, onCancel, onProblem }) {
     else onProblem(result.code)
   }
 
+  function handleSubmit(event) {
+    event.preventDefault()
+    const invite = cleanInvite({ name, email, branchId, role })
+    const problem = inviteProblem(invite, BRANCH_IDS)
+    if (problem) {
+      onProblem(problem)
+      return
+    }
+    if (role === 'owner') setIsConfirming(true)
+    else send(invite)
+  }
+
+  const invite = cleanInvite({ name, email, branchId, role })
   return (
     <form
       onSubmit={handleSubmit}
@@ -105,6 +192,7 @@ function InviteForm({ onSent, onCancel, onProblem }) {
       <h2 id="invite-title" className="text-xl font-bold">
         {texts.inviteTitle}
       </h2>
+      <RoleChoice value={role} onChange={setRole} />
       <Field id="invite-name" label={texts.name} hint={texts.nameHint}>
         <input
           id="invite-name"
@@ -129,29 +217,41 @@ function InviteForm({ onSent, onCancel, onProblem }) {
           className={INPUT}
         />
       </Field>
-      <BranchChoice
-        name="invite-branch"
-        legend={texts.branch}
-        hint={texts.branchHint}
-        value={branchId}
-        onChange={setBranchId}
-      />
-      <div className="grid grid-cols-2 gap-2">
-        <button
-          type="submit"
-          disabled={isBusy}
-          className={`${BUTTON_ACCENT} min-h-12 px-4`}
-        >
-          {isBusy ? texts.sending : texts.send}
-        </button>
-        <button
-          type="button"
-          onClick={onCancel}
-          className={`${BUTTON_OUTLINE} min-h-12 px-4`}
-        >
-          {texts.cancel}
-        </button>
-      </div>
+      {role === 'manager' && (
+        <BranchChoice
+          name="invite-branch"
+          legend={texts.branch}
+          hint={texts.branchHint}
+          value={branchId}
+          onChange={setBranchId}
+        />
+      )}
+      {isConfirming ? (
+        <Question
+          text={fillIn(texts.confirmOwner, { name: invite.name })}
+          yes={texts.confirmOwnerYes}
+          no={texts.confirmOffNo}
+          onYes={() => send(invite)}
+          onNo={() => setIsConfirming(false)}
+        />
+      ) : (
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="submit"
+            disabled={isBusy}
+            className={`${BUTTON_ACCENT} min-h-12 px-4`}
+          >
+            {isBusy ? texts.sending : texts.send}
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            className={`${BUTTON_OUTLINE} min-h-12 px-4`}
+          >
+            {texts.cancel}
+          </button>
+        </div>
+      )}
     </form>
   )
 }
@@ -174,18 +274,82 @@ function StatusLine({ person }) {
   )
 }
 
-// One person of the panel, with what an owner can do: move a manager, send the invite again, turn
-// off (after a question) or on. Nobody can turn themselves off.
-function PersonCard({ person, isBusy, onMove, onResend, onSetActive }) {
+// One small form of a card (a new name, a new email): a box, Save and Cancel.
+function OneFieldForm({ id, label, hint, initial, type, onSave, onCancel }) {
+  const { t } = useLanguage()
+  const texts = t.admin.users
+  const [value, setValue] = useState(initial)
+  const [isBusy, setIsBusy] = useState(false)
+  const isEmailBox = type === 'email'
+  return (
+    <form
+      onSubmit={async (event) => {
+        event.preventDefault()
+        setIsBusy(true)
+        const isDone = await onSave(value)
+        setIsBusy(false)
+        if (isDone) onCancel()
+      }}
+      noValidate
+      className="space-y-3"
+    >
+      <Field id={id} label={label} hint={hint}>
+        <input
+          id={id}
+          type={isEmailBox ? 'email' : 'text'}
+          dir={isEmailBox ? 'ltr' : undefined}
+          value={value}
+          onChange={(event) => setValue(event.target.value)}
+          maxLength={isEmailBox ? undefined : STAFF_NAME_MAX}
+          autoComplete="off"
+          autoFocus
+          aria-describedby={hint ? `${id}-hint` : undefined}
+          className={INPUT}
+        />
+      </Field>
+      <div className="grid grid-cols-2 gap-2">
+        <button
+          type="submit"
+          disabled={isBusy}
+          className={`${BUTTON_MAIN} min-h-12 px-4 font-bold`}
+        >
+          {isEmailBox ? texts.sendConfirm : texts.saveName}
+        </button>
+        <button
+          type="button"
+          onClick={onCancel}
+          className={`${BUTTON_OUTLINE} min-h-12 px-4`}
+        >
+          {texts.cancel}
+        </button>
+      </div>
+    </form>
+  )
+}
+
+// One person of the panel, with what an owner can do: change the name or the email, move a
+// manager, send the invite again, turn off (after a question) or on, and delete an account that
+// is already off (after a question). Nobody turns off or deletes themselves.
+function PersonCard({ person, isBusy, actions }) {
   const { t, localize } = useLanguage()
   const texts = t.admin.users
-  const [isMoving, setIsMoving] = useState(false)
+  // What the card shows under the person: their buttons, or one form or question.
+  const [mode, setMode] = useState(null)
   const [newBranch, setNewBranch] = useState(person.branchId)
-  const [isConfirming, setIsConfirming] = useState(false)
   const shownName = person.name || person.email
   const branch = BRANCHES.find((item) => item.id === person.branchId)
-  const label = (action) =>
-    fillIn(texts.actionLabel, { action, name: shownName })
+  const close = () => setMode(null)
+  const button = (action, onClick, look = BUTTON_OUTLINE) => (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={isBusy}
+      aria-label={fillIn(texts.actionLabel, { action, name: shownName })}
+      className={`${look} min-h-11 px-3`}
+    >
+      {action}
+    </button>
+  )
 
   return (
     <li className="space-y-3 rounded-2xl border border-line bg-surface p-4 shadow-sm transition duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md">
@@ -209,13 +373,75 @@ function PersonCard({ person, isBusy, onMove, onResend, onSetActive }) {
               })}
         </p>
         <StatusLine person={person} />
+        {person.newEmail && (
+          <p className="flex items-center gap-2 text-sm">
+            <ClockIcon className="size-5 shrink-0 text-main-ink" />
+            <span>
+              {fillIn(texts.pendingEmail, { email: '' })}
+              <bdi dir="ltr" className="break-all">
+                {person.newEmail}
+              </bdi>
+            </span>
+          </p>
+        )}
       </div>
 
-      {isMoving ? (
+      {mode === null && (
+        <div className="grid grid-cols-2 gap-2">
+          {person.active && button(texts.editName, () => setMode('name'))}
+          {person.active &&
+            person.signedIn &&
+            button(texts.changeEmail, () => setMode('email'))}
+          {!person.isMe &&
+            person.role === 'manager' &&
+            person.active &&
+            button(texts.changeBranch, () => {
+              setNewBranch(person.branchId)
+              setMode('move')
+            })}
+          {!person.isMe &&
+            person.active &&
+            !person.signedIn &&
+            button(texts.resend, () => actions.resend(person))}
+          {!person.isMe &&
+            (person.active
+              ? button(texts.turnOff, () => setMode('confirmOff'))
+              : button(
+                  texts.turnOn,
+                  () => actions.setActive(person, true),
+                  BUTTON_MAIN,
+                ))}
+          {!person.isMe &&
+            !person.active &&
+            button(texts.delete, () => setMode('confirmDelete'))}
+        </div>
+      )}
+
+      {mode === 'name' && (
+        <OneFieldForm
+          id={`name-${person.userId}`}
+          label={fillIn(texts.nameLabel, { name: shownName })}
+          initial={person.name}
+          onSave={(value) => actions.rename(person, value)}
+          onCancel={close}
+        />
+      )}
+      {mode === 'email' && (
+        <OneFieldForm
+          id={`email-${person.userId}`}
+          type="email"
+          label={fillIn(texts.newEmailLabel, { name: shownName })}
+          hint={texts.newEmailHint}
+          initial=""
+          onSave={(value) => actions.changeEmail(person, value)}
+          onCancel={close}
+        />
+      )}
+      {mode === 'move' && (
         <form
           onSubmit={async (event) => {
             event.preventDefault()
-            if (await onMove(person, newBranch)) setIsMoving(false)
+            if (await actions.move(person, newBranch)) close()
           }}
           className="space-y-3"
         >
@@ -235,96 +461,90 @@ function PersonCard({ person, isBusy, onMove, onResend, onSetActive }) {
             </button>
             <button
               type="button"
-              onClick={() => setIsMoving(false)}
+              onClick={close}
               className={`${BUTTON_OUTLINE} min-h-12 px-4`}
             >
               {texts.cancel}
             </button>
           </div>
         </form>
-      ) : (
-        !person.isMe && (
-          <div className="flex flex-wrap gap-2">
-            {person.role === 'manager' && person.active && (
-              <button
-                type="button"
-                onClick={() => {
-                  setNewBranch(person.branchId)
-                  setIsMoving(true)
-                }}
-                disabled={isBusy}
-                aria-label={label(texts.changeBranch)}
-                className={`${BUTTON_OUTLINE} min-h-11 px-5`}
-              >
-                {texts.changeBranch}
-              </button>
-            )}
-            {person.active && !person.signedIn && (
-              <button
-                type="button"
-                onClick={() => onResend(person)}
-                disabled={isBusy}
-                aria-label={label(texts.resend)}
-                className={`${BUTTON_OUTLINE} min-h-11 px-5`}
-              >
-                {texts.resend}
-              </button>
-            )}
-            <button
-              type="button"
-              onClick={() =>
-                person.active
-                  ? setIsConfirming(true)
-                  : onSetActive(person, true)
-              }
-              disabled={isBusy}
-              aria-label={label(person.active ? texts.turnOff : texts.turnOn)}
-              className={`${person.active ? BUTTON_OUTLINE : BUTTON_MAIN} min-h-11 px-5`}
-            >
-              {person.active ? texts.turnOff : texts.turnOn}
-            </button>
-          </div>
-        )
       )}
-
-      {isConfirming && (
-        <div
-          role="alertdialog"
-          aria-label={fillIn(texts.confirmOff, { name: shownName })}
-          className="space-y-3 rounded-xl border border-line bg-canvas p-3"
-        >
-          <p className="font-bold">
-            {fillIn(texts.confirmOff, { name: shownName })}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            <button
-              type="button"
-              autoFocus
-              onClick={() => {
-                setIsConfirming(false)
-                onSetActive(person, false)
-              }}
-              className={`${BUTTON_MAIN} min-h-11 px-5`}
-            >
-              {texts.confirmOffYes}
-            </button>
-            <button
-              type="button"
-              onClick={() => setIsConfirming(false)}
-              className={`${BUTTON_OUTLINE} min-h-11 px-5`}
-            >
-              {texts.confirmOffNo}
-            </button>
-          </div>
-        </div>
+      {mode === 'confirmOff' && (
+        <Question
+          text={fillIn(texts.confirmOff, { name: shownName })}
+          yes={texts.confirmOffYes}
+          no={texts.confirmOffNo}
+          onYes={() => {
+            close()
+            actions.setActive(person, false)
+          }}
+          onNo={close}
+        />
+      )}
+      {mode === 'confirmDelete' && (
+        <Question
+          text={fillIn(texts.confirmDelete, { name: shownName })}
+          yes={texts.confirmDeleteYes}
+          no={texts.confirmOffNo}
+          onYes={() => {
+            close()
+            actions.remove(person)
+          }}
+          onNo={close}
+        />
       )}
     </li>
   )
 }
 
-// The Users screen (owners only): who can sign in to the panel, inviting a branch manager by email,
-// moving a manager to another branch, and turning a login off or on. Inviting and turning off run
-// in Supabase Edge Functions (they need the secret key, which never reaches the browser); the
+// The deleted accounts: a small folded link at the bottom, read only. Their names stay in the
+// history of orders and offers.
+function DeletedList({ people }) {
+  const { t, localize } = useLanguage()
+  const texts = t.admin.users
+  const day = (isoText) =>
+    new Intl.DateTimeFormat(t.dateLocale, {
+      day: 'numeric',
+      month: 'long',
+      year: 'numeric',
+    }).format(new Date(isoText))
+  return (
+    <details className="rounded-2xl border border-dashed border-line p-4">
+      <summary className="flex min-h-11 cursor-pointer items-center font-bold text-main-ink hover:underline">
+        {fillIn(texts.deletedTitle, { count: people.length })}
+      </summary>
+      <p className="mt-2 text-sm text-muted">{texts.deletedNote}</p>
+      <ul className="mt-3 space-y-2">
+        {people.map((person) => {
+          const branch = BRANCHES.find((item) => item.id === person.branchId)
+          return (
+            <li key={person.userId} className="rounded-xl bg-canvas p-3">
+              <p className="font-bold">
+                <bdi>{person.name}</bdi>
+              </p>
+              <p className="text-sm text-muted">
+                {person.role === 'owner'
+                  ? texts.owner
+                  : fillIn(texts.managerOf, {
+                      branch: branch
+                        ? localize(branch, 'district')
+                        : person.branchId,
+                    })}
+                {' · '}
+                {fillIn(texts.deletedOn, { date: day(person.deletedAt) })}
+              </p>
+            </li>
+          )
+        })}
+      </ul>
+    </details>
+  )
+}
+
+// The Team screen (owners only): who can sign in to the panel, inviting a branch manager or an
+// owner by email, changing a name or an email, moving a manager, turning a login off or on, and
+// deleting an account that is off. Inviting, changing an email, turning off and deleting run in
+// Supabase Edge Functions (they need the secret key, which never reaches the browser); the
 // database checks every rule again (an owner only, never yourself, never the last owner).
 function UsersScreen() {
   const { t, localize } = useLanguage()
@@ -364,6 +584,21 @@ function UsersScreen() {
     return branch ? localize(branch, 'district') : id
   }
 
+  // Runs one change for a person: busy while it runs, the refusal said, the list loaded again.
+  // Gives the backend's answer, or null when it was refused.
+  async function change(person, run) {
+    setBusy(person.userId)
+    setMessage(null)
+    const result = await run()
+    setBusy(null)
+    if (!result.ok) {
+      problem(result.code)
+      return null
+    }
+    await load()
+    return result
+  }
+
   async function invited(invite, resent) {
     setIsInviting(false)
     setMessage({
@@ -373,74 +608,128 @@ function UsersScreen() {
     await load()
   }
 
-  async function resend(person) {
-    setBusy(person.userId)
-    setMessage(null)
-    const result = await inviteStaff({
-      email: person.email,
-      name: person.name,
-      branchId: person.branchId,
-    })
-    setBusy(null)
-    if (!result.ok) return problem(result.code)
-    setMessage({
-      tone: 'done',
-      text: fillIn(texts.done.resent, { email: person.email }),
-    })
-  }
+  const actions = {
+    async resend(person) {
+      const result = await change(person, () =>
+        inviteStaff({
+          email: person.email,
+          name: person.name,
+          role: person.role,
+          branchId: person.branchId ?? '',
+        }),
+      )
+      if (result) {
+        setMessage({
+          tone: 'done',
+          text: fillIn(texts.done.resent, { email: person.email }),
+        })
+      }
+    },
 
-  // Moves a manager, with an Undo that moves them back. Gives true when it was saved.
-  async function move(person, branchId) {
-    setBusy(person.userId)
-    setMessage(null)
-    const result = await setStaffBranch(person.userId, branchId)
-    setBusy(null)
-    if (!result.ok) {
-      problem(result.code)
-      return false
-    }
-    await load()
-    setMessage({
-      tone: 'done',
-      text: fillIn(texts.done.moved, {
-        name: nameOf(person),
-        branch: branchName(branchId),
-      }),
-      action: {
-        label: texts.undo,
-        onClick: () => move({ ...person, branchId }, person.branchId),
-      },
-    })
-    return true
-  }
-
-  // Turns a login off (after the card's question) or on; turning off can be undone.
-  async function setActive(person, active) {
-    setBusy(person.userId)
-    setMessage(null)
-    const result = await setStaffActive(person.userId, active)
-    setBusy(null)
-    if (!result.ok) return problem(result.code)
-    await load()
-    const done = active
-      ? texts.done.on
-      : result.loginChanged === false
-        ? texts.done.offNotBlocked
-        : texts.done.off
-    setMessage({
-      tone: 'done',
-      text: fillIn(done, { name: nameOf(person) }),
-      ...(!active && {
+    // A new name, with an Undo that puts the old one back. Gives true when it was saved.
+    async rename(person, value) {
+      const name = cleanName(value)
+      if (!isStaffName(name)) {
+        problem('invalid_name')
+        return false
+      }
+      if (!(await change(person, () => setStaffName(person.userId, name)))) {
+        return false
+      }
+      setMessage({
+        tone: 'done',
+        text: fillIn(texts.done.named, { name }),
         action: {
           label: texts.undo,
-          onClick: () => setActive({ ...person, active: false }, true),
+          onClick: () => actions.rename({ ...person, name }, person.name),
         },
-      }),
-    })
+      })
+      return true
+    },
+
+    // Sends the confirmation link to the new address. Gives true when it went.
+    async changeEmail(person, value) {
+      const email = cleanEmail(value)
+      if (!isEmail(email)) {
+        problem('invalid_email')
+        return false
+      }
+      const result = await change(person, () =>
+        changeStaffEmail(person.userId, email),
+      )
+      if (!result) return false
+      setMessage({
+        tone: 'done',
+        text: fillIn(texts.done.emailSent, { email, name: nameOf(person) }),
+      })
+      return true
+    },
+
+    // Moves a manager, with an Undo that moves them back. Gives true when it was saved.
+    async move(person, branchId) {
+      const result = await change(person, () =>
+        setStaffBranch(person.userId, branchId),
+      )
+      if (!result) return false
+      setMessage({
+        tone: 'done',
+        text: fillIn(texts.done.moved, {
+          name: nameOf(person),
+          branch: branchName(branchId),
+        }),
+        action: {
+          label: texts.undo,
+          onClick: () => actions.move({ ...person, branchId }, person.branchId),
+        },
+      })
+      return true
+    },
+
+    // Turns a login off (after the card's question) or on; turning off can be undone.
+    async setActive(person, active) {
+      const result = await change(person, () =>
+        setStaffActive(person.userId, active),
+      )
+      if (!result) return
+      const done = active
+        ? texts.done.on
+        : result.loginChanged === false
+          ? texts.done.offNotBlocked
+          : texts.done.off
+      setMessage({
+        tone: 'done',
+        text: fillIn(done, { name: nameOf(person) }),
+        ...(!active && {
+          action: {
+            label: texts.undo,
+            onClick: () =>
+              actions.setActive({ ...person, active: false }, true),
+          },
+        }),
+      })
+    },
+
+    // Deletes an account that is off (after the card's question). There is no Undo: the login
+    // is closed for good.
+    async remove(person) {
+      const result = await change(person, () => deleteStaff(person.userId))
+      if (!result) return
+      setMessage({
+        tone: 'done',
+        text: fillIn(
+          result.loginChanged === false
+            ? texts.done.deletedNotClosed
+            : texts.done.deleted,
+          { name: nameOf(person) },
+        ),
+      })
+    },
   }
 
-  const owners = people?.filter((person) => person.role === 'owner') ?? []
-  const managers = people?.filter((person) => person.role === 'manager') ?? []
+  const current = people?.filter((person) => !person.deletedAt) ?? []
+  const owners = current.filter((person) => person.role === 'owner')
+  const managers = current.filter((person) => person.role === 'manager')
+  const deleted = people?.filter((person) => person.deletedAt) ?? []
   const group = (id, title, list) => (
     <section aria-labelledby={id} className="space-y-3">
       <h2 id={id} className="text-xl font-bold">
@@ -452,9 +741,7 @@ function UsersScreen() {
             key={person.userId}
             person={person}
             isBusy={busy === person.userId}
-            onMove={move}
-            onResend={resend}
-            onSetActive={setActive}
+            actions={actions}
           />
         ))}
       </ul>
@@ -514,6 +801,7 @@ function UsersScreen() {
               <p className="text-muted">{texts.empty}</p>
             </div>
           )}
+          {deleted.length > 0 && <DeletedList people={deleted} />}
         </>
       )}
     </main>
