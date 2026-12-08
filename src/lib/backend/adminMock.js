@@ -9,9 +9,9 @@ import {
   validateBranchSettings,
 } from '../branchSettings.js'
 import {
-  canEditOffer,
   cleanOffer,
   isSoldBy,
+  offerLockReason,
   validateFeatured,
   validateOffer,
 } from '../offerSettings.js'
@@ -42,7 +42,14 @@ import {
   saveMockSettings,
 } from './mockSettings.js'
 import { OFFER_IMAGE } from '../offerImage.js'
-import { cleanInvite, inviteProblem } from '../staffRules.js'
+import {
+  cleanEmail,
+  cleanInvite,
+  cleanName,
+  inviteProblem,
+  isEmail,
+  isStaffName,
+} from '../staffRules.js'
 import { loadProducts } from './staticProducts.js'
 
 const SESSION_KEY = 'bayariq-mock-session'
@@ -70,6 +77,8 @@ function readStaff() {
     branchId: account.staff.branchId,
     active: true,
     signedIn: true,
+    newEmail: null,
+    deletedAt: null,
   }))
 }
 
@@ -130,7 +139,7 @@ function summary(order) {
 export async function getUser() {
   // The invite link signs the invited person in, to choose their password.
   const invited = readStaff().find(
-    (row) => row.email === inviteLinkEmail() && !row.signedIn,
+    (row) => row.email === inviteLinkEmail() && !row.signedIn && !row.deletedAt,
   )
   if (invited) sessionStorage.setItem(SESSION_KEY, invited.userId)
   return toUser(sessionRow())
@@ -152,7 +161,8 @@ export async function signIn(email, password) {
       item.password &&
       item.password === password,
   )
-  if (!row) return { ok: false, code: 'invalid_login' }
+  // A deleted login is closed for good: Supabase no longer knows its email.
+  if (!row || row.deletedAt) return { ok: false, code: 'invalid_login' }
   // An owner turned this login off: Supabase refuses it (user_banned).
   if (!row.active) return { ok: false, code: 'account_off' }
   sessionStorage.setItem(SESSION_KEY, row.userId)
@@ -332,8 +342,20 @@ function toOffer(saved) {
   return offer
 }
 
+// Each offer with its maker's name now (staff_names), deleted members too.
 export async function listOffers() {
-  return (readMockOffers() ?? []).map(toOffer)
+  const names = new Map(readStaff().map((row) => [row.userId, row.name]))
+  return (readMockOffers() ?? []).map((saved) => ({
+    ...toOffer(saved),
+    createdByName: names.get(saved.createdBy) ?? '',
+  }))
+}
+
+// Like save_offer and delete_offer: null when this login may change the offer, else the code.
+function offerRefusal(staff, offer) {
+  const reason = offerLockReason(staff, offer)
+  if (reason === 'owner') return 'owner_offer'
+  return reason === null ? null : 'not_allowed'
 }
 
 // Like save_offer: the same checks in the same order, and the same codes. An owner saves any
@@ -362,14 +384,15 @@ export async function saveOffer(offer) {
         : folder === branchId
     if (!isAllowed) return { ok: false, code: 'invalid_image' }
   }
-  if (!canEditOffer(account.staff, clean)) {
-    return { ok: false, code: 'not_allowed' }
-  }
-
   const offers = readMockOffers() ?? []
   const old = clean.id ? offers.find((item) => item.id === clean.id) : null
   if (clean.id && !old) return { ok: false, code: 'unknown_offer' }
-  if (old && !canEditOffer(account.staff, old)) {
+  const refusal = old && offerRefusal(account.staff, old)
+  if (refusal) return { ok: false, code: refusal }
+  // Who made it stays as it was; a new offer is the login's own.
+  const createdBy = old ? old.createdBy : account.id
+  const createdByRole = old ? old.createdByRole : account.staff.role
+  if (offerRefusal(account.staff, { ...clean, createdByRole })) {
     return { ok: false, code: 'not_allowed' }
   }
   // A save that does not mention the picture keeps the one it has (as save_offer does).
@@ -378,6 +401,8 @@ export async function saveOffer(offer) {
     ...clean,
     image,
     id: clean.id ?? crypto.randomUUID(),
+    createdBy,
+    createdByRole,
     itemCategories: Object.fromEntries(
       clean.items.map((code) => [code, products.get(code).category]),
     ),
@@ -428,9 +453,8 @@ export async function deleteOffer(id) {
   const old = offers.find((item) => item.id === id)
   if (!account) return { ok: false, code: 'not_allowed' }
   if (!old) return { ok: false, code: 'unknown_offer' }
-  if (!canEditOffer(account.staff, old)) {
-    return { ok: false, code: 'not_allowed' }
-  }
+  const refusal = offerRefusal(account.staff, old)
+  if (refusal) return { ok: false, code: refusal }
   saveMockOffers(offers.filter((item) => item.id !== id))
   return { ok: true }
 }
@@ -535,9 +559,10 @@ export async function listReviewedCodes() {
   return Object.keys(readMockReviews() ?? {})
 }
 
-// ── Users (Stage F) ────────────────────────────────────────────────────────────────────────
-// The same rules as list_staff, add_staff_member, set_staff_branch and set_staff_active
-// (supabase/migrations/20261206120000_staff_users.sql) and the two Edge Functions.
+// ── Team (Stage F) ─────────────────────────────────────────────────────────────────────────
+// The same rules as list_staff, add_staff_member, set_staff_name, set_staff_branch,
+// set_staff_active, staff_email_for_change and delete_staff_member
+// (supabase/migrations/20261206150000_team_accounts.sql) and the four Edge Functions.
 
 const activeBranchIds = () =>
   store.branches
@@ -548,19 +573,32 @@ function isOwnerNow() {
   return currentAccount()?.staff.role === 'owner'
 }
 
+// A member who is not deleted, or null.
+function findMember(list, userId) {
+  return list.find((row) => row.userId === userId && !row.deletedAt) ?? null
+}
+
+function changeMember(list, userId, changes) {
+  saveStaff(
+    list.map((row) => (row.userId === userId ? { ...row, ...changes } : row)),
+  )
+}
+
 export async function listStaff() {
   if (!isOwnerNow()) return null
   const me = currentAccount().id
-  const rank = (row) => (row.role === 'owner' ? 0 : 1)
+  const rank = (row) => (row.deletedAt ? 2 : row.role === 'owner' ? 0 : 1)
   return readStaff()
     .map((row) => ({
       userId: row.userId,
-      email: row.email,
+      email: row.deletedAt ? null : row.email,
+      newEmail: row.deletedAt ? null : (row.newEmail ?? null),
       name: row.name,
       role: row.role,
       branchId: row.branchId,
       active: row.active,
       signedIn: row.signedIn,
+      deletedAt: row.deletedAt ?? null,
       isMe: row.userId === me,
     }))
     .sort(
@@ -577,7 +615,7 @@ export async function inviteStaff(input) {
   if (problem) return { ok: false, code: problem }
   if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
   const list = readStaff()
-  const known = list.find((row) => row.email === invite.email)
+  const known = list.find((row) => row.email === invite.email && !row.deletedAt)
   if (known) {
     return known.signedIn
       ? { ok: false, code: 'email_taken' }
@@ -590,44 +628,93 @@ export async function inviteStaff(input) {
       email: invite.email,
       password: null,
       name: invite.name,
-      role: 'manager',
-      branchId: invite.branchId,
+      role: invite.role,
+      branchId: invite.role === 'owner' ? null : invite.branchId,
       active: true,
       signedIn: false,
+      newEmail: null,
+      deletedAt: null,
     },
   ])
   return { ok: true, resent: false }
 }
 
+export async function setStaffName(userId, name) {
+  if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
+  const clean = cleanName(name)
+  if (!isStaffName(clean)) return { ok: false, code: 'invalid_name' }
+  const list = readStaff()
+  if (!findMember(list, userId)) return { ok: false, code: 'unknown_staff' }
+  changeMember(list, userId, { name: clean })
+  return { ok: true }
+}
+
 export async function setStaffBranch(userId, branchId) {
   if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
   const list = readStaff()
-  const target = list.find((row) => row.userId === userId)
+  const target = findMember(list, userId)
   if (!target) return { ok: false, code: 'unknown_staff' }
   if (target.role !== 'manager') return { ok: false, code: 'not_a_manager' }
   if (!activeBranchIds().includes(branchId)) {
     return { ok: false, code: 'unknown_branch' }
   }
-  saveStaff(
-    list.map((row) => (row.userId === userId ? { ...row, branchId } : row)),
-  )
+  changeMember(list, userId, { branchId })
   return { ok: true }
+}
+
+// The last owner who is on stays on (and is never deleted).
+function isLastOwnerOn(list, target) {
+  return (
+    target.role === 'owner' &&
+    !list.some(
+      (row) =>
+        row.role === 'owner' &&
+        row.active &&
+        !row.deletedAt &&
+        row.userId !== target.userId,
+    )
+  )
 }
 
 export async function setStaffActive(userId, active) {
   if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
   if (userId === currentAccount().id) return { ok: false, code: 'not_yourself' }
   const list = readStaff()
-  const target = list.find((row) => row.userId === userId)
+  const target = findMember(list, userId)
   if (!target) return { ok: false, code: 'unknown_staff' }
-  const otherOwnersOn = list.filter(
-    (row) => row.role === 'owner' && row.active && row.userId !== userId,
-  )
-  if (target.role === 'owner' && !active && otherOwnersOn.length === 0) {
+  if (!active && isLastOwnerOn(list, target)) {
     return { ok: false, code: 'last_owner' }
   }
-  saveStaff(
-    list.map((row) => (row.userId === userId ? { ...row, active } : row)),
-  )
+  changeMember(list, userId, { active })
   return { ok: true, loginChanged: true }
+}
+
+export async function deleteStaff(userId) {
+  if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
+  if (userId === currentAccount().id) return { ok: false, code: 'not_yourself' }
+  const list = readStaff()
+  const target = findMember(list, userId)
+  if (!target) return { ok: false, code: 'unknown_staff' }
+  if (target.active) return { ok: false, code: 'still_active' }
+  if (isLastOwnerOn(list, target)) return { ok: false, code: 'last_owner' }
+  changeMember(list, userId, { deletedAt: new Date().toISOString() })
+  return { ok: true, loginChanged: true }
+}
+
+// The new email waits for its confirmation (newEmail); the tests never open that link.
+export async function changeStaffEmail(userId, email) {
+  const clean = cleanEmail(email)
+  if (!isEmail(clean)) return { ok: false, code: 'invalid_email' }
+  if (!isOwnerNow()) return { ok: false, code: 'not_allowed' }
+  const list = readStaff()
+  const target = findMember(list, userId)
+  if (!target) return { ok: false, code: 'unknown_staff' }
+  if (!target.active) return { ok: false, code: 'account_off' }
+  if (!target.signedIn) return { ok: false, code: 'not_signed_in' }
+  if (target.email === clean) return { ok: false, code: 'same_email' }
+  if (list.some((row) => row.email === clean)) {
+    return { ok: false, code: 'email_taken' }
+  }
+  changeMember(list, userId, { newEmail: clean })
+  return { ok: true }
 }

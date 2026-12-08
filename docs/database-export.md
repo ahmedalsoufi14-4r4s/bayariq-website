@@ -63,14 +63,14 @@ A backup once a month is enough for this shop (Supabase also keeps its own daily
 
 Everything the site and the panel do goes through `src/lib/backend/`, so a move means rewriting that folder, not the pages. What is specific to Supabase:
 
-| Part                                            | Where                                                 | On another host                                                                                                     |
-| ----------------------------------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| Logins (`auth.users`, `auth.uid()`)             | every row rule and function                           | any login service that gives the database the user's id; `auth.uid()` becomes a function that reads it              |
-| The roles `anon`, `authenticated`               | the grants at the end of each migration               | create them, or replace them with your own API that calls the same functions                                        |
-| The REST API (PostgREST)                        | `src/lib/backend/rest.js`, `adminSupabase.js`         | PostgREST itself runs anywhere; or a small server calling the same SQL functions                                    |
-| Live orders (Realtime)                          | `watchOrders` in `adminSupabase.js`                   | polling every 20 seconds is enough for one shop                                                                     |
-| Offer pictures (Storage)                        | `20261205170000_offer_images.sql`, `uploadOfferImage` | any file storage with public read; the rules (owner or the branch's own folder, WebP or JPEG, 2 MB) move to the API |
-| Invites and turning logins off (Edge Functions) | `supabase/functions/`                                 | the logic is plain JavaScript (`_shared/staffActions.js`); only `serve.js` and the login service calls change       |
-| Nightly cleanup (`pg_cron`)                     | `delete_old_orders()`                                 | any scheduler that runs `select public.delete_old_orders()` once a day                                              |
+| Part                                                                     | Where                                                 | On another host                                                                                                     |
+| ------------------------------------------------------------------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| Logins (`auth.users`, `auth.uid()`)                                      | every row rule and function                           | any login service that gives the database the user's id; `auth.uid()` becomes a function that reads it              |
+| The roles `anon`, `authenticated`                                        | the grants at the end of each migration               | create them, or replace them with your own API that calls the same functions                                        |
+| The REST API (PostgREST)                                                 | `src/lib/backend/rest.js`, `adminSupabase.js`         | PostgREST itself runs anywhere; or a small server calling the same SQL functions                                    |
+| Live orders (Realtime)                                                   | `watchOrders` in `adminSupabase.js`                   | polling every 20 seconds is enough for one shop                                                                     |
+| Offer pictures (Storage)                                                 | `20261205170000_offer_images.sql`, `uploadOfferImage` | any file storage with public read; the rules (owner or the branch's own folder, WebP or JPEG, 2 MB) move to the API |
+| Invites, email changes, turning off and deleting logins (Edge Functions) | `supabase/functions/`                                 | the logic is plain JavaScript (`_shared/staffActions.js`); only `serve.js` and the login service calls change       |
+| Nightly cleanup (`pg_cron`)                                              | `delete_old_orders()`                                 | any scheduler that runs `select public.delete_old_orders()` once a day                                              |
 
 The data itself (`data.sql`) loads into any PostgreSQL 15 or newer as it is.

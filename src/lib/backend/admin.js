@@ -41,6 +41,9 @@ export const {
   inviteStaff,
   setStaffBranch,
   setStaffActive,
+  setStaffName,
+  changeStaffEmail,
+  deleteStaff,
 } = backend
 
 // The products of the site's own files, for the panel's pickers (the same files whichever backend).

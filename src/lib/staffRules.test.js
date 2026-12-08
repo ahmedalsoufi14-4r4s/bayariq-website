@@ -28,12 +28,29 @@ describe('cleanInvite', () => {
     ).toEqual({
       email: 'manager@example.com',
       name: 'سعيد',
+      role: 'manager',
       branchId: 'kilo-14',
     })
   })
 
   it('gives empty texts for what is missing', () => {
-    expect(cleanInvite({})).toEqual({ email: '', name: '', branchId: '' })
+    expect(cleanInvite({})).toEqual({
+      email: '',
+      name: '',
+      role: 'manager',
+      branchId: '',
+    })
+  })
+
+  it('gives an owner no branch', () => {
+    expect(
+      cleanInvite({
+        email: 'a@b.co',
+        name: 'x',
+        role: 'owner',
+        branchId: 'kilo-14',
+      }).branchId,
+    ).toBe('')
   })
 })
 
@@ -72,7 +89,17 @@ describe('inviteProblem', () => {
   })
 })
 
-describe('the refusals of the Users screen', () => {
+describe('an owner’s invite', () => {
+  it('needs no branch, and only the two roles exist', () => {
+    expect(inviteProblem(invite({ role: 'owner' }), branches)).toBeNull()
+    expect(inviteProblem(invite({ role: 'owner' }))).toBeNull()
+    expect(inviteProblem(invite({ role: 'boss' }), branches)).toBe(
+      'invalid_role',
+    )
+  })
+})
+
+describe('the refusals of the Team screen', () => {
   it('each have a sentence in both languages', () => {
     for (const code of STAFF_ERROR_CODES) {
       expect(ar.errors[code], code).toBeTruthy()
@@ -82,13 +109,17 @@ describe('the refusals of the Users screen', () => {
 
   it('are exactly the codes the database raises, and those of the Edge Functions', async () => {
     const { readFileSync } = await import('node:fs')
-    const sql = readFileSync(
-      new URL(
-        '../../supabase/migrations/20261206120000_staff_users.sql',
-        import.meta.url,
-      ),
-      'utf8',
-    )
+    const sql = [
+      '20261206120000_staff_users.sql',
+      '20261206150000_team_accounts.sql',
+    ]
+      .map((file) =>
+        readFileSync(
+          new URL(`../../supabase/migrations/${file}`, import.meta.url),
+          'utf8',
+        ),
+      )
+      .join('\n')
     const raised = [
       ...sql.matchAll(/raise exception '([a-z_]+)'/g),
       ...sql.matchAll(/then '([a-z_]+)'/g),

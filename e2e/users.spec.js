@@ -1,6 +1,7 @@
-// The panel's Users screen (Stage F), against the in-memory backend (src/lib/backend/adminMock.js,
-// which follows the rules of the database functions and the two Edge Functions): owners only,
-// invite a branch manager, the invite link, change a manager's branch, turn a login off and on.
+// The panel's Team screen (Stage F), against the in-memory backend (src/lib/backend/adminMock.js,
+// which follows the rules of the database functions and the Edge Functions): owners only, invite
+// a branch manager or an owner, the invite link, change a name, an email or a manager's branch,
+// turn a login off and on, delete one that is off, and two managers on one branch.
 import { MOCK_ACCOUNTS } from '../src/lib/backend/mockAccounts.js'
 import { fillIn } from '../src/lib/text.js'
 import {
@@ -34,11 +35,45 @@ async function openUsers(page, language = 'ar') {
 
 async function invite(page, { name, email }, branch = 'الحمدانية') {
   await screen(page).getByRole('button', { name: u.invite }).click()
-  await screen(page).getByLabel(u.name).fill(name)
-  await screen(page).getByLabel(u.email).fill(email)
+  await screen(page)
+    .getByRole('textbox', { name: u.name, exact: true })
+    .fill(name)
+  await screen(page)
+    .getByRole('textbox', { name: u.email, exact: true })
+    .fill(email)
   await screen(page).getByRole('radio', { name: branch }).check()
   await screen(page).getByRole('button', { name: u.send, exact: true }).click()
 }
+
+// Signs in with an account in a second browser (the mock keeps its people in localStorage, so it
+// gets them from this one) and gives the sentence the login screen shows.
+async function signInElsewhere(page, browser, account) {
+  const people = await page.evaluate(() =>
+    localStorage.getItem('bayariq-mock-staff'),
+  )
+  const other = await browser.newContext({ baseURL: page.url() })
+  await other.addInitScript(
+    (value) => localStorage.setItem('bayariq-mock-staff', value),
+    people,
+  )
+  const otherPage = await other.newPage()
+  await openPanel(otherPage)
+  await otherPage.getByLabel(a.login.email).fill(account.email)
+  await otherPage
+    .getByLabel(a.login.password, { exact: true })
+    .fill(account.password)
+  await otherPage
+    .getByRole('button', { name: a.login.submit, exact: true })
+    .click()
+  const sentence = await otherPage.getByRole('alert').textContent()
+  await other.close()
+  return sentence
+}
+
+const action = (person, name, text) =>
+  person.getByRole('button', {
+    name: fillIn(u.actionLabel, { action: text, name }),
+  })
 
 const noSideways = async (page) =>
   expect(
@@ -49,7 +84,7 @@ const noSideways = async (page) =>
     ),
   ).toBeLessThanOrEqual(0)
 
-test('only an owner has the Users screen', async ({ page }) => {
+test('only an owner has the Team screen', async ({ page }) => {
   const errors = await openPanel(page)
   await signIn(page, manager)
   await expect(
@@ -70,7 +105,20 @@ test('an owner sees who can sign in: themselves (not to be turned off) and the m
   const me = card(page, owner.email)
   await expect(me).toContainText(u.me)
   await expect(me).toContainText(u.owner)
-  await expect(me.getByRole('button')).toHaveCount(0)
+  // Their own name and email, but never turning themselves off or deleting themselves.
+  await expect(
+    me.getByRole('button', {
+      name: fillIn(u.actionLabel, {
+        action: u.editName,
+        name: owner.staff.displayName,
+      }),
+    }),
+  ).toBeVisible()
+  for (const action of [u.turnOff, u.delete]) {
+    await expect(
+      me.getByRole('button', { name: new RegExp(action) }),
+    ).toHaveCount(0)
+  }
   const theManager = card(page, manager.email)
   await expect(theManager).toContainText(
     fillIn(u.managerOf, { branch: 'المحاميد' }),
@@ -87,8 +135,12 @@ test('inviting a manager: the form checks first, then the invite is sent and lis
   await screen(page).getByRole('button', { name: u.invite }).click()
   await screen(page).getByRole('button', { name: u.send, exact: true }).click()
   await expect(page.getByRole('alert')).toContainText(a.errors.invalid_name)
-  await screen(page).getByLabel(u.name).fill(NEW_MANAGER.name)
-  await screen(page).getByLabel(u.email).fill('saeed')
+  await screen(page)
+    .getByRole('textbox', { name: u.name, exact: true })
+    .fill(NEW_MANAGER.name)
+  await screen(page)
+    .getByRole('textbox', { name: u.email, exact: true })
+    .fill('saeed')
   await screen(page).getByRole('button', { name: u.send, exact: true }).click()
   await expect(page.getByRole('alert')).toContainText(a.errors.invalid_email)
   await screen(page).getByRole('button', { name: u.cancel }).click()
@@ -209,29 +261,10 @@ test('turning a manager off asks first, stops their sign-in, and can be undone',
   await expect(message(page, fillIn(u.done.off, { name }))).toBeVisible()
   await expect(theManager).toContainText(u.status.off)
 
-  // Their sign-in is refused, with a sentence that says why. The mock keeps its people in
-  // localStorage, so the manager's browser gets them from this one.
-  const people = await page.evaluate(() =>
-    localStorage.getItem('bayariq-mock-staff'),
-  )
-  const other = await browser.newContext({ baseURL: page.url() })
-  await other.addInitScript(
-    (value) => localStorage.setItem('bayariq-mock-staff', value),
-    people,
-  )
-  const managerPage = await other.newPage()
-  await openPanel(managerPage)
-  await managerPage.getByLabel(a.login.email).fill(manager.email)
-  await managerPage
-    .getByLabel(a.login.password, { exact: true })
-    .fill(manager.password)
-  await managerPage
-    .getByRole('button', { name: a.login.submit, exact: true })
-    .click()
-  await expect(managerPage.getByRole('alert')).toContainText(
+  // Their sign-in is refused, with a sentence that says why.
+  expect(await signInElsewhere(page, browser, manager)).toContain(
     a.errors.account_off,
   )
-  await other.close()
 
   // Undo turns them on again.
   await screen(page).getByRole('button', { name: u.undo }).click()
@@ -240,7 +273,7 @@ test('turning a manager off asks first, stops their sign-in, and can be undone',
   expect(errors).toEqual([])
 })
 
-test('on a phone: the Users screen and the invite form fit at 360 px with big targets (screenshots)', async ({
+test('on a phone: the Team screen, the invite form, an owner’s invite and a delete fit at 360 px with big targets (screenshots)', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 })
@@ -268,20 +301,49 @@ test('on a phone: the Users screen and the invite form fit at 360 px with big ta
   await noSideways(page)
   expect(await smallTargets(page)).toEqual([])
   await page.screenshot({ path: 'screenshots/panel-users-invite-ar-360.png' })
+  // An owner: no branch, and a question before the invite goes.
+  await screen(page).getByRole('radio', { name: u.roleOwner }).check()
+  await screen(page)
+    .getByRole('textbox', { name: u.name, exact: true })
+    .fill('نورة')
+  await screen(page)
+    .getByRole('textbox', { name: u.email, exact: true })
+    .fill('noura@example.com')
+  await screen(page).getByRole('button', { name: u.send, exact: true }).click()
+  await expect(screen(page).getByRole('alertdialog')).toBeVisible()
+  await noSideways(page)
+  await page.screenshot({
+    path: 'screenshots/panel-users-owner-ar-360.png',
+    fullPage: true,
+  })
+  await screen(page).getByRole('button', { name: u.confirmOffNo }).click()
   await screen(page).getByRole('button', { name: u.cancel }).click()
 
   const name = manager.staff.displayName
-  await card(page, manager.email)
-    .getByRole('button', {
-      name: fillIn(u.actionLabel, { action: u.turnOff, name }),
-    })
-    .click()
+  const theManager = card(page, manager.email)
+  await action(theManager, name, u.turnOff).click()
   await noSideways(page)
   await page.screenshot({ path: 'screenshots/panel-users-confirm-ar-360.png' })
+  await theManager.getByRole('button', { name: u.confirmOffYes }).click()
+  await action(theManager, name, u.delete).click()
+  await expect(theManager.getByRole('alertdialog')).toBeVisible()
+  await noSideways(page)
+  expect(await smallTargets(page)).toEqual([])
+  await page.screenshot({ path: 'screenshots/panel-users-delete-ar-360.png' })
+  await theManager.getByRole('button', { name: u.confirmDeleteYes }).click()
+  await screen(page)
+    .getByText(fillIn(u.deletedTitle, { count: 1 }))
+    .click()
+  await noSideways(page)
+  expect(await smallTargets(page)).toEqual([])
+  await page.screenshot({
+    path: 'screenshots/panel-users-deleted-ar-360.png',
+    fullPage: true,
+  })
   expect(errors).toEqual([])
 })
 
-test('the Users screen in English at 1280 px', async ({ page }) => {
+test('the Team screen in English at 1280 px', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 })
   const errors = await openUsers(page, 'en')
   await expect(
@@ -290,5 +352,270 @@ test('the Users screen in English at 1280 px', async ({ page }) => {
     }),
   ).toBeVisible()
   await page.screenshot({ path: 'screenshots/admin-users-en-1280.png' })
+  expect(errors).toEqual([])
+})
+
+test('an owner changes a member’s name, with an Undo', async ({ page }) => {
+  const errors = await openUsers(page)
+  const name = manager.staff.displayName
+  const theManager = card(page, manager.email)
+  await action(theManager, name, u.editName).click()
+  const box = theManager.getByLabel(fillIn(u.nameLabel, { name }))
+  await box.fill('   ')
+  await theManager.getByRole('button', { name: u.saveName }).click()
+  await expect(page.getByRole('alert')).toContainText(a.errors.invalid_name)
+  await box.fill('  سالم  ')
+  await theManager.getByRole('button', { name: u.saveName }).click()
+  await expect(
+    message(page, fillIn(u.done.named, { name: 'سالم' })),
+  ).toBeVisible()
+  await expect(theManager.getByText('سالم', { exact: true })).toBeVisible()
+  await screen(page).getByRole('button', { name: u.undo }).click()
+  await expect(theManager.getByText(name, { exact: true })).toBeVisible()
+  expect(errors).toEqual([])
+})
+
+test('changing an email sends a link to the new address and shows it as waiting', async ({
+  page,
+}) => {
+  const errors = await openUsers(page)
+  const name = manager.staff.displayName
+  const theManager = card(page, manager.email)
+  await action(theManager, name, u.changeEmail).click()
+  const box = theManager.getByLabel(fillIn(u.newEmailLabel, { name }))
+  await expect(theManager.getByText(u.newEmailHint)).toBeVisible()
+  // The same address, and one that already has a login, are refused.
+  for (const [email, code] of [
+    [manager.email, 'same_email'],
+    [owner.email, 'email_taken'],
+  ]) {
+    await box.fill(email)
+    await theManager.getByRole('button', { name: u.sendConfirm }).click()
+    await expect(page.getByRole('alert')).toContainText(a.errors[code])
+  }
+  await box.fill(' New.Manager@Example.com ')
+  await theManager.getByRole('button', { name: u.sendConfirm }).click()
+  await expect(
+    message(
+      page,
+      fillIn(u.done.emailSent, { email: 'new.manager@example.com', name }),
+    ),
+  ).toBeVisible()
+  await expect(theManager).toContainText(
+    fillIn(u.pendingEmail, { email: '' }).trim(),
+  )
+  await expect(theManager).toContainText('new.manager@example.com')
+  // Until the link is opened the current email still signs in.
+  await expect(theManager).toContainText(manager.email)
+  expect(errors).toEqual([])
+})
+
+test('only an account that is off can be deleted; it asks first, keeps the name in a folded list, and the login is closed', async ({
+  page,
+  browser,
+}) => {
+  const errors = await openUsers(page)
+  const name = manager.staff.displayName
+  const theManager = card(page, manager.email)
+  await expect(action(theManager, name, u.delete)).toHaveCount(0)
+  await action(theManager, name, u.turnOff).click()
+  await theManager.getByRole('button', { name: u.confirmOffYes }).click()
+  await expect(theManager).toContainText(u.status.off)
+
+  await action(theManager, name, u.delete).click()
+  await expect(theManager.getByRole('alertdialog')).toContainText(
+    fillIn(u.confirmDelete, { name }),
+  )
+  await theManager.getByRole('button', { name: u.confirmOffNo }).click()
+  await expect(theManager).toBeVisible()
+  await action(theManager, name, u.delete).click()
+  await theManager.getByRole('button', { name: u.confirmDeleteYes }).click()
+  await expect(message(page, fillIn(u.done.deleted, { name }))).toBeVisible()
+  await expect(card(page, manager.email)).toHaveCount(0)
+  await expect(screen(page).getByText(u.emptyTitle)).toBeVisible()
+
+  // Folded at the bottom, read only.
+  const deleted = screen(page).getByText(fillIn(u.deletedTitle, { count: 1 }))
+  await expect(screen(page).getByText(u.deletedNote)).toBeHidden()
+  await deleted.click()
+  await expect(screen(page).getByText(u.deletedNote)).toBeVisible()
+  const row = screen(page).getByRole('listitem').filter({ hasText: name })
+  await expect(row).toContainText(fillIn(u.managerOf, { branch: 'المحاميد' }))
+  await expect(row.getByRole('button')).toHaveCount(0)
+
+  // The login is closed for good.
+  expect(await signInElsewhere(page, browser, manager)).toContain(
+    a.errors.invalid_login,
+  )
+  expect(errors).toEqual([])
+})
+
+test('an owner invites another owner, after a clear question; an owner has no branch', async ({
+  page,
+}) => {
+  const errors = await openUsers(page)
+  await screen(page).getByRole('button', { name: u.invite }).click()
+  await screen(page).getByRole('radio', { name: u.roleOwner }).check()
+  await expect(
+    screen(page).getByRole('radio', { name: 'الحمدانية' }),
+  ).toHaveCount(0)
+  await screen(page)
+    .getByRole('textbox', { name: u.name, exact: true })
+    .fill('نورة')
+  await screen(page)
+    .getByRole('textbox', { name: u.email, exact: true })
+    .fill('noura@example.com')
+  await screen(page).getByRole('button', { name: u.send, exact: true }).click()
+  const question = screen(page).getByRole('alertdialog')
+  await expect(question).toContainText(fillIn(u.confirmOwner, { name: 'نورة' }))
+  // No sends nothing.
+  await question.getByRole('button', { name: u.confirmOffNo }).click()
+  await expect(card(page, 'noura@example.com')).toHaveCount(0)
+  await screen(page).getByRole('button', { name: u.send, exact: true }).click()
+  await screen(page).getByRole('button', { name: u.confirmOwnerYes }).click()
+  await expect(
+    message(
+      page,
+      fillIn(u.done.invited, { name: 'نورة', email: 'noura@example.com' }),
+    ),
+  ).toBeVisible()
+  await expect(
+    screen(page).getByRole('heading', { name: fillIn(u.owners, { count: 2 }) }),
+  ).toBeVisible()
+  const noura = card(page, 'noura@example.com')
+  await expect(noura).toContainText(u.owner)
+  await expect(noura).toContainText(u.status.invited)
+  await expect(action(noura, 'نورة', u.changeBranch)).toHaveCount(0)
+  expect(errors).toEqual([])
+})
+
+test('two managers of one branch see the same orders and offers; an owner’s offer is view only for both', async ({
+  page,
+  context,
+}) => {
+  const now = new Date().toISOString()
+  const order = (id, number, branchId) => ({
+    id,
+    number,
+    branchId,
+    mode: 'pickup',
+    status: 'new',
+    cancelReason: null,
+    customerName: 'سارة',
+    customerPhone: '966551234567',
+    district: null,
+    preferredTime: null,
+    notes: null,
+    extraItems: null,
+    payment: 'card',
+    changeNote: null,
+    locationUrl: null,
+    distanceKm: null,
+    subtotal: 30,
+    deliveryFee: 0,
+    total: 30,
+    language: 'ar',
+    createdAt: now,
+    updatedAt: now,
+    items: [],
+    history: [],
+  })
+  const offer = (id, titleAr, createdBy, createdByRole) => ({
+    id,
+    titleAr,
+    titleEn: '',
+    detailsAr: '',
+    detailsEn: '',
+    startsOn: '2026-01-01',
+    endsOn: '2099-12-31',
+    branchIds: ['al-mahamid'],
+    active: true,
+    image: null,
+    items: [],
+    itemCategories: {},
+    createdBy,
+    createdByRole,
+  })
+  await page.addInitScript(
+    ([orders, offers]) => {
+      if (!localStorage.getItem('bayariq-mock-orders')) {
+        localStorage.setItem('bayariq-mock-orders', orders)
+        localStorage.setItem('bayariq-mock-offers', offers)
+      }
+    },
+    [
+      JSON.stringify([
+        order('o-1', 'MH-2001', 'al-mahamid'),
+        order('o-2', 'KL-2002', 'kilo-14'),
+      ]),
+      JSON.stringify([
+        offer(
+          '11111111-1111-4111-8111-111111111111',
+          'عرض من المالك',
+          owner.id,
+          'owner',
+        ),
+        offer(
+          '22222222-2222-4222-8222-222222222222',
+          'عرض من المدير',
+          manager.id,
+          'manager',
+        ),
+      ]),
+    ],
+  )
+  await openUsers(page)
+  await invite(page, NEW_MANAGER, 'المحاميد')
+
+  // The second manager of Al Mahamid comes in through the invite link, in another tab.
+  const tab = await context.newPage()
+  const errors = []
+  tab.on('pageerror', (error) => errors.push(error.message))
+  await tab.goto(`./admin.html#type=invite&email=${NEW_MANAGER.email}`)
+  await tab.getByLabel(a.login.newPassword).fill('a-good-password')
+  await tab.getByRole('button', { name: a.login.newPasswordSubmit }).click()
+  await expect(tab.getByRole('heading', { name: a.orders.title })).toBeVisible()
+
+  // The first manager, in the first tab.
+  await page.getByRole('button', { name: a.header.signOut }).click()
+  await signIn(page, manager)
+
+  for (const panel of [page, tab]) {
+    const orders = panel.locator('main:visible')
+    await expect(orders).toContainText('MH-2001')
+    await expect(orders).not.toContainText('KL-2002')
+    await openScreen(panel, 'offers')
+    const list = panel.locator('main:visible').getByRole('listitem')
+    const ownerOffer = list.filter({ hasText: 'عرض من المالك' })
+    await expect(ownerOffer).toContainText(a.offers.readOnlyOwner)
+    await expect(ownerOffer.getByRole('button')).toHaveCount(0)
+    const managerOffer = list.filter({ hasText: 'عرض من المدير' })
+    await expect(managerOffer).toContainText(
+      fillIn(a.offers.madeBy, { name: manager.staff.displayName }),
+    )
+    await expect(
+      managerOffer.getByRole('button', {
+        name: fillIn(a.offers.pauseLabel, { title: 'عرض من المدير' }),
+      }),
+    ).toBeVisible()
+  }
+  // The second manager pauses the first one's offer; the first sees it.
+  await tab
+    .getByRole('button', {
+      name: fillIn(a.offers.pauseLabel, { title: 'عرض من المدير' }),
+    })
+    .click()
+  await expect(
+    tab.getByRole('button', {
+      name: fillIn(a.offers.resumeLabel, { title: 'عرض من المدير' }),
+    }),
+  ).toBeVisible()
+  await page.reload()
+  await openScreen(page, 'offers')
+  await expect(
+    page.getByRole('button', {
+      name: fillIn(a.offers.resumeLabel, { title: 'عرض من المدير' }),
+    }),
+  ).toBeVisible()
   expect(errors).toEqual([])
 })

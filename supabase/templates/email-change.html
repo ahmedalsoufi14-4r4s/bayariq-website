@@ -1,0 +1,55 @@
+<!-- The email to the NEW address when an owner changes a member's email (Supabase Auth,
+     "Change email address"). Subject:
+     أكّد بريدك الجديد للوحة أسواق بيارق الخير
+     Supabase fills in {{ .Email }} (the old address), {{ .NewEmail }} and {{ .ConfirmationURL }}
+     (the link that confirms it and opens admin.html). Paste it in the dashboard as
+     docs/admin-setup.md says. -->
+<div
+  dir="rtl"
+  lang="ar"
+  style="
+    font-family: Tahoma, Arial, sans-serif;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px;
+    color: #10231a;
+    line-height: 1.8;
+    text-align: right;
+  "
+>
+  <h1 style="font-size: 22px; color: #03704b; margin: 0 0 16px">
+    أكّد بريدك الجديد
+  </h1>
+  <p style="margin: 0 0 12px">
+    غيّر مالك أسواق بيارق الخير بريد دخولك إلى لوحة الإدارة من
+    <span dir="ltr">{{ .Email }}</span> إلى
+    <span dir="ltr">{{ .NewEmail }}</span>.
+  </p>
+  <p style="margin: 0 0 24px">
+    اضغط الزر لتأكيد البريد الجديد. بعدها تدخل إلى اللوحة به، وبكلمة المرور
+    نفسها.
+  </p>
+  <p style="margin: 0 0 24px">
+    <a
+      href="{{ .ConfirmationURL }}"
+      style="
+        display: inline-block;
+        background: #03704b;
+        color: #ffffff;
+        font-weight: bold;
+        font-size: 18px;
+        text-decoration: none;
+        padding: 12px 28px;
+        border-radius: 12px;
+      "
+      >أكّد بريدي الجديد</a
+    >
+  </p>
+  <p style="margin: 0 0 12px; font-size: 14px; color: #4b5d54">
+    الرابط يعمل مرة واحدة ولوقت محدود. حتى تضغطه يبقى بريدك القديم هو بريد
+    الدخول.
+  </p>
+  <p style="margin: 0; font-size: 14px; color: #4b5d54">
+    إن لم تكن تنتظر هذه الرسالة فتجاهلها، ولن يتغير شيء.
+  </p>
+</div>

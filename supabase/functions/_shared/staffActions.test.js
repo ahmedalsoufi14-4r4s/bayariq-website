@@ -1,12 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { inviteStaff, setStaffActive } from './staffActions.js'
+import {
+  changeStaffEmail,
+  deleteStaff,
+  inviteStaff,
+  setStaffActive,
+} from './staffActions.js'
 
 const USER_ID = '00000000-0000-0000-0000-000000000042'
 const PANEL = 'https://example.github.io/bayariq-website/admin.html'
 
 // Stand-ins for the two Supabase clients, which record what was asked of them.
 // rpcAnswers: { is_owner: { data, error }, add_staff_member: { error }, ... }
-function fakes({ rpcAnswers = {}, invite, ban } = {}) {
+function fakes({
+  rpcAnswers = {},
+  invite,
+  ban,
+  closed,
+  link,
+  verified,
+  changed,
+} = {}) {
   const calls = []
   const callerDb = {
     async rpc(name, args) {
@@ -24,16 +37,40 @@ function fakes({ rpcAnswers = {}, invite, ban } = {}) {
         }
       )
     },
-    async deleteUser(id) {
-      calls.push(['delete', id])
-      return { error: null }
+    async deleteUser(id, soft) {
+      calls.push(soft ? ['softDelete', id] : ['delete', id])
+      return closed ?? { error: null }
+    },
+    async generateLink(options) {
+      calls.push(['link', options])
+      return (
+        link ?? {
+          data: { properties: { hashed_token: 'hash-1' } },
+          error: null,
+        }
+      )
     },
     async updateUserById(id, changes) {
       calls.push(['update', id, changes])
       return ban ?? { error: null }
     },
   }
-  return { callerDb, adminAuth, calls }
+  // The short session of an email change.
+  const newAuth = () => ({
+    async verifyOtp(options) {
+      calls.push(['verify', options])
+      return verified ?? { error: null }
+    },
+    async updateUser(changes, options) {
+      calls.push(['updateUser', changes, options])
+      return changed ?? { error: null }
+    },
+    async signOut(options) {
+      calls.push(['signOut', options])
+      return { error: null }
+    },
+  })
+  return { callerDb, adminAuth, newAuth, calls }
 }
 const owner = { is_owner: { data: true, error: null } }
 const input = {
@@ -61,9 +98,30 @@ describe('inviteStaff', () => {
       [
         'rpc',
         'add_staff_member',
-        { p_user_id: USER_ID, p_name: 'سعيد', p_branch: 'kilo-14' },
+        {
+          p_user_id: USER_ID,
+          p_name: 'سعيد',
+          p_branch: 'kilo-14',
+          p_role: 'manager',
+        },
       ],
     ])
+  })
+
+  it('invites another owner, without a branch', async () => {
+    const { callerDb, adminAuth, calls } = fakes({ rpcAnswers: owner })
+    const result = await inviteStaff({
+      input: { ...input, role: 'owner', branchId: 'kilo-14' },
+      callerDb,
+      adminAuth,
+    })
+    expect(result.body.ok).toBe(true)
+    expect(calls.at(-1)[2]).toEqual({
+      p_user_id: USER_ID,
+      p_name: 'سعيد',
+      p_branch: null,
+      p_role: 'owner',
+    })
   })
 
   it('sends no email for someone who is not an owner', async () => {
@@ -83,6 +141,7 @@ describe('inviteStaff', () => {
       [{ name: '' }, 'invalid_name'],
       [{ email: 'not an email' }, 'invalid_email'],
       [{ branchId: '' }, 'unknown_branch'],
+      [{ role: 'boss' }, 'invalid_role'],
       [{ redirectTo: 'https://evil.example/' }, 'invalid_request'],
     ]) {
       const { callerDb, adminAuth, calls } = fakes({ rpcAnswers: owner })
@@ -194,5 +253,157 @@ describe('setStaffActive', () => {
       adminAuth,
     })
     expect(result.body).toEqual({ ok: true, loginChanged: false })
+  })
+})
+
+describe('deleteStaff', () => {
+  it('marks the account deleted with the owner’s login, then closes the login for good (soft)', async () => {
+    const { callerDb, adminAuth, calls } = fakes()
+    const result = await deleteStaff({
+      input: { userId: USER_ID },
+      callerDb,
+      adminAuth,
+    })
+    expect(result).toEqual({
+      status: 200,
+      body: { ok: true, loginChanged: true },
+    })
+    expect(calls).toEqual([
+      ['rpc', 'delete_staff_member', { p_user_id: USER_ID }],
+      ['softDelete', USER_ID],
+    ])
+  })
+
+  it('passes on the database’s refusal and closes no login', async () => {
+    for (const code of ['still_active', 'not_yourself', 'last_owner']) {
+      const { callerDb, adminAuth, calls } = fakes({
+        rpcAnswers: { delete_staff_member: { error: { message: code } } },
+      })
+      const result = await deleteStaff({
+        input: { userId: USER_ID },
+        callerDb,
+        adminAuth,
+      })
+      expect(result.body).toEqual({ ok: false, code })
+      expect(calls.some(([kind]) => kind === 'softDelete')).toBe(false)
+    }
+  })
+
+  it('says when the login itself could not be closed', async () => {
+    const { callerDb, adminAuth } = fakes({
+      closed: { error: { status: 500 } },
+    })
+    const result = await deleteStaff({
+      input: { userId: USER_ID },
+      callerDb,
+      adminAuth,
+    })
+    expect(result.body).toEqual({ ok: true, loginChanged: false })
+  })
+})
+
+describe('changeStaffEmail', () => {
+  const change = {
+    userId: USER_ID,
+    email: ' New@Example.com ',
+    redirectTo: PANEL,
+  }
+  const allowed = {
+    staff_email_for_change: { data: 'old@example.com', error: null },
+  }
+
+  it('asks the database, then asks for the change in a short session of that person', async () => {
+    const { callerDb, adminAuth, newAuth, calls } = fakes({
+      rpcAnswers: allowed,
+    })
+    const result = await changeStaffEmail({
+      input: change,
+      callerDb,
+      adminAuth,
+      newAuth,
+    })
+    expect(result).toEqual({ status: 200, body: { ok: true } })
+    expect(calls).toEqual([
+      [
+        'rpc',
+        'staff_email_for_change',
+        { p_user_id: USER_ID, p_email: 'new@example.com' },
+      ],
+      ['link', { type: 'magiclink', email: 'old@example.com' }],
+      ['verify', { type: 'magiclink', token_hash: 'hash-1' }],
+      ['updateUser', { email: 'new@example.com' }, { emailRedirectTo: PANEL }],
+      ['signOut', { scope: 'local' }],
+    ])
+  })
+
+  it('makes no link when the database refuses', async () => {
+    for (const code of ['not_allowed', 'same_email', 'not_signed_in']) {
+      const { callerDb, adminAuth, newAuth, calls } = fakes({
+        rpcAnswers: { staff_email_for_change: { error: { message: code } } },
+      })
+      const result = await changeStaffEmail({
+        input: change,
+        callerDb,
+        adminAuth,
+        newAuth,
+      })
+      expect(result.body).toEqual({ ok: false, code })
+      expect(calls).toHaveLength(1)
+    }
+  })
+
+  it('checks the request before asking anything', async () => {
+    for (const [changes, code] of [
+      [{ email: 'not an email' }, 'invalid_email'],
+      [{ userId: 'x' }, 'invalid_request'],
+      [{ redirectTo: 'https://evil.example/' }, 'invalid_request'],
+    ]) {
+      const { callerDb, adminAuth, newAuth, calls } = fakes({
+        rpcAnswers: allowed,
+      })
+      const result = await changeStaffEmail({
+        input: { ...change, ...changes },
+        callerDb,
+        adminAuth,
+        newAuth,
+      })
+      expect(result.body).toEqual({ ok: false, code })
+      expect(calls).toEqual([])
+    }
+  })
+
+  it('ends the short session even when Supabase refuses the new email', async () => {
+    const { callerDb, adminAuth, newAuth, calls } = fakes({
+      rpcAnswers: allowed,
+      changed: { error: { status: 422, code: 'email_exists' } },
+    })
+    const result = await changeStaffEmail({
+      input: change,
+      callerDb,
+      adminAuth,
+      newAuth,
+    })
+    expect(result.body).toEqual({ ok: false, code: 'email_taken' })
+    expect(calls.at(-1)).toEqual(['signOut', { scope: 'local' }])
+  })
+
+  it('says so when the sign-in link cannot be made or used', async () => {
+    for (const trouble of [
+      { link: { data: null, error: { status: 500 } } },
+      { verified: { error: { status: 403 } } },
+    ]) {
+      const { callerDb, adminAuth, newAuth, calls } = fakes({
+        rpcAnswers: allowed,
+        ...trouble,
+      })
+      const result = await changeStaffEmail({
+        input: change,
+        callerDb,
+        adminAuth,
+        newAuth,
+      })
+      expect(result.body).toEqual({ ok: false, code: 'change_failed' })
+      expect(calls.some(([kind]) => kind === 'updateUser')).toBe(false)
+    }
   })
 })

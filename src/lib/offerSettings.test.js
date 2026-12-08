@@ -8,6 +8,7 @@ import {
   OFFER_LIMITS,
   addDays,
   canEditOffer,
+  offerLockReason,
   cleanOffer,
   emptyOffer,
   findUnsoldItems,
@@ -155,6 +156,7 @@ describe('the error codes', () => {
     const sql = [
       '20261205160000_offers_featured.sql',
       '20261205170000_offer_images.sql',
+      '20261206140000_offer_creators.sql',
     ]
       .map((file) =>
         readFileSync(
@@ -280,23 +282,36 @@ describe('sortOffersForPanel', () => {
   })
 })
 
-describe('canEditOffer', () => {
+describe('canEditOffer and offerLockReason', () => {
   const owner = { role: 'owner', branchId: null }
   const manager = { role: 'manager', branchId: 'kilo-14' }
-  it('lets an owner change any offer', () => {
+  const byManager = (changes) => offer({ createdByRole: 'manager', ...changes })
+  it('lets an owner change any offer, a manager’s too', () => {
     expect(canEditOffer(owner, offer())).toBe(true)
-    expect(canEditOffer(owner, offer({ branchIds: ['kilo-14'] }))).toBe(true)
+    expect(canEditOffer(owner, byManager({ branchIds: ['kilo-14'] }))).toBe(
+      true,
+    )
   })
 
-  it('lets a manager change only an offer for their branch alone', () => {
-    expect(canEditOffer(manager, offer({ branchIds: ['kilo-14'] }))).toBe(true)
-    expect(canEditOffer(manager, offer({ branchIds: ['al-mahamid'] }))).toBe(
-      false,
+  it('lets a manager change only an offer a manager made for their branch alone', () => {
+    expect(canEditOffer(manager, byManager({ branchIds: ['kilo-14'] }))).toBe(
+      true,
     )
-    expect(canEditOffer(manager, offer({ branchIds: null }))).toBe(false)
-    expect(
-      canEditOffer(manager, offer({ branchIds: ['kilo-14', 'al-mahamid'] })),
-    ).toBe(false)
+    for (const branchIds of [['al-mahamid'], null, ['kilo-14', 'al-mahamid']]) {
+      expect(offerLockReason(manager, byManager({ branchIds }))).toBe('branch')
+    }
+  })
+
+  it('never lets a manager change an owner’s offer, even for their branch alone', () => {
+    for (const createdByRole of ['owner', undefined]) {
+      expect(
+        offerLockReason(
+          manager,
+          offer({ branchIds: ['kilo-14'], createdByRole }),
+        ),
+      ).toBe('owner')
+    }
+    expect(offerLockReason(owner, offer({ createdByRole: 'owner' }))).toBe(null)
   })
 })
 

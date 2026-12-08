@@ -170,10 +170,17 @@ export async function countNewOrders(branchId) {
   return count ?? 0
 }
 
-// The lines of an order and its steps (who and when). Staff names come from the staff rows this
-// login may read (an owner all, a manager only their own); others show as "a staff member".
+// Every staff member's name by login id, deleted ones too (staff_names, for any member who is
+// on), so the steps of an order and the maker of an offer keep their names. An empty list when
+// the database does not answer: the panel then says "a staff member".
+async function staffNames() {
+  const { data, error } = await db().rpc('staff_names')
+  return new Map(error ? [] : Object.entries(data ?? {}))
+}
+
+// The lines of an order and its steps (who and when).
 export async function getOrderDetails(orderId) {
-  const [items, history, staff] = await Promise.all([
+  const [items, history, names] = await Promise.all([
     db()
       .from('order_items')
       .select(
@@ -186,13 +193,10 @@ export async function getOrderDetails(orderId) {
       .select('from_status, to_status, reason, changed_by, changed_at')
       .eq('order_id', orderId)
       .order('changed_at'),
-    db().from('staff').select('user_id, display_name'),
+    staffNames(),
   ])
   const failed = items.error ?? history.error
   if (failed) throw failed
-  const names = new Map(
-    (staff.data ?? []).map((row) => [row.user_id, row.display_name]),
-  )
   return {
     items: items.data.map((row) => ({
       posCode: row.pos_code,
@@ -207,7 +211,7 @@ export async function getOrderDetails(orderId) {
       fromStatus: row.from_status,
       toStatus: row.to_status,
       reason: row.reason,
-      // null = the customer; '' = a staff member whose name this login cannot read.
+      // null = the customer; '' = a staff member whose name could not be read.
       changedBy:
         row.changed_by === null ? null : (names.get(row.changed_by) ?? ''),
       changedAt: row.changed_at,
@@ -311,8 +315,9 @@ export async function saveBranchSettings(branchId, settings) {
 // ── Offers and featured products ───────────────────────────────────────────────────────────
 
 // An offers row with its offer_items, as the offer the panel's form works with
-// (src/lib/offerSettings.js): camelCase, the products as POS codes in their order.
-function toOffer(row) {
+// (src/lib/offerSettings.js): camelCase, the products as POS codes in their order, and who made
+// it (their role then, and their name now).
+function toOffer(row, names) {
   const items = [...row.offer_items].sort(
     (a, b) => a.position - b.position || a.pos_code.localeCompare(b.pos_code),
   )
@@ -329,19 +334,25 @@ function toOffer(row) {
     image: row.image,
     items: items.map((item) => item.pos_code),
     updatedAt: row.updated_at,
+    createdBy: row.created_by,
+    createdByRole: row.created_by_role,
+    createdByName: names.get(row.created_by) ?? '',
   }
 }
 
 // Every offer this login may read (staff read all of them, running or not), or null when the
 // database does not answer.
 export async function listOffers() {
-  const { data, error } = await db()
-    .from('offers')
-    .select(
-      'id, title_ar, title_en, details_ar, details_en, image, starts_on, ends_on, branch_ids, active, updated_at, offer_items(pos_code, position)',
-    )
+  const [{ data, error }, names] = await Promise.all([
+    db()
+      .from('offers')
+      .select(
+        'id, title_ar, title_en, details_ar, details_en, image, starts_on, ends_on, branch_ids, active, updated_at, created_by, created_by_role, offer_items(pos_code, position)',
+      ),
+    staffNames(),
+  ])
   if (error) return null
-  return data.map(toOffer)
+  return data.map((row) => toOffer(row, names))
 }
 
 // Saves an offer, new (no id) or changed (save_offer checks the login, the branches and every
@@ -525,10 +536,11 @@ export async function listReviewedCodes() {
   return rows === null ? null : rows.map((row) => row.pos_code)
 }
 
-// ── Users (Stage F, owners only) ───────────────────────────────────────────────────────────
+// ── Team (Stage F, owners only) ────────────────────────────────────────────────────────────
 
-// Every login of the panel: [{ userId, email, name, role, branchId, active, signedIn, isMe }],
-// owners first. Null when the database does not answer. The database lets only owners ask.
+// Every login of the panel: [{ userId, email, newEmail, name, role, branchId, active, signedIn,
+// deletedAt, isMe }], owners first and deleted accounts last (without their email). Null when the
+// database does not answer. The database lets only owners ask.
 export async function listStaff() {
   const { data, error } = await db().rpc('list_staff')
   return error ? null : data
@@ -543,7 +555,16 @@ export async function setStaffBranch(userId, branchId) {
   return error ? writeRefusal(error) : { ok: true }
 }
 
-// Calls one of the Users screen's Edge Functions (supabase/functions/), which hold the secret key
+// A member's name.
+export async function setStaffName(userId, name) {
+  const { error } = await db().rpc('set_staff_name', {
+    p_user_id: userId,
+    p_name: name,
+  })
+  return error ? writeRefusal(error) : { ok: true }
+}
+
+// Calls one of the Team screen's Edge Functions (supabase/functions/), which hold the secret key
 // on Supabase. The library sends the owner's own login with the call.
 async function callStaffFunction(name, body) {
   const { data, error } = await db().functions.invoke(name, { body })
@@ -568,8 +589,8 @@ async function callStaffFunction(name, body) {
   }
 }
 
-// Invites a branch manager: { email, name, branchId } → { ok, resent } or { ok: false, code }.
-// The invite email's link comes back to this page.
+// Invites a branch manager or an owner: { email, name, role, branchId } → { ok, resent } or
+// { ok: false, code }. The invite email's link comes back to this page.
 export async function inviteStaff(invite) {
   return callStaffFunction('invite-staff', {
     ...invite,
@@ -580,4 +601,19 @@ export async function inviteStaff(invite) {
 // Turns a login off (it cannot sign in, and sees nothing) or on again.
 export async function setStaffActive(userId, active) {
   return callStaffFunction('set-staff-active', { userId, active })
+}
+
+// Deletes an account that is already off: { ok, loginChanged } or { ok: false, code }.
+export async function deleteStaff(userId) {
+  return callStaffFunction('delete-staff', { userId })
+}
+
+// Sends the confirmation link to a member's new email (it changes when they open it, and the
+// link comes back to this page): { ok } or { ok: false, code }.
+export async function changeStaffEmail(userId, email) {
+  return callStaffFunction('change-staff-email', {
+    userId,
+    email,
+    redirectTo: `${location.origin}${location.pathname}`,
+  })
 }

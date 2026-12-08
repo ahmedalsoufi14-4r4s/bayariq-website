@@ -8,6 +8,8 @@
 //     active: true,
 //     image: null or 'al-mahamid/<id>.webp',            the picture's path in the bucket
 //     items: ['1030757', …] }                           POS codes, in the order shown
+// and, as the panel reads it back, who made it: createdBy (a login id) and createdByRole
+// ('owner' or 'manager', the maker's role at that moment). save_offer sets both itself.
 // No special prices in version 1: an offer lists products at the price the till gives them (the
 // POS's own offer items, with عرض or "+" in their names, already carry their offer price).
 //
@@ -36,6 +38,7 @@ export const OFFER_LIMITS = {
 export const OFFER_ERROR_CODES = [
   'not_allowed',
   'unknown_offer',
+  'owner_offer',
   'invalid_offer',
   'invalid_title',
   'invalid_details',
@@ -214,15 +217,24 @@ export function sortOffersForPanel(offers, today) {
   })
 }
 
-// Whether this login may change an offer (the database decides again): an owner any offer, a
-// manager only an offer for their own branch alone.
-export function canEditOffer(staff, offer) {
-  if (staff.role === 'owner') return true
-  return (
+// Why this login may only look at an offer, or null when it may change it (the database decides
+// again, in save_offer and delete_offer):
+//   'owner':  an owner made it. Managers never change, pause or delete an owner's offer, even
+//             one for their branch alone.
+//   'branch': it is not for the manager's branch alone (another branch, several, or all).
+// An owner changes every offer. An offer whose maker is not known counts as an owner's.
+export function offerLockReason(staff, offer) {
+  if (staff.role === 'owner') return null
+  if (offer.createdByRole !== 'manager') return 'owner'
+  const isMyBranchAlone =
     Array.isArray(offer.branchIds) &&
     offer.branchIds.length === 1 &&
     offer.branchIds[0] === staff.branchId
-  )
+  return isMyBranchAlone ? null : 'branch'
+}
+
+export function canEditOffer(staff, offer) {
+  return offerLockReason(staff, offer) === null
 }
 
 // Whether one of the offer's branches sells the product (branchIds null: any branch). The panel's
