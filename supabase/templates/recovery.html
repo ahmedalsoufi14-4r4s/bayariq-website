@@ -1,0 +1,54 @@
+<!-- The "Reset password" email (Supabase Auth). Subject:
+     استعادة كلمة المرور - أسواق بيارق الخير
+     Sent by "forgot password" on admin.html, and by the Team screen after an owner moves an
+     account to a new email, so the words fit both. Supabase fills in {{ .Data.display_name }}
+     (the name typed in the invite; a login made in the dashboard has none) and
+     {{ .ConfirmationURL }} (the link to choose a password on admin.html). Paste it in the
+     dashboard as docs/admin-setup.md says. -->
+<div
+  dir="rtl"
+  lang="ar"
+  style="
+    font-family: Tahoma, Arial, sans-serif;
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 24px;
+    color: #10231a;
+    line-height: 1.8;
+    text-align: right;
+  "
+>
+  <h1 style="font-size: 22px; color: #03704b; margin: 0 0 16px">
+    أهلًا{{ if .Data.display_name }} {{ .Data.display_name }}{{ end }}
+  </h1>
+  <p style="margin: 0 0 12px">
+    هذا رابط لاختيار كلمة مرور جديدة لحسابك في لوحة أسواق بيارق الخير.
+  </p>
+  <p style="margin: 0 0 24px">
+    وصلك لأنك طلبت استعادة كلمة المرور، أو لأن المالك نقل حسابك إلى هذا البريد.
+    اضغط الزر، واختر كلمة المرور، ثم ادخل إلى اللوحة بهذا البريد.
+  </p>
+  <p style="margin: 0 0 24px">
+    <a
+      href="{{ .ConfirmationURL }}"
+      style="
+        display: inline-block;
+        background: #03704b;
+        color: #ffffff;
+        font-weight: bold;
+        font-size: 18px;
+        text-decoration: none;
+        padding: 12px 28px;
+        border-radius: 12px;
+      "
+      >اختر كلمة مرور جديدة</a
+    >
+  </p>
+  <p style="margin: 0 0 12px; font-size: 14px; color: #4b5d54">
+    الرابط يعمل مرة واحدة ولوقت محدود. إن لم يعمل فاضغط «نسيت كلمة المرور؟» في
+    صفحة الدخول ليصلك رابط جديد.
+  </p>
+  <p style="margin: 0; font-size: 14px; color: #4b5d54">
+    إن لم تطلب هذا فتجاهل الرسالة.
+  </p>
+</div>

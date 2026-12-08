@@ -14,6 +14,11 @@ enable_signup = false
 subject = "دعوة إلى لوحة أسواق بيارق الخير"
 content_path = "./supabase/templates/invite.html"
 
+# The "Reset password" email in Arabic, the same way (docs/admin-setup.md, "Team, second part").
+[auth.email.template.recovery]
+subject = "استعادة كلمة المرور - أسواق بيارق الخير"
+content_path = "./supabase/templates/recovery.html"
+
 # The Team screen's Edge Functions (Stage F), in JavaScript. Supabase's own check of the login
 # before the function runs is off, because the function checks it itself: every call it makes
 # with the caller's login goes through the database's rules, which refuse anyone who is not an
