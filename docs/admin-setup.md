@@ -155,8 +155,9 @@ Do these once, in this order, in PowerShell in the project folder (the secret of
    npx.cmd supabase functions deploy change-staff-email --no-verify-jwt
    ```
    If it says it needs Docker, add `--use-api` to each line.
-3. **Try changing an email** with your test manager: **الفريق** → **تغيير البريد** → type a third email of yours twice → **نعم، انقل الحساب**. The login moves at once: the old email no longer signs in. The new address gets Supabase's "Reset password" email (through the store's email sender); its link opens the panel to choose a password. If that email is still in English, it is the **Reset password** template under **Authentication** → **Emails** → **Templates**.
-4. **Try deleting**: **إيقاف** the test manager, then **حذف** → **نعم، احذفه نهائيًا**. Signing in with it is refused, and it is listed under **الحسابات المحذوفة (1)** at the bottom.
+3. **The "Reset password" email in Arabic** (dashboard): **Authentication** → **Emails** → **Templates** → **Reset password**. Subject: `استعادة كلمة المرور - أسواق بيارق الخير`. Body: everything in `supabase/templates/recovery.html` below the first comment. **Save**. The same email serves "forgot password" and an email moved by an owner. It greets the person by the name typed in their invite (a later name change in **الفريق** does not change it).
+4. **Try changing an email** with your test manager: **الفريق** → **تغيير البريد** → type a third email of yours twice → **نعم، انقل الحساب**. The login moves at once: the old email no longer signs in. The new address gets the "Reset password" email of step 3 (through the store's email sender); its link opens the panel to choose a password.
+5. **Try deleting**: **إيقاف** the test manager, then **حذف** → **نعم، احذفه نهائيًا**. Signing in with it is refused, and it is listed under **الحسابات المحذوفة (1)** at the bottom.
 
 Delete accounts only in **الفريق**, never in the dashboard (Authentication → Users → Delete): the dashboard removes the login completely, and the person's name disappears from the history of their orders and offers.
 
