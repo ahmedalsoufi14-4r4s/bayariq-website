@@ -65,8 +65,9 @@ async function signInElsewhere(page, browser, account) {
   await otherPage
     .getByRole('button', { name: a.login.submit, exact: true })
     .click()
-  // Signed in (the orders screen) or refused (a sentence that says why).
-  const alert = otherPage.getByRole('alert')
+  // Signed in (the orders screen) or refused (a sentence that says why). Empty message areas
+  // (the payments card has one) do not count.
+  const alert = otherPage.getByRole('alert').filter({ hasText: /\S/ })
   const orders = otherPage.getByRole('heading', { name: a.orders.title })
   await expect(alert.or(orders).first()).toBeVisible()
   const sentence = (await alert.count()) ? await alert.textContent() : null

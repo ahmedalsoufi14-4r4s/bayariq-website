@@ -54,3 +54,13 @@ export function getTrackingSteps(mode, status, history = []) {
     notice: status === 'delivery_failed' ? 'delivery_failed' : null,
   }
 }
+
+// "5 ديسمبر، 2:30 م": an order's time in the page's language (TrackPage, MyOrdersPage).
+export function formatOrderTime(isoText, locale) {
+  return new Intl.DateTimeFormat(locale, {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+  }).format(new Date(isoText))
+}

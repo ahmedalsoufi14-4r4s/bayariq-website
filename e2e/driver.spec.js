@@ -210,7 +210,9 @@ test('a delivery order from the shop reaches the driver; picked up and delivered
   expect(link, message).not.toBeNull()
   const number = link[1]
   expect(message).toContain(`${t.order.message.track} `)
-  await expect(page.getByText(t.order.confirmation.trackHelp)).toBeVisible()
+  await expect(
+    page.getByRole('link', { name: t.order.confirmation.myOrdersLink }),
+  ).toBeVisible()
 
   // The driver's screen, in another tab: the order is there, with the customer and the buttons.
   const driverPage = await context.newPage()
@@ -401,22 +403,25 @@ test('the manager sees the day’s payments and takes the driver’s cash; a scr
   )
   const errors = await openPanel(page)
   await panelSignIn(page, manager)
-  const summary = page.locator('details').filter({ hasText: a.payments.title })
-  await expect(summary).toContainText(
-    fillIn(a.payments.summary, { cash: money(45), card: money(60) }),
+  // Its own card at the top of the Orders screen: the day's money shows without opening anything.
+  const summary = page.getByRole('region', { name: a.payments.title })
+  await expect(summary).toBeVisible()
+  const ordersHeading = page.getByRole('heading', { name: a.orders.title })
+  expect((await summary.boundingBox()).y).toBeLessThan(
+    (await page.getByRole('group', { name: a.orders.quick }).boundingBox()).y,
   )
-  await summary.getByText(a.payments.title).click()
+  await expect(ordersHeading).toBeVisible()
+  await expect(summary).toContainText(money(45))
+  await expect(summary).toContainText(money(60))
   await expect(summary).toContainText(
-    fillIn(a.payments.cashOfDay, {
+    fillIn(a.payments.waitingWith, {
       name: driver.staff.displayName,
       amount: money(45),
     }),
   )
-  await expect(summary).toContainText(
-    fillIn(a.payments.waiting, { amount: money(45) }),
-  )
   expect(await noSidewaysScroll(page)).toBe(true)
   await summary.screenshot({ path: 'screenshots/payments-ar-360.png' })
+  await page.screenshot({ path: 'screenshots/orders-ar-360.png' })
 
   await summary
     .getByRole('button', {
@@ -432,8 +437,14 @@ test('the manager sees the day’s payments and takes the driver’s cash; a scr
       name: driver.staff.displayName,
     }),
   )
+  await expect(summary).toContainText(a.payments.nothingWaiting)
+  // The details: each branch's numbers, the driver's cash of the day and the hand-over.
+  await summary.getByText(a.payments.details).click()
   await expect(summary).toContainText(
-    fillIn(a.payments.allHandedOver, { name: driver.staff.displayName }),
+    fillIn(a.payments.cashOfDay, {
+      name: driver.staff.displayName,
+      amount: money(45),
+    }),
   )
   await expect(summary.getByText(a.payments.handovers)).toBeVisible()
   expect(errors).toEqual([])

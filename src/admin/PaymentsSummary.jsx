@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
-import { AlertIcon, CheckIcon } from '../components/Icons.jsx'
+import { AlertIcon, CashIcon, CheckIcon } from '../components/Icons.jsx'
 import { BUTTON_MAIN, BUTTON_OUTLINE } from '../components/styles.js'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { getPaymentsSummary, handOverCash } from '../lib/backend/admin.js'
 import { getSaudiToday } from '../lib/calendar.js'
-import { totalOfDay } from '../lib/payments.js'
+import { cashWaiting, totalOfDay } from '../lib/payments.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import { INPUT } from './fields.js'
@@ -27,11 +27,11 @@ function Tile({ label, amount, count }) {
   )
 }
 
-// The payments of delivered orders, on the Orders screen: folded, its line says the day's cash
-// and card at once; open, each branch's totals by method, each driver's cash that has not reached
-// the branch yet with "تم التسليم للفرع" (after a question), and who took which cash when.
-// A manager sees today; an owner every branch and any day. refreshKey changes when an order
-// changes, so a new delivery shows without reloading.
+// The payments of delivered orders, a card of its own at the top of the Orders screen: the day's
+// cash and card, then each driver's cash that has not reached the branch yet with "تم التسليم
+// للفرع" (after a question), and folded under "التفاصيل" each branch's numbers and who took which
+// cash when. A manager sees today; an owner every branch and any day. refreshKey changes when an
+// order changes, so a new delivery shows without reloading.
 function PaymentsSummary({ staff, refreshKey }) {
   const { t, localize } = useLanguage()
   const texts = t.admin.payments
@@ -90,25 +90,28 @@ function PaymentsSummary({ staff, refreshKey }) {
   }
   const summary = loaded.summary
   const total = totalOfDay(summary)
+  const waiting = cashWaiting(summary)
+  const hasDrivers = summary?.branches.some(
+    (branch) => branch.drivers.length > 0,
+  )
   const title =
     date === today ? texts.title : fillIn(texts.titleOfDay, { date })
 
   return (
-    <details className="rounded-2xl bg-surface shadow-sm ring-1 ring-line">
-      <summary className="flex min-h-12 cursor-pointer flex-wrap items-center gap-x-3 gap-y-1 px-4 py-2">
-        <span className="font-bold">{title}</span>
-        {summary && (
-          <span className="text-muted">
-            {fillIn(texts.summary, {
-              cash: money(total.cash),
-              card: money(total.card),
-            })}
-          </span>
-        )}
-      </summary>
-      <div className="space-y-4 border-t border-line p-4">
+    <section
+      aria-labelledby="payments-title"
+      className="space-y-4 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line"
+    >
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <h2
+          id="payments-title"
+          className="flex items-center gap-2 text-xl font-bold"
+        >
+          <CashIcon className="size-6 text-main-ink" />
+          {title}
+        </h2>
         {isOwner && (
-          <div className="max-w-xs">
+          <div className="w-44">
             <label htmlFor="payments-date" className="text-sm">
               {texts.date}
             </label>
@@ -122,81 +125,64 @@ function PaymentsSummary({ staff, refreshKey }) {
             />
           </div>
         )}
-        <MessageArea message={message} />
-        {loaded.failed && (
-          <div className="flex flex-wrap items-center gap-3">
-            <p className="flex flex-1 items-start gap-2 font-bold">
-              <AlertIcon className="mt-0.5 size-5 shrink-0" />
-              {texts.loadFailed}
-            </p>
-            <button
-              type="button"
-              onClick={() => setReloadCount((count) => count + 1)}
-              className={`${BUTTON_OUTLINE} min-h-11 px-4`}
-            >
-              {t.admin.errors.retry}
-            </button>
-          </div>
-        )}
-        {!summary && !loaded.failed && <p>{t.admin.loading}</p>}
-        {summary?.branches.map((branch) => (
-          <section
-            key={branch.branchId}
-            aria-labelledby={`payments-${branch.branchId}`}
-            className="space-y-3"
+      </div>
+      <MessageArea message={message} />
+      {loaded.failed && (
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="flex flex-1 items-start gap-2 font-bold">
+            <AlertIcon className="mt-0.5 size-5 shrink-0" />
+            {texts.loadFailed}
+          </p>
+          <button
+            type="button"
+            onClick={() => setReloadCount((count) => count + 1)}
+            className={`${BUTTON_OUTLINE} min-h-11 px-4`}
           >
-            <h3 id={`payments-${branch.branchId}`} className="font-bold">
-              {fillIn(texts.branch, { branch: branchName(branch.branchId) })}
-            </h3>
-            <div className="grid grid-cols-2 gap-2 sm:max-w-md">
-              <Tile
-                label={texts.cash}
-                amount={Number(branch.cash.amount)}
-                count={branch.cash.count}
-              />
-              <Tile
-                label={texts.card}
-                amount={Number(branch.card.amount)}
-                count={branch.card.count}
-              />
-            </div>
-            {Number(branch.cash.count) + Number(branch.card.count) === 0 && (
-              <p className="text-sm text-muted">{texts.empty}</p>
-            )}
+            {t.admin.errors.retry}
+          </button>
+        </div>
+      )}
+      {!summary && !loaded.failed && <p>{t.admin.loading}</p>}
+      {summary && (
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:max-w-md">
+            <Tile
+              label={texts.cash}
+              amount={total.cash}
+              count={total.cashCount}
+            />
+            <Tile
+              label={texts.card}
+              amount={total.card}
+              count={total.cardCount}
+            />
+          </div>
 
-            <h4 className="text-sm font-bold">{texts.drivers}</h4>
-            {branch.drivers.length === 0 && (
-              <p className="text-sm text-muted">{texts.noDrivers}</p>
-            )}
-            <ul className="space-y-2">
-              {branch.drivers.map((driver) => {
+          {/* The one thing to do here: the drivers' cash that has not reached the branch. */}
+          {waiting.length > 0 && (
+            <ul aria-label={texts.drivers} className="space-y-2">
+              {waiting.map(({ branchId, driver }) => {
                 const isAsking =
-                  question?.branchId === branch.branchId &&
+                  question?.branchId === branchId &&
                   question.driver.driverId === driver.driverId
-                const waiting = Number(driver.waiting)
                 return (
                   <li
-                    key={driver.driverId}
+                    key={`${branchId}-${driver.driverId}`}
                     className="space-y-2 rounded-xl p-3 ring-1 ring-line"
                   >
-                    <p>
-                      {fillIn(texts.cashOfDay, {
+                    <p className="flex items-start gap-2 font-bold">
+                      <AlertIcon className="mt-0.5 size-5 shrink-0" />
+                      {fillIn(texts.waitingWith, {
                         name: driver.name,
-                        amount: money(driver.cashOfDay),
+                        amount: money(driver.waiting),
                       })}
                     </p>
-                    {waiting > 0 ? (
-                      <p className="flex items-start gap-2 font-bold">
-                        <AlertIcon className="mt-0.5 size-5 shrink-0" />
-                        {fillIn(texts.waiting, { amount: money(waiting) })}
-                      </p>
-                    ) : (
-                      <p className="flex items-start gap-2 text-sm">
-                        <CheckIcon className="mt-0.5 size-5 shrink-0 text-main-ink" />
-                        {fillIn(texts.allHandedOver, { name: driver.name })}
+                    {isOwner && (
+                      <p className="text-sm text-muted">
+                        {fillIn(texts.branch, { branch: branchName(branchId) })}
                       </p>
                     )}
-                    {waiting > 0 && !isAsking && date === today && (
+                    {!isAsking && (
                       <button
                         type="button"
                         aria-label={fillIn(texts.handOverLabel, {
@@ -204,7 +190,7 @@ function PaymentsSummary({ staff, refreshKey }) {
                         })}
                         onClick={() => {
                           setMessage(null)
-                          setQuestion({ branchId: branch.branchId, driver })
+                          setQuestion({ branchId, driver })
                         }}
                         className={`${BUTTON_MAIN} min-h-11 px-5`}
                       >
@@ -215,7 +201,7 @@ function PaymentsSummary({ staff, refreshKey }) {
                       <Question
                         text={fillIn(texts.handOverQuestion, {
                           name: driver.name,
-                          amount: money(waiting),
+                          amount: money(driver.waiting),
                         })}
                         yes={texts.handOverYes}
                         no={texts.handOverNo}
@@ -227,32 +213,78 @@ function PaymentsSummary({ staff, refreshKey }) {
                 )
               })}
             </ul>
+          )}
+          {waiting.length === 0 && hasDrivers && (
+            <p className="flex items-start gap-2">
+              <CheckIcon className="mt-0.5 size-5 shrink-0 text-main-ink" />
+              {texts.nothingWaiting}
+            </p>
+          )}
+          {!hasDrivers && <p className="text-muted">{texts.noDrivers}</p>}
 
-            {branch.handovers.length > 0 && (
-              <>
-                <h4 className="text-sm font-bold">{texts.handovers}</h4>
-                <ul className="space-y-1 text-sm">
-                  {branch.handovers.map((handover) => (
-                    <li key={`${handover.driverId}-${handover.at}`}>
-                      {fillIn(texts.handoverLine, {
-                        amount: money(handover.amount),
-                        driver:
-                          branch.drivers.find(
-                            (item) => item.driverId === handover.driverId,
-                          )?.name ?? texts.someone,
-                        by: handover.by || texts.someone,
-                        time: formatDateTime(handover.at, t.dateLocale),
+          {/* Each branch's numbers, each driver's cash of the day and who took which cash when. */}
+          <details className="rounded-xl ring-1 ring-line">
+            <summary className="flex min-h-11 cursor-pointer items-center px-3 font-bold">
+              {texts.details}
+            </summary>
+            <div className="space-y-5 border-t border-line p-3">
+              {summary.branches.map((branch) => (
+                <section
+                  key={branch.branchId}
+                  aria-labelledby={`payments-${branch.branchId}`}
+                  className="space-y-2"
+                >
+                  <h3 id={`payments-${branch.branchId}`} className="font-bold">
+                    {fillIn(texts.branch, {
+                      branch: branchName(branch.branchId),
+                    })}
+                  </h3>
+                  <p>
+                    {fillIn(texts.summary, {
+                      cash: money(branch.cash.amount),
+                      card: money(branch.card.amount),
+                    })}
+                  </p>
+                  {Number(branch.cash.count) + Number(branch.card.count) ===
+                    0 && <p className="text-sm text-muted">{texts.empty}</p>}
+                  {branch.drivers.map((driver) => (
+                    <p key={driver.driverId} className="text-sm">
+                      {fillIn(texts.cashOfDay, {
+                        name: driver.name,
+                        amount: money(driver.cashOfDay),
                       })}
-                    </li>
+                      {Number(driver.waiting) === 0 &&
+                        ` · ${fillIn(texts.allHandedOver, { name: driver.name })}`}
+                    </p>
                   ))}
-                </ul>
-              </>
-            )}
-          </section>
-        ))}
-        <p className="text-sm text-muted">{texts.note}</p>
-      </div>
-    </details>
+                  {branch.handovers.length > 0 && (
+                    <>
+                      <h4 className="text-sm font-bold">{texts.handovers}</h4>
+                      <ul className="space-y-1 text-sm">
+                        {branch.handovers.map((handover) => (
+                          <li key={`${handover.driverId}-${handover.at}`}>
+                            {fillIn(texts.handoverLine, {
+                              amount: money(handover.amount),
+                              driver:
+                                branch.drivers.find(
+                                  (item) => item.driverId === handover.driverId,
+                                )?.name ?? texts.someone,
+                              by: handover.by || texts.someone,
+                              time: formatDateTime(handover.at, t.dateLocale),
+                            })}
+                          </li>
+                        ))}
+                      </ul>
+                    </>
+                  )}
+                </section>
+              ))}
+              <p className="text-sm text-muted">{texts.note}</p>
+            </div>
+          </details>
+        </>
+      )}
+    </section>
   )
 }
 

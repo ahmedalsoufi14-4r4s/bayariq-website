@@ -8,6 +8,7 @@ import {
   countNewOrders,
   listBranchDrivers,
   listOrders,
+  signOut,
   watchOrders,
 } from '../lib/backend/admin.js'
 import { STATUS_FILTERS, applyOrderChange } from '../lib/orderFilters.js'
@@ -18,6 +19,50 @@ import OrderDetails from './OrderDetails.jsx'
 import OrderList from './OrderList.jsx'
 import PaymentsSummary from './PaymentsSummary.jsx'
 import { useAdminTitle } from './useAdminTitle.js'
+
+// Why the orders could not be loaded, in place of the list (an empty list would read as "no
+// orders"): the reason in plain words, "Try again", and for a login that may no longer read
+// orders, "Sign out". The database's own code shows small, for whoever helps.
+function LoadProblem({ problem, onRetry }) {
+  const { t } = useLanguage()
+  const texts = t.admin.orders.loadError
+  const isAccess = problem.code === 'not_allowed'
+  return (
+    <div
+      role="alert"
+      className="space-y-3 rounded-2xl border-2 border-ink bg-surface p-5 shadow-sm"
+    >
+      <p className="flex items-start gap-2 text-lg font-bold">
+        <AlertIcon className="mt-0.5 size-6 shrink-0" />
+        {isAccess ? texts.noAccessTitle : texts.title}
+      </p>
+      <p>{texts[problem.code] ?? texts.unknown}</p>
+      {problem.detail && (
+        <p className="text-sm text-muted" dir="auto">
+          {fillIn(texts.code, { code: problem.detail })}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <button
+          type="button"
+          onClick={onRetry}
+          className={`${BUTTON_OUTLINE} min-h-11 px-5 font-bold`}
+        >
+          {t.admin.errors.retry}
+        </button>
+        {isAccess && (
+          <button
+            type="button"
+            onClick={signOut}
+            className={`${BUTTON_OUTLINE} min-h-11 px-5`}
+          >
+            {texts.signOut}
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
 
 const DEFAULT_FILTERS = { branchId: '', status: 'open', from: '', to: '' }
 const SOUND_KEY = 'bayariq-admin-sound'
@@ -44,7 +89,11 @@ function OrdersScreen({ staff }) {
   // Raised to load the list again (after the live connection came back, or "Try again").
   const [reloadCount, setReloadCount] = useState(0)
   // The list and which filters it belongs to: while they differ, the new list is loading.
-  const [loaded, setLoaded] = useState({ key: null, orders: [], failed: false })
+  // error is null, or { code, detail } when the list could not be read.
+  const [loaded, setLoaded] = useState({ key: null, orders: [], error: null })
+  // The database no longer takes this login as an owner or a manager (turned off, or its role
+  // changed): its rules then give an empty list, which must not read as "no orders".
+  const [isAccessLost, setIsAccessLost] = useState(false)
   const [newCount, setNewCount] = useState(0)
   const [connection, setConnection] = useState('live')
   const [openOrder, setOpenOrder] = useState(null)
@@ -75,17 +124,28 @@ function OrdersScreen({ staff }) {
     let isCurrent = true
     listOrders(query)
       .then((orders) => {
-        if (isCurrent) setLoaded({ key: listKey, orders, failed: false })
+        if (isCurrent) setLoaded({ key: listKey, orders, error: null })
       })
-      .catch(() => {
-        if (isCurrent) setLoaded({ key: listKey, orders: [], failed: true })
+      .catch((error) => {
+        if (!isCurrent) return
+        setLoaded({
+          key: listKey,
+          orders: [],
+          error: { code: error?.code ?? 'unknown', detail: error?.detail },
+        })
       })
     countNewOrders('')
       .then((count) => isCurrent && setNewCount(count))
       .catch(() => {})
     listBranchDrivers()
-      .then((list) => isCurrent && setDrivers(list))
-      .catch(() => {})
+      .then((list) => {
+        if (!isCurrent) return
+        setDrivers(list)
+        setIsAccessLost(false)
+      })
+      .catch((error) => {
+        if (isCurrent && error?.code === 'not_allowed') setIsAccessLost(true)
+      })
     return () => {
       isCurrent = false
     }
@@ -146,6 +206,10 @@ function OrdersScreen({ staff }) {
       ? texts[status]
       : t.admin.status[status]
   const hasFilters = JSON.stringify(filters) !== JSON.stringify(DEFAULT_FILTERS)
+  // Why the list cannot be trusted now: null, or { code, detail } (see LoadProblem).
+  const problem = isAccessLost
+    ? { code: 'not_allowed', detail: null }
+    : loaded.error
 
   return (
     <main className="mx-auto max-w-6xl space-y-5 px-4 pt-6 pb-16">
@@ -180,6 +244,9 @@ function OrdersScreen({ staff }) {
           </label>
         </div>
       </div>
+
+      {/* The day's money first: a card of its own, so it is found without looking. */}
+      <PaymentsSummary staff={staff} refreshKey={changeCount} />
 
       {/* The two lists a shop needs all day are one tap; the rest (branch, a single status, dates) is folded away. */}
       <div
@@ -280,8 +347,6 @@ function OrdersScreen({ staff }) {
         </fieldset>
       </details>
 
-      <PaymentsSummary staff={staff} refreshKey={changeCount} />
-
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p aria-live="polite" className="text-sm text-muted">
           {isLoading
@@ -299,22 +364,13 @@ function OrdersScreen({ staff }) {
         )}
       </div>
 
-      {!isLoading && loaded.failed && (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl bg-surface p-4 shadow-sm ring-1 ring-line">
-          <p className="flex flex-1 items-start gap-2 font-bold">
-            <AlertIcon className="mt-0.5 size-5 shrink-0" />
-            {t.admin.errors.loadFailed}
-          </p>
-          <button
-            type="button"
-            onClick={() => setReloadCount((count) => count + 1)}
-            className={`${BUTTON_OUTLINE} min-h-11 px-4`}
-          >
-            {t.admin.errors.retry}
-          </button>
-        </div>
+      {!isLoading && problem && (
+        <LoadProblem
+          problem={problem}
+          onRetry={() => setReloadCount((count) => count + 1)}
+        />
       )}
-      {!isLoading && !loaded.failed && loaded.orders.length === 0 && (
+      {!isLoading && !problem && loaded.orders.length === 0 && (
         <div className="space-y-3 rounded-2xl bg-surface p-6 text-center shadow-sm ring-1 ring-line">
           <p className="text-lg font-bold">
             {hasFilters ? texts.empty : texts.emptyOpenTitle}
@@ -333,7 +389,7 @@ function OrdersScreen({ staff }) {
           )}
         </div>
       )}
-      {loaded.orders.length > 0 && (
+      {!isAccessLost && loaded.orders.length > 0 && (
         <OrderList
           orders={loaded.orders}
           showBranch={isOwner}

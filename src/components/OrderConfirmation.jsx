@@ -3,6 +3,7 @@ import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { fillIn } from '../lib/text.js'
 import Link from '../router/Link.jsx'
+import CopyButton from './CopyButton.jsx'
 import { ChatIcon, CheckIcon, TruckIcon } from './Icons.jsx'
 import { BUTTON_MAIN, BUTTON_OUTLINE, CARD } from './styles.js'
 
@@ -10,7 +11,8 @@ import { BUTTON_MAIN, BUTTON_OUTLINE, CARD } from './styles.js'
 // WhatsApp opened with the order for the branch, a button to open WhatsApp again (in case the
 // browser did not, or the customer closed it), and a way back to the shop.
 // sent is { orderNumber (or null), whatsAppUrl, branch, trackingHash (or null) }: with a
-// tracking link, a button opens the order's tracking page (TrackPage.jsx).
+// tracking link, a button opens the order's tracking page (TrackPage.jsx), and a line says the
+// order stays in «طلباتي» on this device (MyOrdersPage.jsx). The number has a copy button.
 function OrderConfirmation({ sent }) {
   const { t } = useLanguage()
   const branchLabel = useBranchLabel()
@@ -38,13 +40,16 @@ function OrderConfirmation({ sent }) {
         {sent.orderNumber ? texts.title : texts.readyTitle}
       </h2>
       {sent.orderNumber && (
-        <p>
-          <span className="block text-sm text-muted">{texts.number}</span>
-          {/* The number reads left to right, also in Arabic: "MH-1024". */}
-          <span dir="ltr" className="text-3xl font-bold text-main-ink">
-            {sent.orderNumber}
-          </span>
-        </p>
+        <div className="space-y-2">
+          <p>
+            <span className="block text-sm text-muted">{texts.number}</span>
+            {/* The number reads left to right, also in Arabic: "MH-1024". */}
+            <span dir="ltr" className="text-3xl font-bold text-main-ink">
+              {sent.orderNumber}
+            </span>
+          </p>
+          <CopyButton text={sent.orderNumber} />
+        </div>
       )}
       <p>{fillIn(sent.orderNumber ? texts.saved : texts.ready, { branch })}</p>
       <div className="flex flex-wrap justify-center gap-3">
@@ -71,7 +76,16 @@ function OrderConfirmation({ sent }) {
         </Link>
       </div>
       {sent.trackingHash && (
-        <p className="text-sm text-muted">{texts.trackHelp}</p>
+        <p className="text-sm text-muted">
+          {texts.myOrdersBefore}
+          <Link
+            to="#/orders"
+            className="font-bold text-main-ink underline underline-offset-4 hover:decoration-2"
+          >
+            {texts.myOrdersLink}
+          </Link>
+          {texts.myOrdersAfter}
+        </p>
       )}
     </section>
   )

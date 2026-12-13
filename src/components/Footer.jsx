@@ -109,6 +109,11 @@ function Footer({ onOpenCategories }) {
           </FooterColumn>
 
           <FooterColumn title={t.footer.service}>
+            <li>
+              <Link to="#/orders" className={FOOTER_LINK}>
+                {t.myOrders.title}
+              </Link>
+            </li>
             {INFO_PAGES.map((page) => (
               <li key={page}>
                 <Link to={`#/${page}`} className={FOOTER_LINK}>

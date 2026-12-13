@@ -165,7 +165,7 @@ How it works: `change-staff-email` first asks the database, with the owner's own
 
 ## Delivery drivers, payments and tracking (13 Dec 2026)
 
-Each branch can have a delivery driver (مندوب التوصيل). The driver signs in on `driver.html`, a small screen of its own for the phone (it can be added to the home screen like an app), and sees only the delivery orders of their branch that were given to them. A new delivery order goes by itself to the branch's driver who is on; with no driver, the manager sees "بلا مندوب" on the order. The driver presses **استلمت من الفرع**, then **تم التسليم** (the payment is always recorded: cash or card, and the amount) or **تعذّر التسليم** (with a reason; the order goes back to the manager, who returns it to preparing or cancels it). Once an order is finished the driver no longer sees the customer's name, phone, location or notes. The Orders screen has **مدفوعات اليوم**: each branch's cash and card of the day, and each driver's cash that has not reached the branch yet, with **تم التسليم للفرع** (owners can pick another day). Customers get a tracking link in the WhatsApp message and on the confirmation (`#/track/<number>?k=<key>`): it shows only the status, the number, the branch and the time.
+Each branch can have a delivery driver (مندوب التوصيل). The driver signs in on `driver.html`, a small screen of its own for the phone (it can be added to the home screen like an app), and sees only the delivery orders of their branch that were given to them. A new delivery order goes by itself to the branch's driver who is on; with no driver, the manager sees "بلا مندوب" on the order. The driver presses **استلمت من الفرع**, then **تم التسليم** (the payment is always recorded: cash or card, and the amount) or **تعذّر التسليم** (with a reason; the order goes back to the manager, who returns it to preparing or cancels it). Once an order is finished the driver no longer sees the customer's name, phone, location or notes. The Orders screen starts with the card **مدفوعات اليوم** (right under the title, above the order list): the day's cash and card, each driver's cash that has not reached the branch yet with **تم التسليم للفرع**, and under **التفاصيل** each branch and what was handed over (owners can pick another day). Customers get a tracking link in the WhatsApp message and on the confirmation (`#/track/<number>?k=<key>`): it shows only the status, the number, the branch and the time.
 
 Do these once, in this order, in PowerShell in the project folder:
 
@@ -193,7 +193,7 @@ Al Harazat does not deliver yet, so a driver made for it gets no orders until de
 
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 550 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, drivers, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 557 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, drivers, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite

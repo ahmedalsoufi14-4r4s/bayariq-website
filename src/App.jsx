@@ -17,6 +17,7 @@ import OfferPage from './pages/OfferPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ProductPage from './pages/ProductPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
+import MyOrdersPage from './pages/MyOrdersPage.jsx'
 import TrackPage from './pages/TrackPage.jsx'
 import { useRouter } from './router/RouterContext.js'
 
@@ -35,6 +36,7 @@ const PAGES = {
   privacy: InfoPage,
   contact: InfoPage,
   track: TrackPage,
+  myOrders: MyOrdersPage,
   notFound: NotFoundPage,
 }
 

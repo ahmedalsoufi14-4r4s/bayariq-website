@@ -253,6 +253,77 @@ test('a manager sees only their own branch, without a branch filter', async ({
   await expect(page.getByLabel(a.orders.branch)).toHaveCount(0)
 })
 
+test('a list that cannot load says so clearly, never “no orders”, and loads again on “Try again”', async ({
+  page,
+}) => {
+  await seedOrders(page, [makeOrder(mahamid, 1001)])
+  await openPanel(page)
+  await signIn(page, owner)
+  await expect(orderButton(page, 'MH-1001')).toBeVisible()
+  // The database stops answering: the next load fails.
+  await page.evaluate(() =>
+    localStorage.setItem('bayariq-mock-backend', 'orders-offline'),
+  )
+  await page.getByRole('button', { name: a.orders.all }).click()
+  const alert = page
+    .getByRole('alert')
+    .filter({ hasText: a.orders.loadError.title })
+  await expect(alert).toContainText(a.orders.loadError.title)
+  await expect(alert).toContainText(a.orders.loadError.offline)
+  await expect(page.getByText(a.orders.emptyOpenTitle)).toHaveCount(0)
+  await expect(page.getByText(a.orders.empty, { exact: true })).toHaveCount(0)
+  await page.evaluate(() => localStorage.removeItem('bayariq-mock-backend'))
+  await alert.getByRole('button', { name: a.errors.retry }).click()
+  await expect(orderButton(page, 'MH-1001')).toBeVisible()
+  await expect(alert).toHaveCount(0)
+})
+
+test('a login the database no longer takes as staff gets “no access” with Sign out, not an empty list', async ({
+  page,
+}) => {
+  await seedOrders(page, [makeOrder(mahamid, 1001)])
+  await openPanel(page)
+  await signIn(page, manager)
+  await expect(orderButton(page, 'MH-1001')).toBeVisible()
+  // An owner turns this manager off in another tab (the shared staff list of the mocks).
+  const people = MOCK_ACCOUNTS.map((account) => ({
+    userId: account.id,
+    email: account.email,
+    password: account.password,
+    name: account.staff.displayName,
+    role: account.staff.role,
+    branchId: account.staff.branchId,
+    active: true,
+    signedIn: true,
+    deletedAt: null,
+  }))
+  await page.evaluate(
+    ([id, defaults]) => {
+      const key = 'bayariq-mock-staff'
+      const list = JSON.parse(localStorage.getItem(key) ?? 'null') ?? defaults
+      localStorage.setItem(
+        key,
+        JSON.stringify(
+          list.map((row) =>
+            row.userId === id ? { ...row, active: false } : row,
+          ),
+        ),
+      )
+    },
+    [manager.id, people],
+  )
+  await page.getByRole('button', { name: a.orders.all }).click()
+  const alert = page
+    .getByRole('alert')
+    .filter({ hasText: a.orders.loadError.noAccessTitle })
+  await expect(alert).toContainText(a.orders.loadError.noAccessTitle)
+  await expect(alert).toContainText(a.orders.loadError.not_allowed)
+  await expect(orderButton(page, 'MH-1001')).toHaveCount(0)
+  await expect(page.getByText(a.orders.emptyOpenTitle)).toHaveCount(0)
+  await alert.getByRole('button', { name: a.orders.loadError.signOut }).click()
+  await expect(page.getByLabel(a.login.email)).toBeVisible()
+})
+
 test('an order sent on the shop appears live in the panel, with the badge and the tab title', async ({
   page,
   context,
@@ -261,7 +332,9 @@ test('an order sent on the shop appears live in the panel, with the badge and th
   await signIn(page, owner)
   await expect(page.getByText(a.orders.emptyOpenTitle)).toBeVisible()
   await expect(page.getByText(a.orders.emptyOpen)).toBeVisible()
-  await expect(page.getByRole('status')).toHaveText(a.orders.live)
+  await expect(
+    page.getByRole('status').filter({ hasText: a.orders.live }),
+  ).toHaveText(a.orders.live)
 
   // The customer, in another tab of the same browser.
   const shop = await context.newPage()

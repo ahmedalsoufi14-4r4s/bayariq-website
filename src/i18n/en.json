@@ -382,7 +382,9 @@
       "openWhatsApp": "Open WhatsApp",
       "continue": "Continue shopping",
       "track": "Track your order",
-      "trackHelp": "The tracking link is in the WhatsApp message too, so you can follow your order."
+      "myOrdersBefore": "The tracking link is in the WhatsApp message too, and you can come back to your order any time from ",
+      "myOrdersLink": "“My orders”",
+      "myOrdersAfter": " on this device."
     }
   },
   "payment": {
@@ -470,6 +472,7 @@
             "When you press “Send order via WhatsApp”, we save your order in the store’s order system: the products and quantities, your name, mobile number, district, preferred time, notes, how you pay, and your location link if you shared it. Then WhatsApp opens with a message listing the order and its number. Nothing is sent until you press send in WhatsApp, and it only goes to the number of the branch you chose.",
             "We keep the order only so the branch can prepare it and contact you about it. Only the staff of the branch you chose and the store management see it, and that branch’s delivery driver while delivering your order (only your name, mobile, district, location and notes, which they no longer see once it is delivered). We never use it for marketing or share it with anyone else.",
             "The WhatsApp message and the confirmation have a link to track your order, with a key of its own. The tracking page shows only the order’s status, number, branch and time, never your name, mobile, address or items; share the link only with people you choose.",
+            "Your browser also keeps the last 20 orders you sent in the last 30 days under “My orders”: only the order number, branch, time, total and tracking link, on your device alone; none of it reaches us.",
             "Order data is deleted automatically 12 months after the order. The order system is hosted by Supabase."
           ]
         },
@@ -658,6 +661,43 @@
     "title": "Something went wrong",
     "text": "Sorry about that. Please reload the page and try again.",
     "reload": "Reload the page"
+  },
+  "myOrders": {
+    "title": "My orders",
+    "menuHint": "Your recent order numbers and their status",
+    "intro": "Your orders from this device in the last 30 days (up to 20). Their status updates by itself.",
+    "empty": "No orders on this device yet. Once you send an order, its number, status and tracking link show here.",
+    "shop": "Start shopping",
+    "number": "Order number",
+    "branch": "Branch",
+    "placedAt": "Placed",
+    "mode": "Receiving",
+    "delivery": "Delivery",
+    "pickup": "Pickup at the branch",
+    "total": "Total",
+    "track": "Track the order",
+    "trackLabel": "Track the order {number}",
+    "statusLabel": "Order status:",
+    "status": {
+      "new": "Order received",
+      "preparing": "Being prepared",
+      "out_for_delivery": "On the way to you",
+      "ready_for_pickup": "Ready for pickup at the branch",
+      "delivered": "Delivered",
+      "picked_up": "Picked up",
+      "cancelled": "Order cancelled",
+      "delivery_failed": "Could not be delivered; the branch will contact you"
+    },
+    "checking": "Checking the status…",
+    "offline": "The status cannot be checked right now; we will try again by ourselves.",
+    "notFound": "This order can no longer be tracked.",
+    "privacy": "This list is kept on this device only: the order number, branch, time, total and tracking link, never your name, mobile or address. Clearing the site’s data in your browser settings removes it."
+  },
+  "copyNumber": {
+    "button": "Copy number",
+    "label": "Copy number {number}",
+    "copied": "Copied",
+    "failed": "The number was not copied; please copy it by hand."
   },
   "track": {
     "title": "Track your order",

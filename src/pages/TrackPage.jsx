@@ -15,6 +15,7 @@ import { useLanguage } from '../i18n/LanguageContext.js'
 import { TRACK_REFRESH_MS, trackOrder } from '../lib/backend/index.js'
 import { getCallUrl } from '../lib/branches.js'
 import {
+  formatOrderTime,
   getTrackingSteps,
   isTrackingFinal,
   isTrackingToken,
@@ -24,16 +25,6 @@ import { fillIn } from '../lib/text.js'
 import Link from '../router/Link.jsx'
 import { usePageTitle } from '../router/usePageTitle.js'
 import { useStore } from '../settings/SettingsContext.js'
-
-// "5 ديسمبر، 2:30 م", in the page's language with Western digits.
-function formatTime(isoText, locale) {
-  return new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-  }).format(new Date(isoText))
-}
 
 // The customer's tracking page, #/track/<number>?k=<token>, linked from the WhatsApp message and
 // the confirmation. It shows only the status, the number, the branch and the times: track_order
@@ -134,7 +125,7 @@ function TrackedOrder({ order }) {
     order.steps,
   )
   const canCall = branch && branch.phone && !isPlaceholder(branch.phone)
-  const time = (iso) => formatTime(iso, t.dateLocale)
+  const time = (iso) => formatOrderTime(iso, t.dateLocale)
 
   return (
     <section className="card space-y-5 rounded-2xl bg-surface p-5 shadow-sm ring-1 ring-line">

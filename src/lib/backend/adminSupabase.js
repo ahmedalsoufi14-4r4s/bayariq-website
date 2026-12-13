@@ -10,6 +10,11 @@ import {
   startOfNextDay,
 } from '../orderFilters.js'
 import { backendKey, backendUrl, offerImageUrl } from './config.js'
+import {
+  ORDER_COLUMNS,
+  ORDER_HISTORY_COLUMNS,
+  ORDER_ITEM_COLUMNS,
+} from './panelQueries.js'
 import { readRefusal } from './rest.js'
 
 let client = null
@@ -140,8 +145,15 @@ export async function getMyStaff(userId) {
 
 // ── Orders ─────────────────────────────────────────────────────────────────────────────────
 
-const ORDER_COLUMNS =
-  'id, number, branch_id, mode, status, cancel_reason, customer_name, customer_phone, district, preferred_time, notes, extra_items, payment, change_note, location_url, distance_km, subtotal, delivery_fee, total, language, driver_id, created_at, updated_at'
+// Why a list could not be read, as an Error with a code the screen has a sentence for:
+// 'not_allowed' (this login may not read it now), 'offline' or 'unknown'. detail keeps the
+// database's own code (42501, PGRST202…), shown small under the message for whoever helps.
+function loadError(error) {
+  const failure = new Error(error.message || 'load_failed')
+  failure.code = writeRefusal(error).code
+  failure.detail = error.code ?? null
+  return failure
+}
 
 // The newest orders that match the filters (see matchesFilters in src/lib/orderFilters.js).
 export async function listOrders({ branchId, status, from, to }) {
@@ -156,7 +168,7 @@ export async function listOrders({ branchId, status, from, to }) {
   if (from) query = query.gte('created_at', startOfDay(from).toISOString())
   if (to) query = query.lt('created_at', startOfNextDay(to).toISOString())
   const { data, error } = await query
-  if (error) throw error
+  if (error) throw loadError(error)
   return data.map(toOrder)
 }
 
@@ -185,14 +197,12 @@ export async function getOrderDetails(orderId) {
   const [items, history, names] = await Promise.all([
     db()
       .from('order_items')
-      .select(
-        'pos_code, name, unit, quantity, unit_price, line_total, pickup_only',
-      )
+      .select(ORDER_ITEM_COLUMNS)
       .eq('order_id', orderId)
       .order('id'),
     db()
       .from('order_status_history')
-      .select('from_status, to_status, reason, changed_by, changed_at')
+      .select(ORDER_HISTORY_COLUMNS)
       .eq('order_id', orderId)
       .order('changed_at'),
     staffNames(),
@@ -634,10 +644,15 @@ export async function changeStaffEmail(userId, email, role) {
 // ── Drivers and payments ───────────────────────────────────────────────────────────────────
 
 // The drivers of the branches this login sees: [{ userId, name, branchId, active }], or null when
-// the database does not answer (the panel then shows no driver warning).
+// the database does not answer (the panel then shows no driver warning). Throws an Error with
+// the code 'not_allowed' when the database no longer takes this login as an owner or a manager:
+// the orders' rules then give an empty list, which must not read as "no orders".
 export async function listBranchDrivers() {
   const { data, error } = await db().rpc('list_branch_drivers')
-  return error ? null : data
+  if (!error) return data
+  const failure = loadError(error)
+  if (failure.code === 'not_allowed') throw failure
+  return null
 }
 
 // The payments of a day (payments_summary; null = today, Saudi date; managers today only):

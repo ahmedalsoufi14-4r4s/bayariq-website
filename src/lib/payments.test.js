@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { summarizePayments, totalOfDay } from './payments.js'
+import { cashWaiting, summarizePayments, totalOfDay } from './payments.js'
 
 // 13 Dec 2026, 10:00 in Riyadh (UTC+3), and 00:30 on the 14th there (still the 13th in UTC).
 const TODAY = '2026-12-13T07:00:00Z'
@@ -93,8 +93,27 @@ describe('summarizePayments', () => {
     expect(summary.branches[1].handovers).toEqual([])
   })
 
-  it('totals every branch for the folded line', () => {
-    expect(totalOfDay(summary)).toEqual({ cash: 169.25, card: 33.5, count: 4 })
-    expect(totalOfDay(null)).toEqual({ cash: 0, card: 0, count: 0 })
+  it('totals every branch for the card at the top', () => {
+    expect(totalOfDay(summary)).toEqual({
+      cash: 169.25,
+      card: 33.5,
+      count: 4,
+      cashCount: 3,
+      cardCount: 1,
+    })
+    expect(totalOfDay(null)).toEqual({
+      cash: 0,
+      card: 0,
+      count: 0,
+      cashCount: 0,
+      cardCount: 0,
+    })
+  })
+
+  it('lists the drivers whose cash has not reached the branch yet', () => {
+    expect(cashWaiting(summary)).toEqual([
+      { branchId: 'al-mahamid', driver: mahamid.drivers[0] },
+    ])
+    expect(cashWaiting(null)).toEqual([])
   })
 })

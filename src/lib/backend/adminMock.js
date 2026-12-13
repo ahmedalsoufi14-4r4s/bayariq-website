@@ -177,7 +177,25 @@ export async function getMyStaff(userId) {
   return { role: row.role, branchId: row.branchId, displayName: row.name }
 }
 
+// A load that failed, as the real backend throws it (adminSupabase.js, loadError).
+function loadError(code) {
+  const failure = new Error(code)
+  failure.code = code
+  failure.detail = null
+  return failure
+}
+
+// The browser tests make the list fail with localStorage 'bayariq-mock-backend' = 'orders-offline'.
+function ordersOffline() {
+  try {
+    return localStorage.getItem('bayariq-mock-backend') === 'orders-offline'
+  } catch {
+    return false
+  }
+}
+
 export async function listOrders(filters) {
+  if (ordersOffline()) throw loadError('offline')
   return sortNewestFirst(
     visibleOrders().filter((order) => matchesFilters(order, filters)),
   )
@@ -758,9 +776,10 @@ function giveWaitingOrders(branchId) {
   if (changed) saveMockOrders(orders)
 }
 
+// Like list_branch_drivers: refused for a login that is no longer an owner or a manager who is on.
 export async function listBranchDrivers() {
   const branches = visibleBranchIds()
-  if (!currentAccount()) return null
+  if (!currentAccount()) throw loadError('not_allowed')
   return readStaff()
     .filter(
       (row) =>

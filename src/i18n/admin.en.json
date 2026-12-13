@@ -90,6 +90,15 @@
   },
   "orders": {
     "title": "Orders",
+    "loadError": {
+      "title": "The orders could not be loaded",
+      "noAccessTitle": "This account cannot see the orders now",
+      "offline": "There is no connection to the database now, so an empty list does not mean there are no orders. Check the internet, then press “Try again”.",
+      "not_allowed": "The database does not take this account as an owner or a branch manager now (it may have been turned off or its role changed), so it gets no orders. Sign out, then sign in with the owner’s or the branch manager’s account.",
+      "unknown": "Something went wrong while loading the orders, so an empty list does not mean there are no orders. Press “Try again”; if it happens again, tell the store owner the error code.",
+      "code": "Error code: {code}",
+      "signOut": "Sign out"
+    },
     "newOrders": "New orders: {count}",
     "live": "Live updates",
     "reconnecting": "Connection lost, reconnecting…",
@@ -639,6 +648,9 @@
     "drivers": "Drivers’ cash",
     "cashOfDay": "Cash of the day with {name}: {amount}",
     "waiting": "Not handed to the branch yet: {amount}",
+    "waitingWith": "Cash with {name} not handed to the branch yet: {amount}",
+    "nothingWaiting": "All the drivers’ cash is handed to the branch.",
+    "details": "Details: each branch and what was handed over",
     "allHandedOver": "All of {name}’s cash is handed to the branch.",
     "handOver": "Handed to the branch",
     "handOverLabel": "Handed to the branch: {name}",

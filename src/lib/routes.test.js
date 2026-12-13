@@ -40,6 +40,7 @@ describe('matchRoute', () => {
     })
     expect(matchRoute('/cart').name).toBe('cart')
     expect(matchRoute('/privacy').name).toBe('privacy')
+    expect(matchRoute('/orders').name).toBe('myOrders')
   })
 
   it('finds an offer by its id, and the address offerHash builds', () => {

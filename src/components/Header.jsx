@@ -5,7 +5,7 @@ import { useLanguage } from '../i18n/LanguageContext.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import Link from '../router/Link.jsx'
-import { CartIcon, GridIcon, HeartIcon } from './Icons.jsx'
+import { CartIcon, GridIcon, HeartIcon, ReceiptIcon } from './Icons.jsx'
 import LogoMark from './LogoMark.jsx'
 import SearchBox from './SearchBox.jsx'
 import { BUTTON_ON_MAIN, ICON_BUTTON } from './styles.js'
@@ -76,6 +76,19 @@ function Header({ onOpenCategories }) {
           </button>
 
           <ThemeToggle />
+
+          {/* "طلباتي", the orders sent from this device. On phones it is in the categories
+              panel (the menu), so the store's name keeps its room at 360px. */}
+          <div className="hidden md:block">
+            <Link
+              to="#/orders"
+              aria-label={t.myOrders.title}
+              title={t.myOrders.title}
+              className={`${ICON_BUTTON} hover:bg-main-hover`}
+            >
+              <ReceiptIcon className="size-6 transition duration-150 ease-out motion-safe:group-hover:-rotate-6" />
+            </Link>
+          </div>
 
           {/* The favorites, with how many there are on a white badge (red stays for the cart).
               The heart grows a little under the pointer. */}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { placeOrder } from '../lib/backend/index.js'
+import { rememberMyOrder } from '../lib/myOrders.js'
 import { useBranchChoice } from '../branch/BranchChoiceContext.js'
 import { useBranchLabel } from '../branch/useBranchLabel.js'
 import { useCart } from '../cart/CartContext.js'
@@ -279,6 +280,17 @@ function OrderForm({ onSent }) {
       orderNumber && result.trackingToken
         ? trackHash(orderNumber, result.trackingToken)
         : null
+    // "طلباتي" keeps it on this device: number, token, branch, total and time, nothing personal.
+    if (trackingHash) {
+      rememberMyOrder({
+        number: orderNumber,
+        token: result.trackingToken,
+        branchId: branch.id,
+        mode: method,
+        total: Number(result.total),
+        placedAt: new Date().toISOString(),
+      })
+    }
     const trackingUrl = trackingHash
       ? `${window.location.origin}${window.location.pathname}${trackingHash}`
       : null

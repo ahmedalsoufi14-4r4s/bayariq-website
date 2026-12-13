@@ -19,6 +19,8 @@ export const ROUTES = [
   { name: 'contact', pattern: '/contact' },
   // An order's status, for the customer: #/track/MH-1024?k=<the order's token>.
   { name: 'track', pattern: '/track/:number' },
+  // "طلباتي": the orders sent from this device (src/lib/myOrders.js).
+  { name: 'myOrders', pattern: '/orders' },
 ]
 
 // The names of the info pages, in the order the footer lists them.

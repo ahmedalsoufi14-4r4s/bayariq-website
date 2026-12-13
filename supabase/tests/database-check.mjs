@@ -8,6 +8,12 @@ import { PGlite } from '@electric-sql/pglite'
 import { readFileSync, readdirSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { join } from 'node:path'
+import { OPEN_STATUSES } from '../../src/lib/orderFilters.js'
+import {
+  ORDER_COLUMNS,
+  ORDER_HISTORY_COLUMNS,
+  ORDER_ITEM_COLUMNS,
+} from '../../src/lib/backend/panelQueries.js'
 
 const project = fileURLToPath(new URL('../..', import.meta.url))
 const db = new PGlite()
@@ -2982,6 +2988,93 @@ check(
   'two tracking tokens are never the same',
   mh1.trackingToken !== (await orderByNumber(k1.number)).tracking_token,
 )
+
+// The panel's own queries (src/lib/backend/adminSupabase.js, columns from panelQueries.js), as
+// PostgREST runs them for each role: the open orders list, the "new" badge, an order's items and
+// steps, the drivers, the day's payments and the staff names. Owners and managers get their
+// orders with the customer's details; a driver gets nothing from any of them.
+const openList = `select ${ORDER_COLUMNS} from public.orders
+  where status in (${OPEN_STATUSES.map((status) => `'${status}'`).join(', ')})
+  order by created_at desc limit 200`
+const panelView = async (sub) => {
+  const run = (sql) => as('authenticated', sub, sql)
+  const list = await run(openList)
+  const k1Id = (await orderByNumber(k1.number)).id
+  return {
+    list,
+    newCount: await run(
+      `select count(*)::int as n from public.orders where status = 'new'`,
+    ),
+    items: await run(
+      `select ${ORDER_ITEM_COLUMNS} from public.order_items where order_id = '${k1Id}' order by id`,
+    ),
+    history: await run(
+      `select ${ORDER_HISTORY_COLUMNS} from public.order_status_history where order_id = '${k1Id}' order by changed_at`,
+    ),
+    drivers: await run('select public.list_branch_drivers() as r'),
+    payments: await run('select public.payments_summary(null) as r'),
+    names: await run('select public.staff_names() as r'),
+  }
+}
+const withDetails = (rows, number) =>
+  rows?.find(
+    (row) =>
+      row.number === number &&
+      row.customer_name &&
+      /^9665\d{8}$/.test(row.customer_phone ?? ''),
+  )
+const ownerPanel = await panelView(OWNER)
+check(
+  'the panel’s order list works for an owner: every branch, with the customer’s details and the driver',
+  !ownerPanel.list.error &&
+    withDetails(ownerPanel.list.rows, mh1.number)?.driver_id === DRIVER_MH &&
+    withDetails(ownerPanel.list.rows, k1.number)?.driver_id === DRIVER_K14,
+  ownerPanel.list,
+)
+const managerPanel = await panelView(MANAGER_K14)
+check(
+  'the panel’s order list works for a manager: their branch only, with the customer’s details',
+  !managerPanel.list.error &&
+    !!withDetails(managerPanel.list.rows, k1.number) &&
+    managerPanel.list.rows.every((row) => row.branch_id === 'kilo-14'),
+  managerPanel.list,
+)
+for (const [who, view] of [
+  ['an owner', ownerPanel],
+  ['a manager', managerPanel],
+]) {
+  check(
+    `the panel’s badge, items, steps, drivers, payments and names work for ${who}`,
+    view.newCount.rows?.[0]?.n > 0 &&
+      view.items.rows?.length > 0 &&
+      view.history.rows?.length > 0 &&
+      view.drivers.rows?.[0]?.r?.some((d) => d.userId === DRIVER_K14) &&
+      Array.isArray(view.payments.rows?.[0]?.r?.branches) &&
+      typeof view.names.rows?.[0]?.r === 'object',
+    view,
+  )
+}
+const driverPanel = await panelView(DRIVER_MH)
+check(
+  'a driver gets nothing from the panel’s queries: no orders, items or steps, and its functions refuse',
+  driverPanel.list.rows?.length === 0 &&
+    driverPanel.newCount.rows?.[0]?.n === 0 &&
+    driverPanel.items.rows?.length === 0 &&
+    driverPanel.history.rows?.length === 0 &&
+    driverPanel.drivers.error === 'not_allowed' &&
+    driverPanel.payments.error === 'not_allowed' &&
+    driverPanel.names.error === 'not_allowed',
+  driverPanel,
+)
+const strangerPanel = await panelView(STRANGER)
+check(
+  'a login that is not staff gets no orders, and list_branch_drivers says so (the panel shows “no access”, not “no orders”)',
+  strangerPanel.list.rows?.length === 0 &&
+    strangerPanel.drivers.error === 'not_allowed',
+  strangerPanel,
+)
+r = await as('anon', null, openList)
+check('visitors cannot read the order list at all', !!r.error, r)
 
 // A driver reads nothing through the tables, and the panel's functions refuse them.
 for (const table of [

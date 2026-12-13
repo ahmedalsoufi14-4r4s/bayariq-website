@@ -85,15 +85,28 @@ export function summarizePayments({
   }
 }
 
-// The day's cash and card of every branch in a summary, added up: { cash, card, count }.
+// The day's cash and card of every branch in a summary, added up:
+// { cash, card, count, cashCount, cardCount } (amounts, and how many orders).
 export function totalOfDay(summary) {
-  const total = { cash: 0, card: 0, count: 0 }
+  const total = { cash: 0, card: 0, count: 0, cashCount: 0, cardCount: 0 }
   for (const branch of summary?.branches ?? []) {
     total.cash =
       Math.round((total.cash + Number(branch.cash.amount)) * 100) / 100
     total.card =
       Math.round((total.card + Number(branch.card.amount)) * 100) / 100
-    total.count += Number(branch.cash.count) + Number(branch.card.count)
+    total.cashCount += Number(branch.cash.count)
+    total.cardCount += Number(branch.card.count)
   }
+  total.count = total.cashCount + total.cardCount
   return total
+}
+
+// The drivers' cash that has not reached the branch yet, whatever the day, for "تم التسليم للفرع":
+// [{ branchId, driver }] where driver is the summary's { driverId, name, waiting, waitingCount }.
+export function cashWaiting(summary) {
+  return (summary?.branches ?? []).flatMap((branch) =>
+    branch.drivers
+      .filter((driver) => Number(driver.waiting) > 0)
+      .map((driver) => ({ branchId: branch.branchId, driver })),
+  )
 }

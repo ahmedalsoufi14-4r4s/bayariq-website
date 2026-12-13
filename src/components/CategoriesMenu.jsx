@@ -4,13 +4,15 @@ import { useLanguage } from '../i18n/LanguageContext.js'
 import { categoryHash } from '../lib/routes.js'
 import { useProducts } from '../products/ProductsContext.js'
 import Link from '../router/Link.jsx'
-import { ChevronIcon, CloseIcon, CategoryIcon } from './Icons.jsx'
+import { ChevronIcon, CloseIcon, CategoryIcon, ReceiptIcon } from './Icons.jsx'
 import { ICON_BUTTON } from './styles.js'
 
 // Every category with its icon and its number of products, in a panel that slides in from the
 // start side (right in Arabic). The "الأقسام" button in the header and the "Categories" button of
 // the phone's bottom bar open it. Like the other dialogs it is a <dialog> opened with
 // showModal(): it sits above everything and closes with Escape, its button or the backdrop.
+// Above the categories, "طلباتي" (the orders sent from this device): on phones this panel is the
+// menu, and the header's own "طلباتي" button shows only from md up.
 function CategoriesMenu({ isOpen, onClose }) {
   const { t, localize } = useLanguage()
   const { categoryCounts } = useProducts()
@@ -58,6 +60,26 @@ function CategoriesMenu({ isOpen, onClose }) {
         </button>
       </div>
 
+      {hasOpened && (
+        <div className="border-b border-line p-3">
+          <Link
+            to="#/orders"
+            onClick={close}
+            className="group flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 transition duration-150 ease-out hover:bg-main-soft motion-safe:active:scale-98"
+          >
+            <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-main-soft text-main-ink">
+              <ReceiptIcon className="size-6 motion-safe:group-hover:animate-wiggle" />
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="block font-bold">{t.myOrders.title}</span>
+              <span className="block text-sm text-muted">
+                {t.myOrders.menuHint}
+              </span>
+            </span>
+            <ChevronIcon className="size-5 shrink-0 text-muted transition duration-150 ease-out motion-safe:group-hover:ltr:translate-x-1 motion-safe:group-hover:rtl:-translate-x-1" />
+          </Link>
+        </div>
+      )}
       {hasOpened && (
         <ul className="p-3">
           {categories.map((category) => (

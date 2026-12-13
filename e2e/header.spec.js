@@ -131,8 +131,12 @@ test('the categories button opens every category with its icon and count, and a 
     .click()
   const menu = page.getByRole('dialog', { name: t.categories.title })
   await expect(menu).toBeVisible()
-  const links = menu.getByRole('link')
+  // The categories' list ("طلباتي" sits above it, as its own link).
+  const links = menu.getByRole('list').getByRole('link')
   await expect(links).toHaveCount(categories.length)
+  await expect(
+    menu.getByRole('link', { name: new RegExp(t.myOrders.title) }),
+  ).toBeVisible()
   for (const [index, category] of categories.entries()) {
     await expect(links.nth(index)).toContainText(category.name_ar)
     await expect(links.nth(index).locator('svg').first()).toBeVisible()
