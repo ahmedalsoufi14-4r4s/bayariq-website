@@ -61,6 +61,8 @@ function toOrder(row) {
     deliveryFee: row.delivery_fee === null ? null : Number(row.delivery_fee),
     total: Number(row.total),
     language: row.language,
+    // The driver the delivery went to (null: none, or a pickup).
+    driverId: row.driver_id ?? null,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   }
@@ -139,7 +141,7 @@ export async function getMyStaff(userId) {
 // ── Orders ─────────────────────────────────────────────────────────────────────────────────
 
 const ORDER_COLUMNS =
-  'id, number, branch_id, mode, status, cancel_reason, customer_name, customer_phone, district, preferred_time, notes, extra_items, payment, change_note, location_url, distance_km, subtotal, delivery_fee, total, language, created_at, updated_at'
+  'id, number, branch_id, mode, status, cancel_reason, customer_name, customer_phone, district, preferred_time, notes, extra_items, payment, change_note, location_url, distance_km, subtotal, delivery_fee, total, language, driver_id, created_at, updated_at'
 
 // The newest orders that match the filters (see matchesFilters in src/lib/orderFilters.js).
 export async function listOrders({ branchId, status, from, to }) {
@@ -589,12 +591,22 @@ async function callStaffFunction(name, body) {
   }
 }
 
-// Invites a branch manager or an owner: { email, name, role, branchId } → { ok, resent } or
-// { ok: false, code }. The invite email's link comes back to this page.
+// Where a member's email links lead: the panel, or the drivers' screen (driver.html, next to
+// admin.html) for a driver.
+function pageFor(role) {
+  const panel = `${location.origin}${location.pathname}`
+  return role === 'driver'
+    ? panel.replace(/admin\.html$/, 'driver.html')
+    : panel
+}
+
+// Invites a branch manager, a driver or an owner: { email, name, role, branchId } → { ok, resent }
+// or { ok: false, code }. The invite email's link comes back to this page (a driver's to
+// driver.html).
 export async function inviteStaff(invite) {
   return callStaffFunction('invite-staff', {
     ...invite,
-    redirectTo: `${location.origin}${location.pathname}`,
+    redirectTo: pageFor(invite.role),
   })
 }
 
@@ -609,11 +621,41 @@ export async function deleteStaff(userId) {
 }
 
 // Moves a member's login to a new email at once; they get a link there to sign in and choose a
-// password, which comes back to this page. { ok, linkSent } or { ok: false, code }.
-export async function changeStaffEmail(userId, email) {
+// password, which comes back to this page (a driver's to driver.html). role is the member's.
+// { ok, linkSent } or { ok: false, code }.
+export async function changeStaffEmail(userId, email, role) {
   return callStaffFunction('change-staff-email', {
     userId,
     email,
-    redirectTo: `${location.origin}${location.pathname}`,
+    redirectTo: pageFor(role),
   })
+}
+
+// ── Drivers and payments ───────────────────────────────────────────────────────────────────
+
+// The drivers of the branches this login sees: [{ userId, name, branchId, active }], or null when
+// the database does not answer (the panel then shows no driver warning).
+export async function listBranchDrivers() {
+  const { data, error } = await db().rpc('list_branch_drivers')
+  return error ? null : data
+}
+
+// The payments of a day (payments_summary; null = today, Saudi date; managers today only):
+// { ok: true, summary } or { ok: false, code }. Numbers come back as numbers.
+export async function getPaymentsSummary(date = null) {
+  const { data, error } = await db().rpc('payments_summary', {
+    p_date: date || null,
+  })
+  return error ? writeRefusal(error) : { ok: true, summary: data }
+}
+
+// "تم التسليم للفرع": a driver's cash that waits, handed over to the branch now.
+// { ok: true, count, amount } or { ok: false, code }.
+export async function handOverCash(branchId, driverId) {
+  const { data, error } = await db().rpc('hand_over_cash', {
+    p_branch_id: branchId,
+    p_driver_id: driverId,
+  })
+  if (error) return writeRefusal(error)
+  return { ok: true, count: data.count, amount: Number(data.amount) }
 }

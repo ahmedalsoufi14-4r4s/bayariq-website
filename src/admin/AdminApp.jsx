@@ -16,6 +16,9 @@ import {
   listReviewedCodes,
   loadReviewIds,
   onAuthChange,
+  sendPasswordReset,
+  setNewPassword,
+  signIn,
   signOut,
 } from '../lib/backend/admin.js'
 import { fillIn } from '../lib/text.js'
@@ -63,6 +66,23 @@ function StaffGate({ user, children }) {
       <>
         <AdminHeader staff={null} onSignOut={signOut} />
         <Notice>{t.admin.noAccess}</Notice>
+      </>
+    )
+  }
+  // A driver's login works only on the drivers' screen (the database shows them nothing here).
+  if (staff.role === 'driver') {
+    return (
+      <>
+        <AdminHeader staff={null} onSignOut={signOut} />
+        <Notice>
+          {t.admin.noAccessDriver}{' '}
+          <a
+            href="driver.html"
+            className="font-bold text-main-ink underline underline-offset-4"
+          >
+            {t.admin.openDriverScreen}
+          </a>
+        </Notice>
       </>
     )
   }
@@ -229,11 +249,14 @@ function AdminApp() {
 
   if (!isBackendConfigured()) return <Notice>{t.admin.notConfigured}</Notice>
   if (user === undefined) return <Notice>{t.admin.loading}</Notice>
-  if (!user) return <LoginScreen />
+  if (!user) {
+    return <LoginScreen signIn={signIn} sendPasswordReset={sendPasswordReset} />
+  }
   if (isRecovery || isInvite) {
     return (
       <NewPasswordScreen
         isInvite={isInvite}
+        setNewPassword={setNewPassword}
         onDone={() => {
           setIsRecovery(false)
           setIsInvite(false)

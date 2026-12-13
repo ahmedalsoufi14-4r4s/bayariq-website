@@ -9,7 +9,7 @@ import {
 import { useLanguage } from '../i18n/LanguageContext.js'
 
 // Each status has an icon and a word, so its color never carries the meaning alone. Red (the
-// accent) only for "new": the orders waiting for someone to start them.
+// accent) only for "new" and "delivery_failed": the orders waiting for someone at the branch.
 const LOOKS = {
   new: { Icon: AlertIcon, className: 'bg-accent text-on-accent' },
   preparing: { Icon: ClockIcon, className: 'bg-main-soft text-main-ink' },
@@ -33,6 +33,7 @@ const LOOKS = {
     Icon: CloseIcon,
     className: 'bg-canvas text-muted ring-1 ring-line',
   },
+  delivery_failed: { Icon: AlertIcon, className: 'bg-accent text-on-accent' },
 }
 
 function StatusBadge({ status }) {

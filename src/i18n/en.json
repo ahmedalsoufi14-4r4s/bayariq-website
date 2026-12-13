@@ -336,7 +336,8 @@
       "cashChange": "cash, needs change for {note} SAR",
       "vatIncluded": "(15% VAT included)",
       "orderNumber": "Order number:",
-      "phone": "Mobile:"
+      "phone": "Mobile:",
+      "track": "Track your order:"
     },
     "belowMinimumHint": "Your order is below the delivery minimum. Add products, or choose pickup at the branch.",
     "noBranch": "No branch chosen yet",
@@ -379,7 +380,9 @@
       "readyTitle": "Your order is ready in WhatsApp",
       "ready": "Press Send in WhatsApp so your order reaches {branch}.",
       "openWhatsApp": "Open WhatsApp",
-      "continue": "Continue shopping"
+      "continue": "Continue shopping",
+      "track": "Track your order",
+      "trackHelp": "The tracking link is in the WhatsApp message too, so you can follow your order."
     }
   },
   "payment": {
@@ -465,7 +468,8 @@
           "draft": true,
           "text": [
             "When you press “Send order via WhatsApp”, we save your order in the store’s order system: the products and quantities, your name, mobile number, district, preferred time, notes, how you pay, and your location link if you shared it. Then WhatsApp opens with a message listing the order and its number. Nothing is sent until you press send in WhatsApp, and it only goes to the number of the branch you chose.",
-            "We keep the order only so the branch can prepare it and contact you about it. Only the staff of the branch you chose and the store management see it; we never use it for marketing or share it with anyone else.",
+            "We keep the order only so the branch can prepare it and contact you about it. Only the staff of the branch you chose and the store management see it, and that branch’s delivery driver while delivering your order (only your name, mobile, district, location and notes, which they no longer see once it is delivered). We never use it for marketing or share it with anyone else.",
+            "The WhatsApp message and the confirmation have a link to track your order, with a key of its own. The tracking page shows only the order’s status, number, branch and time, never your name, mobile, address or items; share the link only with people you choose.",
             "Order data is deleted automatically 12 months after the order. The order system is hosted by Supabase."
           ]
         },
@@ -654,5 +658,34 @@
     "title": "Something went wrong",
     "text": "Sorry about that. Please reload the page and try again.",
     "reload": "Reload the page"
+  },
+  "track": {
+    "title": "Track your order",
+    "number": "Order number",
+    "branch": "Branch",
+    "placedAt": "Placed at",
+    "steps": {
+      "new": "We received your order",
+      "preparing": "Being prepared",
+      "out_for_delivery": "On its way to you",
+      "ready_for_pickup": "Ready for pickup",
+      "delivered": "Delivered",
+      "picked_up": "Picked up"
+    },
+    "state": {
+      "done": "done",
+      "current": "now",
+      "todo": "not yet"
+    },
+    "cancelled": "This order was cancelled. Contact the branch with any question.",
+    "deliveryFailed": "Your order could not be delivered this time. The branch will contact you soon.",
+    "live": "This page updates by itself.",
+    "updatedAt": "Updated {time}",
+    "callBranch": "Call the branch",
+    "loading": "Loading the order’s status…",
+    "notFound": "We could not find this order. Open the whole link from the WhatsApp message.",
+    "offline": "No connection right now. We will try again by ourselves.",
+    "backToShop": "Back to the shop",
+    "privacy": "This page shows only the order’s status: never your name, number, address or items."
   }
 }

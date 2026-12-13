@@ -17,6 +17,7 @@ import OfferPage from './pages/OfferPage.jsx'
 import NotFoundPage from './pages/NotFoundPage.jsx'
 import ProductPage from './pages/ProductPage.jsx'
 import SearchPage from './pages/SearchPage.jsx'
+import TrackPage from './pages/TrackPage.jsx'
 import { useRouter } from './router/RouterContext.js'
 
 // The page component of each route name in src/lib/routes.js.
@@ -33,6 +34,7 @@ const PAGES = {
   returns: InfoPage,
   privacy: InfoPage,
   contact: InfoPage,
+  track: TrackPage,
   notFound: NotFoundPage,
 }
 

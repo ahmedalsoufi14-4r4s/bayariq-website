@@ -17,6 +17,8 @@ export const ROUTES = [
   { name: 'returns', pattern: '/returns' },
   { name: 'privacy', pattern: '/privacy' },
   { name: 'contact', pattern: '/contact' },
+  // An order's status, for the customer: #/track/MH-1024?k=<the order's token>.
+  { name: 'track', pattern: '/track/:number' },
 ]
 
 // The names of the info pages, in the order the footer lists them.
@@ -76,6 +78,12 @@ export function categoryHash(categoryId, query) {
 // An offer's page: its products at their usual prices. The id is the offer's own.
 export function offerHash(offer) {
   return buildHash(`/offer/${encodeURIComponent(offer.id)}`)
+}
+
+// The tracking page of an order. k is the order's own random token (track_order asks for it),
+// so knowing an order number is not enough to follow someone else's order.
+export function trackHash(number, token) {
+  return buildHash(`/track/${encodeURIComponent(number)}`, { k: token })
 }
 
 export function searchHash(text) {

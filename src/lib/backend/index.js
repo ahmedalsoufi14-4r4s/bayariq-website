@@ -14,6 +14,13 @@ export function placeOrder(order) {
   return backend.placeOrder(order)
 }
 
+// An order's status for the tracking page: { status: 'found', order } | 'notFound' | 'offline'.
+export function trackOrder(number, token) {
+  return backend.trackOrder(number, token)
+}
+
+export const TRACK_REFRESH_MS = backend.TRACK_REFRESH_MS
+
 export function getPublicSettings() {
   return backend.getPublicSettings()
 }

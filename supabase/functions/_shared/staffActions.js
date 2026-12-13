@@ -36,13 +36,16 @@ function isUserId(value) {
   return typeof value === 'string' && UUID.test(value)
 }
 
-// Where an email's link leads: the panel's own address. Supabase also checks it against the
-// project's list of redirect URLs (docs/admin-setup.md, step 6).
+// Where an email's link leads: the panel's own address, or the drivers' screen (driver.html) for
+// a driver. Supabase also checks it against the project's list of redirect URLs
+// (docs/admin-setup.md, step 6).
 function isPanelAddress(value) {
   return (
     typeof value === 'string' &&
     value.length <= 500 &&
-    /^(https:\/\/|http:\/\/localhost[:/])[^\s]+\/admin\.html$/.test(value)
+    /^(https:\/\/|http:\/\/localhost[:/])[^\s]+\/(admin|driver)\.html$/.test(
+      value,
+    )
   )
 }
 
@@ -57,7 +60,7 @@ async function isOwner(callerDb) {
 }
 
 // invite-staff: { email, name, role, branchId, redirectTo } → a new login for a branch manager
-// (role 'manager', with a branch) or an owner (role 'owner'), with an invite email (in Arabic, the
+// or a delivery driver (role 'manager' or 'driver', with a branch) or an owner (role 'owner'), with an invite email (in Arabic, the
 // template of docs/admin-setup.md) whose link leads to the panel to choose a password. Asking
 // again for someone who has not chosen their password yet sends the email again
 // ({ ok: true, resent: true }).

@@ -85,7 +85,8 @@
     "not_signed_in": "They have not chosen a password yet, so their email cannot change. Turn the account off, delete it, then invite them with the right email.",
     "still_active": "Turn the account off first, then delete it. “Delete” shows only on accounts that are off.",
     "change_failed": "The account could not move to the new email, and nothing changed. Try again in a moment; if it keeps happening, tell whoever looks after the site.",
-    "emails_differ": "The two emails are not the same. Type the same new email in both boxes."
+    "emails_differ": "The two emails are not the same. Type the same new email in both boxes.",
+    "nothing_to_hand_over": "This driver has no cash waiting to be handed over."
   },
   "orders": {
     "title": "Orders",
@@ -118,7 +119,8 @@
     "moreFilters": "Filter by branch or date",
     "emptyOpenTitle": "No open orders right now",
     "emptyOpen": "When a new order arrives it appears here at once and a sound plays. Keep this page open.",
-    "emptyHint": "Press “Clear filter” to see all open orders."
+    "emptyHint": "Press “Clear filter” to see all open orders.",
+    "noDriver": "No driver"
   },
   "status": {
     "new": "New",
@@ -127,7 +129,8 @@
     "ready_for_pickup": "Ready for pickup",
     "delivered": "Delivered",
     "picked_up": "Picked up",
-    "cancelled": "Cancelled"
+    "cancelled": "Cancelled",
+    "delivery_failed": "Could not deliver"
   },
   "actions": {
     "preparing": "Start preparing",
@@ -135,7 +138,8 @@
     "ready_for_pickup": "Ready for pickup",
     "delivered": "Delivered",
     "picked_up": "Picked up",
-    "cancelled": "Cancel the order"
+    "cancelled": "Cancel the order",
+    "backToPreparing": "Back to preparing"
   },
   "mode": {
     "delivery": "Delivery",
@@ -178,7 +182,16 @@
     "saving": "Saving…",
     "loadingDetails": "Loading the details…",
     "finished": "This order is finished: there are no more steps.",
-    "updated": "Order updated: {status}."
+    "updated": "Order updated: {status}.",
+    "driver": "Driver",
+    "noDriver": "This branch has no driver who is on right now, so nobody sees this order on the driver screen. Arrange its delivery yourself, or ask an owner to add a driver or turn one on.",
+    "driverOff": "The driver of this order ({name}) is turned off right now. Arrange its delivery yourself, or ask an owner to turn them on.",
+    "failed": "The driver brought this order back: {reason}. Contact the customer, then return it to preparing so the driver takes it again, or cancel it.",
+    "failReasons": {
+      "no_answer": "The customer does not answer",
+      "wrong_address": "The address is wrong",
+      "customer_cancelled": "The customer cancelled"
+    }
   },
   "nav": {
     "label": "Panel sections",
@@ -575,7 +588,8 @@
       "deleted": "{name}’s account is deleted for good; their name stays in the history.",
       "deletedNotClosed": "{name} is out of the team and sees nothing, but their sign-in itself could not be closed (it is already off). Tell whoever looks after the site.",
       "emailChanged": "{name}’s account moved to {email}, and a link went there to sign in and choose a password.",
-      "emailChangedNoLink": "{name}’s account moved to {email}, but the link could not be sent. Ask them to use “Forgot password” with the new email."
+      "emailChangedNoLink": "{name}’s account moved to {email}, but the link could not be sent. Ask them to use “Forgot password” with the new email.",
+      "invitedDriver": "The invite was sent to {email}. {name} opens the link in the email on their phone and chooses a password; the driver screen opens, and they add it to the home screen."
     },
     "undo": "Undo",
     "emptyTitle": "No branch managers yet",
@@ -603,6 +617,41 @@
     "newEmailAgain": "The new email again",
     "saveEmail": "Move the account",
     "confirmEmail": "{name}’s account will move to the new email, and the old email will no longer work.",
-    "confirmEmailYes": "Yes, move the account"
+    "confirmEmailYes": "Yes, move the account",
+    "roleDriver": "Delivery driver",
+    "roleDriverHint": "Sees only their branch’s delivery orders, on the driver screen on their phone.",
+    "driverNameExample": "For example: Al Mahamid driver",
+    "branchHintDriver": "They get the delivery orders of this branch only.",
+    "driverOf": "Delivery driver, {branch} branch",
+    "drivers": "Delivery drivers ({count})"
+  },
+  "noAccessDriver": "This is a delivery driver’s account, which uses the driver screen, not the control panel. Open the driver screen.",
+  "openDriverScreen": "Open the driver screen",
+  "payments": {
+    "title": "Today’s payments",
+    "titleOfDay": "Payments of {date}",
+    "summary": "Cash {cash} · Card {card}",
+    "date": "Day",
+    "branch": "{branch} branch",
+    "cash": "Cash",
+    "card": "Card",
+    "orders": "{count} orders",
+    "drivers": "Drivers’ cash",
+    "cashOfDay": "Cash of the day with {name}: {amount}",
+    "waiting": "Not handed to the branch yet: {amount}",
+    "allHandedOver": "All of {name}’s cash is handed to the branch.",
+    "handOver": "Handed to the branch",
+    "handOverLabel": "Handed to the branch: {name}",
+    "handOverQuestion": "Did you receive {amount} in cash from {name}?",
+    "handOverYes": "Yes, I received it",
+    "handOverNo": "Not yet",
+    "handedOver": "Recorded: {amount} received from {name}.",
+    "handovers": "Handed to the branch",
+    "handoverLine": "{amount} from {driver}, received by {by} {time}",
+    "someone": "a staff member",
+    "noDrivers": "This branch has no driver yet. An owner adds one in the Team screen.",
+    "empty": "No payments on this day yet.",
+    "loadFailed": "The payments could not be loaded. Check the connection and try again.",
+    "note": "A payment is recorded at “Delivered”, by the driver or here, cash or card."
   }
 }

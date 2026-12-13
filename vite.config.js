@@ -25,12 +25,18 @@ function hideInactiveBranches() {
 
 // A tiny Vite plugin: adds the store's JSON-LD (see src/lib/structuredData.js) to the
 // <head> of index.html, so search engines can read it without running JavaScript.
-// The photo credits page is not about the store, so it goes without.
+// The photo credits page is not about the store, and the drivers' screen is not for search
+// engines, so they go without.
 function storeStructuredData() {
   return {
     name: 'store-structured-data',
     transformIndexHtml(html, { path }) {
-      if (path.endsWith('/photo-credits.html')) return
+      if (
+        path.endsWith('/photo-credits.html') ||
+        path.endsWith('/driver.html')
+      ) {
+        return
+      }
       // Escaping "<" means no text in store.json can ever close the <script> tag early.
       const json = JSON.stringify(buildStoreJsonLd(store)).replaceAll(
         '<',
@@ -91,10 +97,10 @@ export default defineConfig({
     productDataMatchesDatabase(),
   ],
   build: {
-    // Three pages, each with its own HTML file: the shop, the photo credits, and the control
-    // panel (admin.html, for staff, see docs/admin-plan.md).
+    // Four pages, each with its own HTML file: the shop, the photo credits, the control panel
+    // (admin.html, for staff, see docs/admin-plan.md) and the delivery drivers' screen (driver.html).
     rolldownOptions: {
-      input: ['index.html', 'photo-credits.html', 'admin.html'],
+      input: ['index.html', 'photo-credits.html', 'admin.html', 'driver.html'],
     },
   },
   test: {

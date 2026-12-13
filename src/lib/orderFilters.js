@@ -9,6 +9,7 @@ export const OPEN_STATUSES = [
   'preparing',
   'out_for_delivery',
   'ready_for_pickup',
+  'delivery_failed',
 ]
 
 // The choices of the status filter: the open orders (the default), all of them, or one status.

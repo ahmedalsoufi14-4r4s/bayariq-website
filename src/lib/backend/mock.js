@@ -13,6 +13,7 @@ import { formatOrderNumber } from '../orderNumber.js'
 import { normalizePhone, validateOrder } from '../orderValidation.js'
 import { applyPublicSettings } from '../storeSettings.js'
 import { readMockOrders, saveMockOrders } from './mockOrders.js'
+import { branchDriver, readStaff } from './mockStaff.js'
 import {
   readMockFeatured,
   readMockHidden,
@@ -98,9 +99,19 @@ export async function placeOrder(order) {
         })
       : 0
   const now = new Date().toISOString()
+  // 64 random hex digits, like orders.tracking_token.
+  const trackingToken = Array.from(crypto.getRandomValues(new Uint8Array(32)))
+    .map((byte) => byte.toString(16).padStart(2, '0'))
+    .join('')
   orders.push({
     id: crypto.randomUUID(),
     number,
+    trackingToken,
+    // Like the trigger on orders: a delivery goes to the branch's driver who is on.
+    driverId:
+      order.mode === 'delivery'
+        ? branchDriver(readStaff(), order.branchId)
+        : null,
     branchId: order.branchId,
     mode: order.mode,
     status: 'new',
@@ -133,7 +144,39 @@ export async function placeOrder(order) {
     ],
   })
   saveMockOrders(orders)
-  return { status: 'saved', number, total: subtotal + (deliveryFee ?? 0) }
+  return {
+    status: 'saved',
+    number,
+    total: subtotal + (deliveryFee ?? 0),
+    trackingToken,
+  }
+}
+
+// Like track_order: the status and its times, only with the order's own token.
+// Quicker than the real one (rest.js), so the browser tests see a change at once.
+export const TRACK_REFRESH_MS = 1000
+
+export async function trackOrder(number, token) {
+  if (testBehaviour() === 'offline') return { status: 'offline' }
+  const order = readMockOrders().find(
+    (item) => item.number === number && item.trackingToken === token,
+  )
+  if (!order) return { status: 'notFound' }
+  return {
+    status: 'found',
+    order: {
+      number: order.number,
+      branchId: order.branchId,
+      mode: order.mode,
+      status: order.status,
+      createdAt: order.createdAt,
+      updatedAt: order.updatedAt,
+      steps: order.history.map((step) => ({
+        status: step.toStatus,
+        at: step.changedAt,
+      })),
+    },
+  }
 }
 
 // The address of an offer's picture: the one the panel's mock kept (a data address), or nothing.

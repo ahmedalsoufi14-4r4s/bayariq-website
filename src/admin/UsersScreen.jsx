@@ -34,6 +34,7 @@ import { fillIn } from '../lib/text.js'
 import Field from './Field.jsx'
 import { INPUT } from './fields.js'
 import MessageArea from './MessageArea.jsx'
+import Question from './Question.jsx'
 
 // The branches a manager may be given (an inactive branch is not even in the build).
 const BRANCHES = store.branches.filter((branch) => branch.active !== false)
@@ -78,18 +79,20 @@ function BranchChoice({ name, legend, hint, value, onChange }) {
   )
 }
 
-// "Branch manager" or "Owner", each with what it may do, so nobody makes an owner by mistake.
+// "Branch manager", "Delivery driver" or "Owner", each with what it may do, so nobody makes an
+// owner by mistake.
 function RoleChoice({ value, onChange }) {
   const { t } = useLanguage()
   const texts = t.admin.users
   const roles = [
     ['manager', texts.roleManager, texts.roleManagerHint],
+    ['driver', texts.roleDriver, texts.roleDriverHint],
     ['owner', texts.roleOwner, texts.roleOwnerHint],
   ]
   return (
     <fieldset>
       <legend className="font-bold">{texts.role}</legend>
-      <div className="mt-1 grid gap-2 sm:grid-cols-2">
+      <div className="mt-1 grid gap-2 sm:grid-cols-3">
         {roles.map(([role, label, hint]) => (
           <label key={role} className={`${CHOICE} ${chosen(value === role)}`}>
             <input
@@ -117,34 +120,11 @@ function RoleChoice({ value, onChange }) {
   )
 }
 
-// A question before something that matters, with "yes" and "no".
-function Question({ text, yes, no, onYes, onNo }) {
-  return (
-    <div
-      role="alertdialog"
-      aria-label={text}
-      className="space-y-3 rounded-xl border border-line bg-canvas p-3"
-    >
-      <p className="font-bold">{text}</p>
-      <div className="flex flex-wrap gap-2">
-        <button
-          type="button"
-          autoFocus
-          onClick={onYes}
-          className={`${BUTTON_MAIN} min-h-11 px-5`}
-        >
-          {yes}
-        </button>
-        <button
-          type="button"
-          onClick={onNo}
-          className={`${BUTTON_OUTLINE} min-h-11 px-5`}
-        >
-          {no}
-        </button>
-      </div>
-    </div>
-  )
+// "Owner", "Manager of the Kilo 14 branch" or "Delivery driver of the Kilo 14 branch" (with
+// {branch} still to fill in).
+function roleLabel(texts, role) {
+  if (role === 'owner') return texts.owner
+  return role === 'driver' ? texts.driverOf : texts.managerOf
 }
 
 // "Invite someone new": the kind of account, name, email and (for a manager) branch. Checked here
@@ -201,6 +181,7 @@ function InviteForm({ onSent, onCancel, onProblem }) {
           maxLength={STAFF_NAME_MAX}
           autoComplete="off"
           autoFocus
+          placeholder={role === 'driver' ? texts.driverNameExample : undefined}
           aria-describedby="invite-name-hint"
           className={INPUT}
         />
@@ -217,11 +198,11 @@ function InviteForm({ onSent, onCancel, onProblem }) {
           className={INPUT}
         />
       </Field>
-      {role === 'manager' && (
+      {role !== 'owner' && (
         <BranchChoice
           name="invite-branch"
           legend={texts.branch}
-          hint={texts.branchHint}
+          hint={role === 'driver' ? texts.branchHintDriver : texts.branchHint}
           value={branchId}
           onChange={setBranchId}
         />
@@ -446,11 +427,9 @@ function PersonCard({ person, isBusy, actions }) {
           {person.email}
         </p>
         <p className="text-sm">
-          {person.role === 'owner'
-            ? texts.owner
-            : fillIn(texts.managerOf, {
-                branch: branch ? localize(branch, 'district') : person.branchId,
-              })}
+          {fillIn(roleLabel(texts, person.role), {
+            branch: branch ? localize(branch, 'district') : person.branchId,
+          })}
         </p>
         <StatusLine person={person} />
       </div>
@@ -590,13 +569,11 @@ function DeletedList({ people }) {
                 <bdi>{person.name}</bdi>
               </p>
               <p className="text-sm text-muted">
-                {person.role === 'owner'
-                  ? texts.owner
-                  : fillIn(texts.managerOf, {
-                      branch: branch
-                        ? localize(branch, 'district')
-                        : person.branchId,
-                    })}
+                {fillIn(roleLabel(texts, person.role), {
+                  branch: branch
+                    ? localize(branch, 'district')
+                    : person.branchId,
+                })}
                 {' · '}
                 {fillIn(texts.deletedOn, { date: day(person.deletedAt) })}
               </p>
@@ -668,10 +645,10 @@ function UsersScreen() {
 
   async function invited(invite, resent) {
     setIsInviting(false)
-    setMessage({
-      tone: 'done',
-      text: fillIn(resent ? texts.done.resent : texts.done.invited, invite),
-    })
+    let text =
+      invite.role === 'driver' ? texts.done.invitedDriver : texts.done.invited
+    if (resent) text = texts.done.resent
+    setMessage({ tone: 'done', text: fillIn(text, invite) })
     await load()
   }
 
@@ -720,7 +697,7 @@ function UsersScreen() {
     // there to sign in. Gives true when it moved.
     async changeEmail(person, email) {
       const result = await change(person, () =>
-        changeStaffEmail(person.userId, email),
+        changeStaffEmail(person.userId, email, person.role),
       )
       if (!result) return false
       setMessage({
@@ -799,6 +776,7 @@ function UsersScreen() {
   const current = people?.filter((person) => !person.deletedAt) ?? []
   const owners = current.filter((person) => person.role === 'owner')
   const managers = current.filter((person) => person.role === 'manager')
+  const drivers = current.filter((person) => person.role === 'driver')
   const deleted = people?.filter((person) => person.deletedAt) ?? []
   const group = (id, title, list) => (
     <section aria-labelledby={id} className="space-y-3">
@@ -871,6 +849,7 @@ function UsersScreen() {
               <p className="text-muted">{texts.empty}</p>
             </div>
           )}
+          {drivers.length > 0 && group('drivers-title', texts.drivers, drivers)}
           {deleted.length > 0 && <DeletedList people={deleted} />}
         </>
       )}

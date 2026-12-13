@@ -163,6 +163,27 @@ Delete accounts only in **الفريق**, never in the dashboard (Authentication
 
 How it works: `change-staff-email` first asks the database, with the owner's own login, whether this member's email may change to that address (owners only; not yourself, not someone who has not signed in yet, not an address already used). Then it sets the new email with Supabase's admin API (the secret key, never sent anywhere), already confirmed, without ever signing in as the member; then the database writes the history row (`record_staff_email_change`, only when the login really has the new email); then it sends the "Reset password" link to the new address. Nothing waits for the old address, so "Secure email change" and the email-change templates are not needed. Deleting marks the staff row deleted (the row stays for history) and closes the login with Supabase's soft delete.
 
+## Delivery drivers, payments and tracking (13 Dec 2026)
+
+Each branch can have a delivery driver (مندوب التوصيل). The driver signs in on `driver.html`, a small screen of its own for the phone (it can be added to the home screen like an app), and sees only the delivery orders of their branch that were given to them. A new delivery order goes by itself to the branch's driver who is on; with no driver, the manager sees "بلا مندوب" on the order. The driver presses **استلمت من الفرع**, then **تم التسليم** (the payment is always recorded: cash or card, and the amount) or **تعذّر التسليم** (with a reason; the order goes back to the manager, who returns it to preparing or cancels it). Once an order is finished the driver no longer sees the customer's name, phone, location or notes. The Orders screen has **مدفوعات اليوم**: each branch's cash and card of the day, and each driver's cash that has not reached the branch yet, with **تم التسليم للفرع** (owners can pick another day). Customers get a tracking link in the WhatsApp message and on the confirmation (`#/track/<number>?k=<key>`): it shows only the status, the number, the branch and the time.
+
+Do these once, in this order, in PowerShell in the project folder:
+
+1. **The database part** (`20261213120000_drivers.sql`): `npx.cmd supabase db push --remote`, answer `Y`.
+2. **The four functions again** (their shared code now knows drivers and `driver.html`):
+   ```powershell
+   npx.cmd supabase functions deploy invite-staff --no-verify-jwt
+   npx.cmd supabase functions deploy set-staff-active --no-verify-jwt
+   npx.cmd supabase functions deploy delete-staff --no-verify-jwt
+   npx.cmd supabase functions deploy change-staff-email --no-verify-jwt
+   ```
+   If it says it needs Docker, add `--use-api` to each line.
+3. **The drivers' screen as a place to come back to** (dashboard): **Authentication** → **URL Configuration** → **Redirect URLs** → **Add URL**, twice: `https://ahmedalsoufi14-4r4s.github.io/bayariq-website/driver.html` and `http://localhost:5173/bayariq-website/driver.html`. Without it a driver's invite link and "forgot password" would open the panel instead.
+4. **Add a driver** (panel): **الفريق** → **دعوة شخص جديد** → **مندوب توصيل**, a name like "مندوب المحاميد", the email and the branch. The driver opens the invite on their phone, chooses a password, and the drivers' screen opens; then **Add to home screen** in the browser's menu.
+5. **Try it**: send a delivery order from the shop for that branch. It appears on the driver's screen within 10 seconds with a sound (after the first tap on the screen). Press **استلمت من الفرع** and open the tracking link from the WhatsApp message: it says **في الطريق إليك**. Then **تم التسليم**, and look at **مدفوعات اليوم** on the Orders screen.
+
+Al Harazat does not deliver yet, so a driver made for it gets no orders until delivery is switched on there. One driver per branch is the plan; if a branch has two who are on, the orders go to the one made first. Turning a driver off (**إيقاف**) takes their orders away at once, and the orders still open go to nobody until another driver of that branch is on (the manager sees the warning).
+
 ## Backups, new branches, the DataSpace API
 
 - `docs/database-export.md`: a backup with `pg_dump`, and moving the database.
@@ -172,7 +193,7 @@ How it works: `change-staff-email` first asks the database, with the owner's own
 
 ## Check the database without Supabase (optional)
 
-`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 439 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
+`supabase/tests/database-check.mjs` runs every migration in PGlite (PostgreSQL in memory) and tries 550 cases (including "every DELETE and UPDATE has a WHERE", which Supabase's safeupdate guard requires): what visitors, drivers, managers and owners may and may not do, every refusal of `place_order`, the sync and the 12-month cleanup. PGlite is not a dependency of the site, so it is installed only for the run:
 
 ```
 npm install --no-save @electric-sql/pglite

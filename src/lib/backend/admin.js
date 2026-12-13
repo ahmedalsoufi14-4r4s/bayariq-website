@@ -44,6 +44,9 @@ export const {
   setStaffName,
   changeStaffEmail,
   deleteStaff,
+  listBranchDrivers,
+  getPaymentsSummary,
+  handOverCash,
 } = backend
 
 // The products of the site's own files, for the panel's pickers (the same files whichever backend).

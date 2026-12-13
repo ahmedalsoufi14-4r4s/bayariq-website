@@ -1,4 +1,4 @@
-// The shop's side of the backend: two database functions called with plain fetch, so customers
+// The shop's side of the backend: three database functions called with plain fetch, so customers
 // never download the Supabase library. Supabase serves every function at
 // <url>/rest/v1/rpc/<name> (PostgREST); the publishable key goes in the "apikey" header.
 import { backendKey, backendUrl, isBackendConfigured } from './config.js'
@@ -34,7 +34,8 @@ async function callFunction(name, args, timeoutMs) {
 }
 
 // Saves an order (see buildOrderPayload in src/lib/orderValidation.js). Answers:
-//   { status: 'saved', number: 'MH-1024', total }   the order is in the database
+//   { status: 'saved', number: 'MH-1024', total, trackingToken }   the order is in the database
+//                                                   (trackingToken: for the tracking link)
 //   { status: 'refused', code, detail }             the database said no (code says why)
 //   { status: 'offline' }                           no answer: the WhatsApp order still goes out
 export async function placeOrder(order) {
@@ -46,10 +47,38 @@ export async function placeOrder(order) {
       ORDER_TIMEOUT_MS,
     )
     if (ok && body?.number) {
-      return { status: 'saved', number: body.number, total: body.total }
+      return {
+        status: 'saved',
+        number: body.number,
+        total: body.total,
+        trackingToken: body.trackingToken ?? null,
+      }
     }
     // 400 is a refusal by the function; other answers (500, 503…) mean the backend is not well.
     if (status === 400) return { status: 'refused', ...readRefusal(body) }
+    return { status: 'offline' }
+  } catch {
+    return { status: 'offline' }
+  }
+}
+
+// One order's status for the tracking page (track_order checks the token). Answers:
+//   { status: 'found', order: { number, branchId, mode, status, createdAt, updatedAt, steps } }
+//   { status: 'notFound' }   no order with that number and token
+//   { status: 'offline' }    no answer: the page tries again
+// How often the tracking page asks again while the order is not finished.
+export const TRACK_REFRESH_MS = 20000
+
+export async function trackOrder(number, token) {
+  if (!isBackendConfigured()) return { status: 'offline' }
+  try {
+    const { ok, status, body } = await callFunction(
+      'track_order',
+      { p_number: number, p_token: token },
+      SETTINGS_TIMEOUT_MS,
+    )
+    if (ok && body?.number) return { status: 'found', order: body }
+    if (status === 400) return { status: 'notFound' }
     return { status: 'offline' }
   } catch {
     return { status: 'offline' }

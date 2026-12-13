@@ -54,6 +54,8 @@ function paymentLine({ payment, change }, labels) {
 // paymentLine above). Empty optional fields (phone, district, time, notes) are left out.
 // orderNumber is the number the database gave the order ("MH-1024"), or null when it did not
 // answer: the order then goes out without one, as before.
+// trackingUrl is the link to the order's tracking page (#/track/<number>?k=<token>), or null; it
+// ends the message, so the customer finds it again in their own chat.
 export function buildOrderMessage({
   lines,
   extraItems,
@@ -65,6 +67,7 @@ export function buildOrderMessage({
   units,
   currency,
   orderNumber = null,
+  trackingUrl = null,
 }) {
   const message = [labels.greeting]
   if (orderNumber) message.push(`${labels.orderNumber} ${orderNumber}`)
@@ -124,6 +127,7 @@ export function buildOrderMessage({
   if (customer.notes.trim() !== '') {
     message.push(`${labels.notes} ${customer.notes.trim()}`)
   }
+  if (trackingUrl) message.push('', `${labels.track} ${trackingUrl}`)
 
   return message.join('\n')
 }

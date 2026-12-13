@@ -1,8 +1,10 @@
-// The steps of an order, the same as order_step_allowed in the database
-// (supabase/migrations/20261205120100_functions.sql):
+// The panel's steps of an order, the same as order_step_allowed in the database
+// (supabase/migrations/20261213120000_drivers.sql):
 //   new → preparing → out_for_delivery → delivered      (delivery)
 //                   → ready_for_pickup → picked_up      (pickup)
+//   delivery_failed → preparing                         (the driver could not deliver it)
 //   and from any step before the last → cancelled (with a reason)
+// The driver's own steps are in driverSteps.js.
 
 export const ORDER_STATUSES = [
   'new',
@@ -12,6 +14,7 @@ export const ORDER_STATUSES = [
   'delivered',
   'picked_up',
   'cancelled',
+  'delivery_failed',
 ]
 
 const FINAL_STATUSES = ['delivered', 'picked_up', 'cancelled']
@@ -24,6 +27,8 @@ function forwardStep(status, mode) {
   }
   if (status === 'out_for_delivery') return 'delivered'
   if (status === 'ready_for_pickup') return 'picked_up'
+  // The driver brought it back: the branch prepares it again (or cancels it).
+  if (status === 'delivery_failed') return 'preparing'
   return null
 }
 

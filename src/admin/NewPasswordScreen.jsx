@@ -1,16 +1,22 @@
 import { useState } from 'react'
 import { BUTTON_ACCENT } from '../components/styles.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
-import { setNewPassword } from '../lib/backend/admin.js'
 import { AUTH_CARD, INPUT } from './fields.js'
 import { FormMessage } from './LoginScreen.jsx'
 
 // After the link in a "reset password" email or an invite email (Supabase signs the visitor in
 // for this one purpose): choose a new password, then on to the panel. An invited manager is
-// welcomed and told what the password is for.
-function NewPasswordScreen({ isInvite = false, onDone }) {
+// welcomed and told what the password is for. Shared by the panel and the drivers' screen, like
+// LoginScreen.jsx: area names their texts, setNewPassword comes from their own backend.
+function NewPasswordScreen({
+  area = 'admin',
+  isInvite = false,
+  setNewPassword,
+  onDone,
+}) {
   const { t } = useLanguage()
-  const texts = t.admin.login
+  const texts = t[area].login
+  const errors = t[area].errors
   const [password, setPassword] = useState('')
   const [isBusy, setIsBusy] = useState(false)
   const [error, setError] = useState(null)
@@ -22,7 +28,7 @@ function NewPasswordScreen({ isInvite = false, onDone }) {
     const result = await setNewPassword(password)
     setIsBusy(false)
     if (result.ok) onDone()
-    else setError(t.admin.errors[result.code] ?? t.admin.errors.unknown)
+    else setError(errors[result.code] ?? errors.unknown)
   }
 
   return (

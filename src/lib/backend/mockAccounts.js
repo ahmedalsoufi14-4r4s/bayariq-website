@@ -17,4 +17,15 @@ export const MOCK_ACCOUNTS = [
       displayName: 'مدير المحاميد',
     },
   },
+  // Opens driver.html (the drivers' screen), never the panel.
+  {
+    id: 'driver-1',
+    email: 'driver@example.com',
+    password: 'driver-password',
+    staff: {
+      role: 'driver',
+      branchId: 'al-mahamid',
+      displayName: 'مندوب المحاميد',
+    },
+  },
 ]

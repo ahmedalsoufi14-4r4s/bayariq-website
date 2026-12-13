@@ -34,15 +34,16 @@ The product data (products, names, units, prices, stock) is **temporary**: it co
 
 ## Roles
 
-| Role    | Who                                 | Sees and changes                                                                                           |
-| ------- | ----------------------------------- | ---------------------------------------------------------------------------------------------------------- |
-| `anon`  | every visitor                       | `get_public_settings()` and the public tables (branches, running offers, featured, hidden); `place_order`. |
-| owner   | the family (Ahmed is the first)     | everything, all 4 branches, the users screen, the price review                                             |
-| manager | one per branch, invited by an owner | only their branch: its orders, its settings, its hidden products, its featured products, its own offers    |
+| Role    | Who                                 | Sees and changes                                                                                                          |
+| ------- | ----------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `anon`  | every visitor                       | `get_public_settings()` and the public tables (branches, running offers, featured, hidden); `place_order`.                |
+| owner   | the family (Ahmed is the first)     | everything, all 4 branches, the users screen, the price review                                                            |
+| manager | one per branch, invited by an owner | only their branch: its orders, its settings, its hidden products, its featured products, its own offers                   |
+| driver  | one per branch, invited by an owner | nothing in the tables or the panel; only the `driver_*` functions: the open delivery orders of their branch given to them |
 
 Logins are invite-only (email + password); public sign-up is turned off in Supabase Auth. A user with no `staff` row, or with `active = false`, sees nothing (RLS returns no rows), even with a valid login.
 
-Helper functions used by every policy (`security definer`, `stable`): `is_staff()`, `is_owner()`, `my_branch()` (the manager's branch, null for owners), `can_see_branch(branch_id)`.
+Helper functions used by every policy (`security definer`, `stable`): `is_staff()` (owners and managers, never drivers), `is_owner()`, `my_branch()` (the manager's branch, null for owners), `can_see_branch(branch_id)`, and for drivers `my_driver_branch()`.
 
 ## Tables
 
@@ -121,10 +122,19 @@ Known limits: the products of an offer cannot be dragged (Up and Down buttons in
 ```
 new → preparing → out_for_delivery (delivery) → delivered
                → ready_for_pickup (pickup)   → picked_up
+out_for_delivery → delivery_failed (the driver, with a reason) → preparing (the manager), or cancelled
 any step before the last → cancelled (reason required)
 ```
 
 The same rules are in SQL (`order_step_allowed`) and in `src/lib/orderStatus.js` for the panel's buttons. Colours on the panel always come with an icon and a word.
+
+## Drivers, payments and tracking (`20261213120000_drivers.sql`)
+
+- **Assignment:** a trigger on `orders` gives a new delivery order to `branch_driver(branch)` (the branch's first driver who is on) in `orders.driver_id`; a trigger on `staff` gives the waiting new and preparing orders of a branch to a driver who is added or turned on there. Changing the driver of one order by hand is only a column update (no screen yet).
+- **The driver's functions** (granted to `authenticated`, each checks a driver who is on, their branch and that the order is theirs): `driver_orders()` (open orders with the customer's details; the day's finished ones with only number, district, total, payment and time), `driver_pick_up`, `driver_deliver(method, amount)` (writes `order_payments`), `driver_fail(reason, note)`. Every step is a row of the order's history with the driver's id. Drivers poll (`REFRESH_MS`), because Realtime would need table rights they do not have.
+- **Payments:** `order_payments`, one row per delivered order (method, amount, driver, who recorded it, when, and when the cash reached the branch and from whom). A manager's own "delivered" records the payment as at the branch. `payments_summary(date)` (managers today, owners any day) and `hand_over_cash(branch, driver)`; same shape in `src/lib/payments.js` for the mock.
+- **Tracking:** `orders.tracking_token`, 64 random hex digits. `place_order` (a wrapper around the old function, renamed `place_order_checked`, closed to everyone) gives it back; the shop adds `#/track/<number>?k=<token>` to the WhatsApp message and the confirmation. `track_order(number, token)` (anon) gives only the number, branch, mode, status, times and step times. `src/lib/orderTracking.js` turns them into the steps the page shows.
+- **Screens:** `driver.html` (`src/driver.jsx`, `src/driver/`, texts in `src/i18n/driver.*.json`, `public/driver.webmanifest`), the panel's **مدفوعات اليوم** (`PaymentsSummary.jsx`) and "بلا مندوب" warnings (`driverWarning`), the Team screen's third role, and the shop's `#/track/…` page (`TrackPage.jsx`).
 
 ## The backend module (`src/lib/backend/`)
 

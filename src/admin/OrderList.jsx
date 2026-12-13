@@ -1,5 +1,7 @@
+import { AlertIcon } from '../components/Icons.jsx'
 import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
+import { driverWarning } from '../lib/driverSteps.js'
 import { formatPrice } from '../lib/price.js'
 import { fillIn } from '../lib/text.js'
 import { formatDateTime } from './format.js'
@@ -7,9 +9,18 @@ import StatusBadge from './StatusBadge.jsx'
 
 // The orders as a table from md up and as cards on phones (only one of the two shows). Each order
 // opens its details: the number is a button, and the whole row or card reacts and opens it too.
-// showBranch: owners see every branch, so the branch gets a column.
-function OrderList({ orders, showBranch, onOpen }) {
+// showBranch: owners see every branch, so the branch gets a column. drivers: the branches'
+// drivers, for the "No driver" mark on a delivery no driver will see (null while unknown).
+function OrderList({ orders, showBranch, drivers = null, onOpen }) {
   const { t, localize } = useLanguage()
+  // An icon and words, never colour alone.
+  const noDriver = (order) =>
+    driverWarning(order, drivers) && (
+      <span className="inline-flex items-center gap-1 text-sm font-bold whitespace-nowrap">
+        <AlertIcon className="size-4 shrink-0" />
+        {t.admin.orders.noDriver}
+      </span>
+    )
   const columns = t.admin.orders.columns
   const branchName = (id) => {
     const branch = store.branches.find((item) => item.id === id)
@@ -65,8 +76,9 @@ function OrderList({ orders, showBranch, onOpen }) {
               <td className="px-4 py-2">{order.customerName}</td>
               <td className="px-4 py-2">{t.admin.mode[order.mode]}</td>
               <td className="px-4 py-2 font-bold">{total(order)}</td>
-              <td className="px-4 py-2">
+              <td className="space-y-1 px-4 py-2">
                 <StatusBadge status={order.status} />
+                {noDriver(order)}
               </td>
             </tr>
           ))}
@@ -99,6 +111,7 @@ function OrderList({ orders, showBranch, onOpen }) {
                 <span className="text-muted">{time(order)}</span>
                 <span className="font-bold">{total(order)}</span>
               </span>
+              {noDriver(order)}
             </button>
           </li>
         ))}

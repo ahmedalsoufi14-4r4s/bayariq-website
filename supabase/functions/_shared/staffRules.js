@@ -7,8 +7,9 @@
 
 export const STAFF_NAME_MAX = 60
 export const EMAIL_MAX = 254
-// A branch manager sees their branch; an owner sees everything (and has no branch).
-export const STAFF_ROLES = ['manager', 'owner']
+// A branch manager sees their branch; an owner sees everything (and has no branch); a delivery
+// driver has a branch too, and only the driver's screen (driver.html).
+export const STAFF_ROLES = ['manager', 'owner', 'driver']
 
 // A plain email shape: something@something.something, no spaces. The email itself is the real
 // check. (The same pattern is in staff_email_for_change, in SQL.)

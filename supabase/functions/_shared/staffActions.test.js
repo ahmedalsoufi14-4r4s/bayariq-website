@@ -99,6 +99,24 @@ describe('inviteStaff', () => {
     })
   })
 
+  it('invites a delivery driver for a branch, whose link opens the drivers’ screen', async () => {
+    const { callerDb, adminAuth, calls } = fakes({ rpcAnswers: owner })
+    const driverPage = PANEL.replace('admin.html', 'driver.html')
+    const result = await inviteStaff({
+      input: { ...input, role: 'driver', redirectTo: driverPage },
+      callerDb,
+      adminAuth,
+    })
+    expect(result.body.ok).toBe(true)
+    expect(calls[1][2].redirectTo).toBe(driverPage)
+    expect(calls.at(-1)[2]).toEqual({
+      p_user_id: USER_ID,
+      p_name: 'سعيد',
+      p_branch: 'kilo-14',
+      p_role: 'driver',
+    })
+  })
+
   it('sends no email for someone who is not an owner', async () => {
     const { callerDb, adminAuth, calls } = fakes({
       rpcAnswers: { is_owner: { data: false, error: null } },
@@ -118,6 +136,11 @@ describe('inviteStaff', () => {
       [{ branchId: '' }, 'unknown_branch'],
       [{ role: 'boss' }, 'invalid_role'],
       [{ redirectTo: 'https://evil.example/' }, 'invalid_request'],
+      [
+        { redirectTo: 'https://evil.example/driver.html.evil' },
+        'invalid_request',
+      ],
+      [{ role: 'driver', branchId: '' }, 'unknown_branch'],
     ]) {
       const { callerDb, adminAuth, calls } = fakes({ rpcAnswers: owner })
       const result = await inviteStaff({

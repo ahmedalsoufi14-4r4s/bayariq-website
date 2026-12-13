@@ -16,6 +16,7 @@ import {
   reachesMinimum,
 } from '../lib/delivery.js'
 import { buildOrderMessage, buildWhatsAppUrl } from '../lib/orderMessage.js'
+import { trackHash } from '../lib/routes.js'
 import { buildOrderPayload, normalizePhone } from '../lib/orderValidation.js'
 import { getChangeNotes, getMostToPay } from '../lib/payment.js'
 import { formatPrice } from '../lib/price.js'
@@ -206,7 +207,7 @@ function OrderForm({ onSent }) {
     setCustomer((current) => ({ ...current, [name]: value }))
   }
 
-  function buildMessage(orderNumber) {
+  function buildMessage(orderNumber, trackingUrl) {
     return buildOrderMessage({
       lines,
       extraItems,
@@ -227,6 +228,7 @@ function OrderForm({ onSent }) {
       units: t.products.units,
       currency: t.currency,
       orderNumber,
+      trackingUrl,
     })
   }
 
@@ -272,16 +274,24 @@ function OrderForm({ onSent }) {
     }
     // Saved: the message carries the order number. No answer: it goes out without one.
     const orderNumber = result.status === 'saved' ? result.number : null
+    // The tracking page's link (#/track/<number>?k=<token>), only for a saved order.
+    const trackingHash =
+      orderNumber && result.trackingToken
+        ? trackHash(orderNumber, result.trackingToken)
+        : null
+    const trackingUrl = trackingHash
+      ? `${window.location.origin}${window.location.pathname}${trackingHash}`
+      : null
     const whatsAppUrl = buildWhatsAppUrl(
       branch.whatsapp,
-      buildMessage(orderNumber),
+      buildMessage(orderNumber, trackingUrl),
     )
     if (whatsAppWindow) {
       // The WhatsApp page gets no way back into this one.
       whatsAppWindow.opener = null
       whatsAppWindow.location.href = whatsAppUrl
     }
-    onSent({ orderNumber, whatsAppUrl, branch })
+    onSent({ orderNumber, whatsAppUrl, branch, trackingHash })
   }
 
   let feeText = t.order.message.freeDelivery

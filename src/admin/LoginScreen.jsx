@@ -3,7 +3,6 @@ import { AlertIcon, CheckIcon } from '../components/Icons.jsx'
 import LogoMark from '../components/LogoMark.jsx'
 import { BUTTON_ACCENT, TEXT_BUTTON } from '../components/styles.js'
 import { useLanguage } from '../i18n/LanguageContext.js'
-import { sendPasswordReset, signIn } from '../lib/backend/admin.js'
 import { AUTH_CARD, INPUT } from './fields.js'
 
 // A message under a form: what went wrong (role="alert" reads it out at once) or that it worked.
@@ -27,9 +26,12 @@ export function FormMessage({ error, done }) {
 
 // Sign in with email and password (logins are made by the owner: there is no sign-up), or ask
 // for a "reset password" link. The panel answers the same whether the email is known or not.
-function LoginScreen() {
+// Shared by the panel and the drivers' screen: area names their texts ("admin" or "driver"), and
+// signIn and sendPasswordReset come from their own backend (admin.js or driver.js).
+function LoginScreen({ area = 'admin', signIn, sendPasswordReset }) {
   const { t, language, toggleLanguage } = useLanguage()
-  const texts = t.admin.login
+  const texts = t[area].login
+  const errors = t[area].errors
   const [mode, setMode] = useState('signIn')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -45,7 +47,7 @@ function LoginScreen() {
     // Signed in: AdminApp hears it and shows the orders.
     if (!result.ok) {
       setIsBusy(false)
-      setError(t.admin.errors[result.code] ?? t.admin.errors.unknown)
+      setError(errors[result.code] ?? errors.unknown)
     }
   }
 
@@ -56,7 +58,7 @@ function LoginScreen() {
     const result = await sendPasswordReset(email.trim())
     setIsBusy(false)
     if (result.ok || result.code === 'invalid_login') setResetSent(true)
-    else setError(t.admin.errors[result.code] ?? t.admin.errors.unknown)
+    else setError(errors[result.code] ?? errors.unknown)
   }
 
   function switchMode(next) {
@@ -89,7 +91,7 @@ function LoginScreen() {
             <LogoMark className="size-full" />
           </span>
           <div>
-            <p className="text-sm text-muted">{t.admin.appName}</p>
+            <p className="text-sm text-muted">{t[area].appName}</p>
             <h1 id="login-title" className="text-xl font-bold">
               {isReset ? texts.resetTitle : texts.title}
             </h1>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import {
+  AlertIcon,
   ChatIcon,
   CloseIcon,
   MapPinIcon,
@@ -15,6 +16,7 @@ import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import { getOrderDetails, setOrderStatus } from '../lib/backend/admin.js'
 import { formatDistance } from '../lib/delivery.js'
+import { driverWarning } from '../lib/driverSteps.js'
 import { localPhone } from '../lib/orderFilters.js'
 import { getNextStatuses } from '../lib/orderStatus.js'
 import { formatPrice } from '../lib/price.js'
@@ -50,8 +52,9 @@ function SumLine({ label, children, isTotal = false }) {
 // The whole order in a dialog: customer (with Call and WhatsApp), delivery or pickup, payment,
 // the products and sums, the history (who changed what, and when), and the buttons for the next
 // allowed step. Cancelling asks for a reason. order is the list's copy, which live updates keep
-// current; the items and history load when it opens and after every change.
-function OrderDetails({ order, onClose }) {
+// current; the items and history load when it opens and after every change. drivers: the
+// branches' drivers, for the driver's name and the warning when no driver will see a delivery.
+function OrderDetails({ order, drivers = null, onClose }) {
   const { t, language, localize } = useLanguage()
   const texts = t.admin.details
   const dialogRef = useRef(null)
@@ -131,6 +134,17 @@ function OrderDetails({ order, onClose }) {
   const items = details?.id === order.id ? details.items : null
   const history = details?.id === order.id ? details.history : []
 
+  // The driver's reason in the page's words ("no_answer"), or what they wrote for "other".
+  const reasonText = (step) =>
+    step.toStatus === 'delivery_failed'
+      ? (texts.failReasons[step.reason] ?? step.reason)
+      : step.reason
+  const lastFailure = history.findLast(
+    (step) => step.toStatus === 'delivery_failed',
+  )
+  const driver = drivers?.find((item) => item.userId === order.driverId)
+  const warning = driverWarning(order, drivers)
+
   return (
     <dialog
       ref={dialogRef}
@@ -167,7 +181,11 @@ function OrderDetails({ order, onClose }) {
                 onClick={() => move(forward)}
                 className={`${BUTTON_ACCENT} min-h-11 px-5`}
               >
-                {isSaving ? texts.saving : t.admin.actions[forward]}
+                {isSaving && texts.saving}
+                {!isSaving &&
+                  (order.status === 'delivery_failed'
+                    ? t.admin.actions.backToPreparing
+                    : t.admin.actions[forward])}
               </button>
             )}
             {canCancel && !isCancelling && (
@@ -226,6 +244,17 @@ function OrderDetails({ order, onClose }) {
           </form>
         )}
         <MessageArea message={message} />
+        {/* What needs the branch now: the driver brought it back, or no driver will see it. */}
+        {(order.status === 'delivery_failed' || warning) && (
+          <p className="flex items-start gap-2 rounded-xl border border-line bg-canvas p-3 font-bold">
+            <AlertIcon className="mt-0.5 size-5 shrink-0" />
+            {order.status === 'delivery_failed'
+              ? fillIn(texts.failed, {
+                  reason: lastFailure ? reasonText(lastFailure) : '…',
+                })
+              : fillIn(texts[warning], { name: driver?.name ?? '' })}
+          </p>
+        )}
 
         <dl className="grid gap-3 sm:grid-cols-2">
           <Detail label={texts.placedAt}>
@@ -242,6 +271,7 @@ function OrderDetails({ order, onClose }) {
             {t.admin.mode[order.mode]}
           </Detail>
           <Detail label={texts.payment}>{payment}</Detail>
+          {driver && <Detail label={texts.driver}>{driver.name}</Detail>}
           <Detail label={texts.district}>{order.district}</Detail>
           <Detail label={texts.time}>{order.preferredTime}</Detail>
           {order.distanceKm !== null && (
@@ -349,7 +379,9 @@ function OrderDetails({ order, onClose }) {
                   {step.changedBy === '' && texts.byStaff}
                   {step.changedBy}
                 </span>
-                {step.reason && <span className="w-full">{step.reason}</span>}
+                {step.reason && (
+                  <span className="w-full">{reasonText(step)}</span>
+                )}
               </li>
             ))}
           </ol>

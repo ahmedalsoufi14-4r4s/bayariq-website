@@ -26,7 +26,6 @@ import {
   readMockOrders,
   saveMockOrders,
 } from './mockOrders.js'
-import { MOCK_ACCOUNTS } from './mockAccounts.js'
 import {
   readMockFeatured,
   readMockHidden,
@@ -51,39 +50,19 @@ import {
   isStaffName,
 } from '../staffRules.js'
 import { loadProducts } from './staticProducts.js'
+import { getSaudiToday } from '../calendar.js'
+import { summarizePayments } from '../payments.js'
+import {
+  branchDriver,
+  readMockPayments,
+  readStaff,
+  saveMockPayments,
+  saveStaff,
+} from './mockStaff.js'
 
 const SESSION_KEY = 'bayariq-mock-session'
 const authListeners = new Set()
 const orderListeners = new Set()
-
-// Everyone who may use the panel, as the database's staff table with the emails of auth.users
-// (list_staff): the two test logins at first, then whoever an owner invites. Kept in
-// localStorage, so a second tab sees the same people.
-const STAFF_KEY = 'bayariq-mock-staff'
-
-function readStaff() {
-  try {
-    const saved = JSON.parse(localStorage.getItem(STAFF_KEY))
-    if (Array.isArray(saved)) return saved
-  } catch {
-    // Nothing saved yet: the test logins.
-  }
-  return MOCK_ACCOUNTS.map((account) => ({
-    userId: account.id,
-    email: account.email,
-    password: account.password,
-    name: account.staff.displayName,
-    role: account.staff.role,
-    branchId: account.staff.branchId,
-    active: true,
-    signedIn: true,
-    deletedAt: null,
-  }))
-}
-
-function saveStaff(list) {
-  localStorage.setItem(STAFF_KEY, JSON.stringify(list))
-}
 
 // The login of this tab, turned off or not.
 function sessionRow() {
@@ -91,10 +70,11 @@ function sessionRow() {
   return readStaff().find((row) => row.userId === id) ?? null
 }
 
-// The login of this tab as the data sees it: nothing at all for one that is off (as RLS does).
+// The login of this tab as the data sees it: nothing at all for one that is off (as RLS does), nor
+// for a driver, who sees only the drivers' screen (is_staff() is false for them).
 function currentAccount() {
   const row = sessionRow()
-  if (!row?.active) return null
+  if (!row?.active || row.role === 'driver') return null
   return {
     id: row.userId,
     email: row.email,
@@ -288,6 +268,25 @@ export async function setOrderStatus(orderId, status, reason = null) {
   if (status === 'cancelled') order.cancelReason = cleanReason
   order.updatedAt = now
   saveMockOrders(orders)
+  // Like set_order_status: a delivery marked delivered here is paid as the order says, at the
+  // branch.
+  if (status === 'delivered') {
+    saveMockPayments([
+      ...readMockPayments(),
+      {
+        orderId: order.id,
+        orderNumber: order.number,
+        branchId: order.branchId,
+        method: order.payment,
+        amount: order.total,
+        driverId: null,
+        recordedBy: account.id,
+        recordedAt: now,
+        handedOverAt: now,
+        handedOverBy: account.id,
+      },
+    ])
+  }
   // The storage event only reaches other tabs; this tab hears it here.
   tellOrders({ type: 'update', order })
   return { ok: true }
@@ -633,6 +632,7 @@ export async function inviteStaff(input) {
       deletedAt: null,
     },
   ])
+  if (invite.role === 'driver') giveWaitingOrders(invite.branchId)
   return { ok: true, resent: false }
 }
 
@@ -683,6 +683,7 @@ export async function setStaffActive(userId, active) {
     return { ok: false, code: 'last_owner' }
   }
   changeMember(list, userId, { active })
+  if (target.role === 'driver') giveWaitingOrders(target.branchId)
   return { ok: true, loginChanged: true }
 }
 
@@ -714,4 +715,118 @@ export async function changeStaffEmail(userId, email) {
   }
   changeMember(list, userId, { email: clean })
   return { ok: true, linkSent: true }
+}
+
+// ── Drivers and payments ───────────────────────────────────────────────────────────────────
+// The same rules as list_branch_drivers, payments_summary and hand_over_cash
+// (supabase/migrations/20261213120000_drivers.sql).
+
+// The branches this login sees: an owner every one, a manager theirs.
+function visibleBranchIds() {
+  const account = currentAccount()
+  if (!account) return []
+  return activeBranchIds().filter(
+    (id) => account.staff.role === 'owner' || id === account.staff.branchId,
+  )
+}
+
+// A driver was added or turned on: the branch's orders that wait without a driver who is on go to
+// them (the trigger on staff in the database).
+function giveWaitingOrders(branchId) {
+  const staffList = readStaff()
+  const driver = branchDriver(staffList, branchId)
+  if (!driver) return
+  const isOn = (id) =>
+    staffList.some(
+      (row) => row.userId === id && row.role === 'driver' && row.active,
+    )
+  const orders = readMockOrders()
+  let changed = false
+  for (const order of orders) {
+    if (
+      order.branchId === branchId &&
+      order.mode === 'delivery' &&
+      ['new', 'preparing'].includes(order.status) &&
+      order.driverId !== driver &&
+      (!order.driverId || !isOn(order.driverId))
+    ) {
+      order.driverId = driver
+      order.updatedAt = new Date().toISOString()
+      changed = true
+    }
+  }
+  if (changed) saveMockOrders(orders)
+}
+
+export async function listBranchDrivers() {
+  const branches = visibleBranchIds()
+  if (!currentAccount()) return null
+  return readStaff()
+    .filter(
+      (row) =>
+        row.role === 'driver' &&
+        !row.deletedAt &&
+        branches.includes(row.branchId),
+    )
+    .map((row) => ({
+      userId: row.userId,
+      name: row.name,
+      branchId: row.branchId,
+      active: row.active,
+    }))
+}
+
+// date: "YYYY-MM-DD" (Saudi date) or null for today. A manager sees today only.
+export async function getPaymentsSummary(date = null) {
+  const account = currentAccount()
+  if (!account) return { ok: false, code: 'not_allowed' }
+  const today = getSaudiToday()
+  const day = date || today
+  if (day !== today && account.staff.role !== 'owner') {
+    return { ok: false, code: 'not_allowed' }
+  }
+  const staffList = readStaff()
+  return {
+    ok: true,
+    summary: summarizePayments({
+      payments: readMockPayments(),
+      drivers: staffList
+        .filter((row) => row.role === 'driver')
+        .map((row) => ({
+          userId: row.userId,
+          name: row.name,
+          branchId: row.branchId,
+          deletedAt: row.deletedAt ?? null,
+        })),
+      branchIds: visibleBranchIds(),
+      date: day,
+      names: Object.fromEntries(staffList.map((row) => [row.userId, row.name])),
+    }),
+  }
+}
+
+export async function handOverCash(branchId, driverId) {
+  const account = currentAccount()
+  if (!account || !visibleBranchIds().includes(branchId)) {
+    return { ok: false, code: 'not_allowed' }
+  }
+  const now = new Date().toISOString()
+  let count = 0
+  let amount = 0
+  const payments = readMockPayments().map((payment) => {
+    if (
+      payment.branchId !== branchId ||
+      payment.driverId !== driverId ||
+      payment.method !== 'cash' ||
+      payment.handedOverAt
+    ) {
+      return payment
+    }
+    count += 1
+    amount = Math.round((amount + payment.amount) * 100) / 100
+    return { ...payment, handedOverAt: now, handedOverBy: account.id }
+  })
+  if (count === 0) return { ok: false, code: 'nothing_to_hand_over' }
+  saveMockPayments(payments)
+  return { ok: true, count, amount }
 }

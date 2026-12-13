@@ -12,6 +12,7 @@ const labels = {
   name: 'Name:',
   phone: 'Mobile:',
   orderNumber: 'Order number:',
+  track: 'Track your order:',
   district: 'District:',
   method: 'Order type:',
   pickup: 'Pickup from the store',
@@ -80,6 +81,25 @@ describe('buildOrderMessage', () => {
       'Name: Sara',
       'Mobile: 0551234567',
     ])
+  })
+
+  it('ends with the tracking link when the order was saved, and has none otherwise', () => {
+    const base = {
+      lines: [{ product: milk, quantity: 1 }],
+      extraItems: '',
+      customer: shortCustomer,
+      branch: 'Kilo 14 branch',
+      delivery: null,
+      language: 'en',
+      labels,
+      units,
+      currency: 'SAR',
+      orderNumber: 'K14-1024',
+    }
+    const url = 'https://example.com/shop/#/track/K14-1024?k=' + 'a'.repeat(64)
+    const message = buildOrderMessage({ ...base, trackingUrl: url }).split('\n')
+    expect(message.slice(-2)).toEqual(['', `Track your order: ${url}`])
+    expect(buildOrderMessage(base)).not.toContain('Track your order')
   })
 
   it('leaves the order number out when the database did not answer', () => {

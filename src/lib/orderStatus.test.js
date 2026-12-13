@@ -24,6 +24,13 @@ describe('getNextStatuses', () => {
     expect(getNextStatuses('ready_for_pickup', 'pickup')[0]).toBe('picked_up')
   })
 
+  it('sends a failed delivery back to preparing, or cancels it', () => {
+    expect(getNextStatuses('delivery_failed', 'delivery')).toEqual([
+      'preparing',
+      'cancelled',
+    ])
+  })
+
   it('has no step after the last one', () => {
     for (const status of ['delivered', 'picked_up', 'cancelled']) {
       expect(isFinalStatus(status)).toBe(true)

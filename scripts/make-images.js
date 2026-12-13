@@ -3,12 +3,13 @@
 //   public/logo.webp             the same logo at the size the footer shows it (Footer.jsx)
 //   public/og-image.png          the preview card shown when the link is shared (1200 × 630)
 //   public/apple-touch-icon.png  the icon an iPhone shows when the site is added to the home screen
+//   public/driver-icon-*.png     the drivers' screen's app icons (192 and 512, public/driver.webmanifest)
 //   public/images/*.webp         the store's photos, from the originals in photos/ (make-photos.js)
 //   docs/screenshots/*.jpg       the screenshots in README.md
 // Run it with `npm run images` after changing the logo, the store name or the look of the site.
 import { Buffer } from 'node:buffer'
 import { readFileSync, writeFileSync } from 'node:fs'
-import { argv } from 'node:process'
+import { argv, exit } from 'node:process'
 import { fileURLToPath } from 'node:url'
 import { chromium } from '@playwright/test'
 import { build, preview } from 'vite'
@@ -185,6 +186,26 @@ async function makeAppleTouchIcon(browser) {
   await page.close()
 }
 
+// The drivers' screen's app icons for its manifest (public/driver.webmanifest). Android may cut
+// the icon to a circle ("maskable"), so the logo keeps a white margin of a fifth on every side.
+async function makeDriverIcons(browser) {
+  for (const size of [192, 512]) {
+    const page = await browser.newPage({
+      viewport: { width: size, height: size },
+    })
+    const margin = Math.round(size / 5)
+    await page.setContent(
+      `<body style="margin:0; background:${PAPER}">
+        <div style="box-sizing:border-box; width:${size}px; height:${size}px; padding:${margin}px">${favicon}</div>
+      </body>`,
+    )
+    await page.screenshot({
+      path: outputPath(`public/driver-icon-${size}.png`),
+    })
+    await page.close()
+  }
+}
+
 // Builds the site, serves it on port 4174 (away from the dev server and the checks), and takes the README screenshots.
 async function makeReadmeScreenshots(browser) {
   await build({ logLevel: 'warn' })
@@ -241,19 +262,27 @@ async function makeReadmeScreenshots(browser) {
   await server.close()
 }
 
-// `npm run images -- --screenshots` only takes the README screenshots again.
+// `npm run images -- --screenshots` only takes the README screenshots again, and
+// `npm run images -- --driver-icons` only makes the drivers' app icons.
 const onlyScreenshots = argv.includes('--screenshots')
 const browser = await chromium.launch()
+if (argv.includes('--driver-icons')) {
+  await makeDriverIcons(browser)
+  await browser.close()
+  console.log('Made public/driver-icon-192.png and public/driver-icon-512.png.')
+  exit(0)
+}
 if (!onlyScreenshots) {
   await makeLogo(browser)
   await makePhotos(browser)
   await makeShareImage(browser)
   await makeAppleTouchIcon(browser)
+  await makeDriverIcons(browser)
 }
 await makeReadmeScreenshots(browser)
 await browser.close()
 console.log(
   onlyScreenshots
     ? 'Made docs/screenshots/.'
-    : 'Made photos/logo-transparent.png, public/logo.webp, public/images/, public/og-image.png, public/apple-touch-icon.png and docs/screenshots/.',
+    : 'Made photos/logo-transparent.png, public/logo.webp, public/images/, public/og-image.png, public/apple-touch-icon.png, public/driver-icon-*.png and docs/screenshots/.',
 )

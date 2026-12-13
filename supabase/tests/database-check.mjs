@@ -2848,6 +2848,665 @@ await db.exec(
   `update public.staff set display_name = '' where user_id = '${OWNER}'`,
 )
 
+// ── Delivery drivers, payments and tracking (13 Dec 2026) ───────────────────────────────────
+const DRIVER_MH = '00000000-0000-0000-0000-000000000009'
+const DRIVER_K14 = '00000000-0000-0000-0000-000000000010'
+await db.exec(`
+  insert into auth.users (id, email) values ('${DRIVER_MH}', 'd1@x.sa'), ('${DRIVER_K14}', 'd2@x.sa');
+  update public.branches set delivers = true, minimum_order = 0, free_from = null
+    where id in ('al-mahamid', 'kilo-14');
+  -- Earlier orders out of the spam limits' last 10 minutes.
+  update public.orders set created_at = created_at - interval '1 hour'
+    where created_at > now() - interval '1 hour';
+`)
+// A product each branch sells and may sell for delivery.
+const itemFor = async (branch) =>
+  (
+    await db.query(
+      `select p.pos_code from public.products p
+       join public.product_prices pp on pp.pos_code = p.pos_code and pp.branch_id = $1 and pp.in_stock
+       where not p.pickup_only and not p.needs_review
+         and not exists (select 1 from public.hidden_products h where h.pos_code = p.pos_code and h.branch_id = $1)
+         and not exists (select 1 from public.product_reviews r where r.pos_code = p.pos_code and r.decision = 'hidden')
+       order by p.pos_code limit 1`,
+      [branch],
+    )
+  ).rows[0]?.pos_code
+const mhItem = await itemFor('al-mahamid')
+// The last sync left Kilo 14 nothing to sell: it gets the same product.
+await db.query(
+  `insert into public.product_prices (pos_code, branch_id, price, in_stock, source, source_version)
+   select pos_code, 'kilo-14', 20, true, source, source_version from public.products
+   where pos_code = $1 on conflict do nothing`,
+  [mhItem],
+)
+const k14Item = await itemFor('kilo-14')
+check('the driver checks have products to order', !!mhItem && !!k14Item, {
+  mhItem,
+  k14Item,
+})
+let driverPhone = 0
+const placeFor = async (branch, mode = 'delivery', extra = {}) => {
+  driverPhone += 1
+  const result = await place(
+    order({
+      branchId: branch,
+      mode,
+      phone: `05590000${String(driverPhone).padStart(2, '0')}`,
+      name: 'زبون التوصيل',
+      district: 'حي السلامة',
+      notes: 'البوابة الخلفية',
+      locationUrl: 'https://www.google.com/maps?q=21.5,39.2',
+      items: [
+        { posCode: branch === 'kilo-14' ? k14Item : mhItem, quantity: 1 },
+      ],
+      ...extra,
+    }),
+  )
+  return result.rows?.[0]?.result ?? result
+}
+const orderByNumber = async (number) =>
+  (await db.query('select * from public.orders where number = $1', [number]))
+    .rows[0]
+const asDriver = (sub, sql, params) => as('authenticated', sub, sql, params)
+const driverView = async (sub) =>
+  (await asDriver(sub, 'select public.driver_orders() as r')).rows?.[0]?.r
+const PERSONAL = ['customerName', 'customerPhone', 'locationUrl', 'notes']
+
+// Making drivers: owners only, always with a branch; drivers are never moved.
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.add_staff_member('${DRIVER_MH}', 'مندوب المحاميد', 'al-mahamid', 'driver')`,
+)
+const driverRow = await staffRow(DRIVER_MH)
+check(
+  'an owner makes a driver for a branch',
+  !r.error &&
+    driverRow?.role === 'driver' &&
+    driverRow.branch_id === 'al-mahamid',
+  { r, driverRow },
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.add_staff_member('${STRANGER}', 'مندوب', null, 'driver')`,
+)
+check('a driver needs a branch', r.error === 'unknown_branch', r)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `select public.add_staff_member('${DRIVER_K14}', 'مندوب', 'kilo-14', 'driver')`,
+)
+check('a manager cannot make a driver', r.error === 'not_allowed', r)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_branch('${DRIVER_MH}', 'kilo-14')`,
+)
+check('a driver is not moved to another branch', r.error === 'not_a_manager', r)
+
+// Each delivery order goes to its branch's driver; pickup orders and branches without one: none.
+const mh1 = await placeFor('al-mahamid')
+const mh1Row = await orderByNumber(mh1.number)
+check(
+  'a delivery order goes to the branch’s driver, and place_order gives its tracking token',
+  mh1Row?.driver_id === DRIVER_MH &&
+    /^[0-9a-f]{64}$/.test(mh1.trackingToken ?? '') &&
+    mh1.trackingToken === mh1Row.tracking_token,
+  { mh1, mh1Row },
+)
+const mhPickup = await placeFor('al-mahamid', 'pickup')
+check(
+  'a pickup order has no driver',
+  (await orderByNumber(mhPickup.number))?.driver_id === null,
+  mhPickup,
+)
+const k1 = await placeFor('kilo-14')
+check(
+  'a delivery order of a branch without a driver waits without one',
+  (await orderByNumber(k1.number))?.driver_id === null,
+  k1,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.add_staff_member('${DRIVER_K14}', 'مندوب كيلو 14', 'kilo-14', 'driver')`,
+)
+check(
+  'the waiting order goes to the branch’s new driver',
+  !r.error && (await orderByNumber(k1.number))?.driver_id === DRIVER_K14,
+  r,
+)
+check(
+  'two tracking tokens are never the same',
+  mh1.trackingToken !== (await orderByNumber(k1.number)).tracking_token,
+)
+
+// A driver reads nothing through the tables, and the panel's functions refuse them.
+for (const table of [
+  'orders',
+  'order_items',
+  'order_status_history',
+  'order_payments',
+  'products',
+  'product_prices',
+  'staff_changes',
+  'hidden_products',
+]) {
+  r = await asDriver(
+    DRIVER_MH,
+    `select count(*)::int as n from public.${table}`,
+  )
+  const n = r.rows?.[0]?.n
+  // hidden_products is public (the shop applies it), like every visitor sees it.
+  check(
+    `a driver reads no ${table}`,
+    table === 'hidden_products' ? !r.error : !!r.error || n === 0,
+    r,
+  )
+}
+r = await asDriver(DRIVER_MH, 'select count(*)::int as n from public.staff')
+check('a driver reads only their own staff row', r.rows?.[0]?.n === 1, r)
+for (const [sql, code] of [
+  ['select public.list_staff()', 'not_allowed'],
+  ['select public.staff_names()', 'not_allowed'],
+  ['select public.list_branch_drivers()', 'not_allowed'],
+  ['select public.payments_summary(null)', 'not_allowed'],
+  [`select public.hand_over_cash('al-mahamid', '${DRIVER_MH}')`, 'not_allowed'],
+  [
+    `select public.set_order_status('${mh1Row.id}', 'preparing')`,
+    'order_not_found',
+  ],
+  [
+    `select public.save_branch_settings('al-mahamid', '{}'::jsonb)`,
+    'not_allowed',
+  ],
+]) {
+  r = await asDriver(DRIVER_MH, sql)
+  check(`a driver is refused: ${sql.slice(14, 50)}`, r.error === code, r)
+}
+
+// Each driver sees only their branch's orders given to them, with the customer while it is open.
+let driverScreen = await driverView(DRIVER_MH)
+let driverOrder = driverScreen?.orders?.find((o) => o.number === mh1.number)
+check(
+  'a driver sees their order with the customer’s details while it is open',
+  driverScreen?.branchId === 'al-mahamid' &&
+    driverScreen.name === 'مندوب المحاميد' &&
+    driverOrder?.customerPhone === '966559000001' &&
+    driverOrder.customerName === 'زبون التوصيل' &&
+    driverOrder.locationUrl?.startsWith('https://www.google.com/maps') &&
+    driverOrder.notes === 'البوابة الخلفية' &&
+    driverOrder.itemCount === 1,
+  driverScreen,
+)
+check(
+  'a driver sees no pickup order and no order of another branch',
+  !driverScreen?.orders?.some((o) =>
+    [mhPickup.number, k1.number].includes(o.number),
+  ),
+  driverScreen,
+)
+check(
+  'the other branch’s driver sees only theirs',
+  JSON.stringify(
+    (await driverView(DRIVER_K14))?.orders?.map((o) => o.number),
+  ) === JSON.stringify([k1.number]),
+  await driverView(DRIVER_K14),
+)
+r = await as('authenticated', MANAGER_K14, 'select public.driver_orders()')
+check('a manager is not a driver', r.error === 'not_allowed', r)
+r = await as('anon', null, 'select public.driver_orders()')
+check('a visitor cannot ask for a driver’s orders', !!r.error, r)
+const k1Row = await orderByNumber(k1.number)
+r = await asDriver(DRIVER_MH, `select public.driver_pick_up('${k1Row.id}')`)
+check(
+  'a driver cannot pick up another branch’s order',
+  r.error === 'order_not_found',
+  r,
+)
+r = await asDriver(DRIVER_K14, `select public.driver_pick_up('${mh1Row.id}')`)
+check(
+  'nor can the other driver take this one',
+  r.error === 'order_not_found',
+  r,
+)
+const mhPickupRow = await orderByNumber(mhPickup.number)
+r = await asDriver(
+  DRIVER_MH,
+  `select public.driver_pick_up('${mhPickupRow.id}')`,
+)
+check(
+  'a driver cannot pick up a pickup order',
+  r.error === 'order_not_found',
+  r,
+)
+
+// Only the driver's steps, in order.
+r = await asDriver(
+  DRIVER_MH,
+  `select public.driver_deliver('${mh1Row.id}', 'cash', 33)`,
+)
+check(
+  'not delivered before it was picked up',
+  r.error === 'step_not_allowed',
+  r,
+)
+r = await asDriver(
+  DRIVER_MH,
+  `select public.driver_fail('${mh1Row.id}', 'no_answer', null)`,
+)
+check('not failed before it was picked up', r.error === 'step_not_allowed', r)
+r = await asDriver(DRIVER_MH, `select public.driver_pick_up('${mh1Row.id}')`)
+const lastStep = async (id) =>
+  (
+    await db.query(
+      'select * from public.order_status_history where order_id = $1 order by id desc limit 1',
+      [id],
+    )
+  ).rows[0]
+let step = await lastStep(mh1Row.id)
+check(
+  '"picked up from the branch" puts the order on its way, in the history with the driver',
+  !r.error &&
+    (await orderByNumber(mh1.number)).status === 'out_for_delivery' &&
+    step.to_status === 'out_for_delivery' &&
+    step.from_status === 'new' &&
+    step.changed_by === DRIVER_MH,
+  { r, step },
+)
+r = await asDriver(DRIVER_MH, `select public.driver_pick_up('${mh1Row.id}')`)
+check('it cannot be picked up twice', r.error === 'step_not_allowed', r)
+for (const [args, code] of [
+  [`'bitcoin', 33`, 'invalid_payment'],
+  [`null, 33`, 'invalid_payment'],
+  [`'cash', 0`, 'invalid_amount'],
+  [`'cash', -5`, 'invalid_amount'],
+  [`'cash', 10.005`, 'invalid_amount'],
+  [`'cash', null`, 'invalid_amount'],
+  [`'card', 100001`, 'invalid_amount'],
+]) {
+  r = await asDriver(
+    DRIVER_MH,
+    `select public.driver_deliver('${mh1Row.id}', ${args})`,
+  )
+  check(`a delivery with (${args}) is refused`, r.error === code, r)
+}
+for (const [args, code] of [
+  [`'lost', null`, 'invalid_reason'],
+  [`null, null`, 'invalid_reason'],
+  [`'other', null`, 'reason_required'],
+  [`'other', '   '`, 'reason_required'],
+  [`'other', '${'x'.repeat(201)}'`, 'reason_required'],
+]) {
+  r = await asDriver(
+    DRIVER_MH,
+    `select public.driver_fail('${mh1Row.id}', ${args})`,
+  )
+  check(
+    `a failed delivery with (${args.slice(0, 20)}) is refused`,
+    r.error === code,
+    r,
+  )
+}
+r = await asDriver(
+  DRIVER_MH,
+  `select public.driver_fail('${mh1Row.id}', 'no_answer', null)`,
+)
+step = await lastStep(mh1Row.id)
+check(
+  '"could not deliver" returns the order to the branch, with the reason and the driver',
+  !r.error &&
+    (await orderByNumber(mh1.number)).status === 'delivery_failed' &&
+    step.reason === 'no_answer' &&
+    step.changed_by === DRIVER_MH,
+  { r, step },
+)
+driverScreen = await driverView(DRIVER_MH)
+driverOrder = driverScreen?.orders?.find((o) => o.number === mh1.number)
+check(
+  'after a failed delivery the driver keeps only the number, district, total, paid and time',
+  driverOrder?.status === 'delivery_failed' &&
+    driverOrder.district === 'حي السلامة' &&
+    PERSONAL.every((key) => !(key in driverOrder)) &&
+    !JSON.stringify(driverOrder).includes('9665'),
+  driverOrder,
+)
+r = await asDriver(DRIVER_MH, `select public.driver_pick_up('${mh1Row.id}')`)
+check('a failed order is the branch’s now', r.error === 'step_not_allowed', r)
+
+// The branch sends it out again: the driver sees the customer again and delivers it.
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_order_status('${mh1Row.id}', 'out_for_delivery')`,
+)
+check(
+  'a failed delivery cannot jump straight back on the way',
+  r.error === 'step_not_allowed',
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_order_status('${mh1Row.id}', 'preparing')`,
+)
+check('the branch returns a failed delivery to preparing', !r.error, r)
+driverOrder = (await driverView(DRIVER_MH))?.orders?.find(
+  (o) => o.number === mh1.number,
+)
+check(
+  'open again, the driver sees the customer again',
+  driverOrder?.customerPhone === '966559000001',
+  driverOrder,
+)
+await asDriver(DRIVER_MH, `select public.driver_pick_up('${mh1Row.id}')`)
+r = await asDriver(
+  DRIVER_MH,
+  `select public.driver_deliver('${mh1Row.id}', 'cash', 50)`,
+)
+const paymentOf = async (orderId) =>
+  (
+    await db.query('select * from public.order_payments where order_id = $1', [
+      orderId,
+    ])
+  ).rows[0]
+let paid = await paymentOf(mh1Row.id)
+check(
+  '"delivered" records the cash paid: method, amount, driver, time',
+  !r.error &&
+    (await orderByNumber(mh1.number)).status === 'delivered' &&
+    paid?.method === 'cash' &&
+    Number(paid.amount) === 50 &&
+    paid.driver_id === DRIVER_MH &&
+    paid.recorded_by === DRIVER_MH &&
+    paid.order_number === mh1.number &&
+    paid.recorded_at &&
+    paid.handed_over_at === null,
+  { r, paid },
+)
+driverScreen = await driverView(DRIVER_MH)
+driverOrder = driverScreen?.orders?.find((o) => o.number === mh1.number)
+check(
+  'once delivered the driver keeps no customer details, only what was paid',
+  driverOrder?.status === 'delivered' &&
+    PERSONAL.every((key) => !(key in driverOrder)) &&
+    driverOrder.paid?.method === 'cash' &&
+    Number(driverOrder.paid.amount) === 50,
+  driverOrder,
+)
+r = await asDriver(
+  DRIVER_MH,
+  `select public.driver_deliver('${mh1Row.id}', 'cash', 50)`,
+)
+check(
+  'a delivered order cannot be delivered again',
+  r.error === 'step_not_allowed',
+  r,
+)
+
+const mh2 = await placeFor('al-mahamid', 'delivery', { paid: 'card' })
+const mh2Row = await orderByNumber(mh2.number)
+await asDriver(DRIVER_MH, `select public.driver_pick_up('${mh2Row.id}')`)
+r = await asDriver(
+  DRIVER_MH,
+  `select public.driver_deliver('${mh2Row.id}', 'card', 33.5)`,
+)
+paid = await paymentOf(mh2Row.id)
+check(
+  'a card paid is recorded too',
+  !r.error && paid?.method === 'card' && Number(paid.amount) === 33.5,
+  { r, paid },
+)
+driverScreen = await driverView(DRIVER_MH)
+check(
+  '"my orders today": delivered count, cash and card totals',
+  Number(driverScreen?.today?.delivered) === 2 &&
+    Number(driverScreen.today.cash) === 50 &&
+    Number(driverScreen.today.card) === 33.5,
+  driverScreen?.today,
+)
+
+// Payments: staff of the branch read them; nobody writes them directly.
+r = await as(
+  'authenticated',
+  OWNER,
+  `select count(*)::int as n from public.order_payments where branch_id = 'al-mahamid'`,
+)
+check('owners read the payments', r.rows?.[0]?.n === 2, r)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `select count(*)::int as n from public.order_payments where branch_id = 'al-mahamid'`,
+)
+check(
+  'a manager does not read another branch’s payments',
+  r.rows?.[0]?.n === 0,
+  r,
+)
+r = await as('anon', null, 'select count(*) from public.order_payments')
+check('visitors read no payments', !!r.error, r)
+for (const sql of [
+  `insert into public.order_payments (order_number, branch_id, method, amount) values ('X', 'al-mahamid', 'cash', 1)`,
+  `update public.order_payments set amount = 1 where true`,
+  `delete from public.order_payments where true`,
+]) {
+  r = await as('authenticated', OWNER, sql)
+  check(`nobody writes payments directly: ${sql.slice(0, 26)}…`, !!r.error, r)
+}
+
+// The day's summary and the driver's cash handed over to the branch.
+const summaryAs = async (sub, day = null) =>
+  as('authenticated', sub, 'select public.payments_summary($1) as r', [day])
+r = await summaryAs(OWNER)
+let mhDay = r.rows?.[0]?.r?.branches?.find((b) => b.branchId === 'al-mahamid')
+check(
+  'the day’s totals per branch by method, and the driver’s cash that waits',
+  Number(mhDay?.cash?.count) === 1 &&
+    Number(mhDay.cash.amount) === 50 &&
+    Number(mhDay.card.amount) === 33.5 &&
+    mhDay.drivers?.[0]?.driverId === DRIVER_MH &&
+    Number(mhDay.drivers[0].waiting) === 50 &&
+    Number(mhDay.drivers[0].cashOfDay) === 50,
+  r,
+)
+r = await summaryAs(MANAGER_K14)
+check(
+  'a manager’s summary has only their branch',
+  JSON.stringify(r.rows?.[0]?.r?.branches?.map((b) => b.branchId)) ===
+    JSON.stringify(['kilo-14']),
+  r,
+)
+const yesterday = (
+  await db.query(
+    `select ((now() at time zone 'Asia/Riyadh')::date - 1)::text as d`,
+  )
+).rows[0].d
+r = await summaryAs(MANAGER_K14, yesterday)
+check('a manager sees today only', r.error === 'not_allowed', r)
+r = await summaryAs(OWNER, yesterday)
+mhDay = r.rows?.[0]?.r?.branches?.find((b) => b.branchId === 'al-mahamid')
+check(
+  'an owner chooses the day',
+  r.rows?.[0]?.r?.date === yesterday && Number(mhDay?.cash?.count) === 0,
+  r,
+)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `select public.hand_over_cash('al-mahamid', '${DRIVER_MH}')`,
+)
+check(
+  'a manager cannot take another branch’s cash',
+  r.error === 'not_allowed',
+  r,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.hand_over_cash('al-mahamid', '${DRIVER_MH}') as r`,
+)
+paid = await paymentOf(mh1Row.id)
+check(
+  '"handed over to the branch" marks the driver’s cash, with who and when',
+  Number(r.rows?.[0]?.r?.count) === 1 &&
+    Number(r.rows[0].r.amount) === 50 &&
+    paid.handed_over_by === OWNER &&
+    paid.handed_over_at !== null,
+  { r, paid },
+)
+check(
+  'card payments are never "handed over" by the driver',
+  (await paymentOf(mh2Row.id)).handed_over_at === null,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.hand_over_cash('al-mahamid', '${DRIVER_MH}')`,
+)
+check('nothing left to hand over', r.error === 'nothing_to_hand_over', r)
+r = await summaryAs(OWNER)
+mhDay = r.rows?.[0]?.r?.branches?.find((b) => b.branchId === 'al-mahamid')
+check(
+  'the summary then shows nothing waiting, and the hand-over in its history',
+  Number(mhDay?.drivers?.[0]?.waiting) === 0 &&
+    Number(mhDay.handovers?.[0]?.amount) === 50 &&
+    mhDay.handovers[0].driverId === DRIVER_MH,
+  mhDay,
+)
+
+// The branch marks a delivery delivered itself: the paid is recorded as the order says.
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  `select public.set_order_status('${k1Row.id}', 'preparing'),
+     public.set_order_status('${k1Row.id}', 'out_for_delivery'),
+     public.set_order_status('${k1Row.id}', 'delivered')`,
+)
+paid = await paymentOf(k1Row.id)
+check(
+  'a delivery marked delivered in the panel records its paid, at the branch',
+  !r.error &&
+    paid?.method === k1Row.payment &&
+    Number(paid.amount) === Number(k1Row.total) &&
+    paid.driver_id === null &&
+    paid.recorded_by === MANAGER_K14 &&
+    paid.handed_over_at !== null,
+  { r, paid },
+)
+
+// The branches' drivers for the panel's warning.
+r = await as('authenticated', OWNER, 'select public.list_branch_drivers() as r')
+check('owners see every branch’s drivers', r.rows?.[0]?.r?.length === 2, r)
+r = await as(
+  'authenticated',
+  MANAGER_K14,
+  'select public.list_branch_drivers() as r',
+)
+check(
+  'a manager sees their branch’s driver only',
+  JSON.stringify(r.rows?.[0]?.r?.map((d) => d.userId)) ===
+    JSON.stringify([DRIVER_K14]),
+  r,
+)
+r = await as('authenticated', OWNER, 'select public.staff_names() as r')
+check(
+  'the driver’s name shows in the history of orders',
+  r.rows?.[0]?.r?.[DRIVER_MH] === 'مندوب المحاميد',
+  r,
+)
+
+// A driver who is off sees nothing and does nothing; new orders wait for a driver who is on.
+const k2 = await placeFor('kilo-14')
+const k2Row = await orderByNumber(k2.number)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${DRIVER_K14}', false)`,
+)
+check('an owner turns a driver off', !r.error, r)
+r = await asDriver(DRIVER_K14, 'select public.driver_orders()')
+check('a driver who is off sees nothing', r.error === 'not_allowed', r)
+r = await asDriver(DRIVER_K14, `select public.driver_pick_up('${k2Row.id}')`)
+check('a driver who is off cannot pick up', r.error === 'not_allowed', r)
+const k3 = await placeFor('kilo-14')
+check(
+  'while the branch has no driver who is on, a new order waits without one',
+  (await orderByNumber(k3.number))?.driver_id === null,
+)
+r = await as(
+  'authenticated',
+  OWNER,
+  `select public.set_staff_active('${DRIVER_K14}', true)`,
+)
+check(
+  'turned on again, the driver gets the waiting order',
+  !r.error && (await orderByNumber(k3.number))?.driver_id === DRIVER_K14,
+  r,
+)
+
+// Tracking: only with the order's own token, and never anything personal.
+const track = (number, token, role = 'anon') =>
+  as(role, null, 'select public.track_order($1, $2) as r', [number, token])
+for (const [name, number, token] of [
+  ['no token', mh1.number, null],
+  ['a wrong token', mh1.number, 'f'.repeat(64)],
+  ['another order’s token', mh1.number, mh2.trackingToken],
+  ['a token that is not one', mh1.number, `${mh1.trackingToken}' or '1'='1`],
+  ['the token without the number', 'MH-0000', mh1.trackingToken],
+]) {
+  r = await track(number, token)
+  check(`tracking refuses ${name}`, r.error === 'order_not_found', r)
+}
+r = await track(mh1.number, mh1.trackingToken)
+const tracked = r.rows?.[0]?.r
+check(
+  'tracking with the right token gives the status, branch and times',
+  tracked?.status === 'delivered' &&
+    tracked.number === mh1.number &&
+    tracked.branchId === 'al-mahamid' &&
+    tracked.mode === 'delivery' &&
+    JSON.stringify(tracked.steps.map((s) => s.status)) ===
+      JSON.stringify([
+        'new',
+        'out_for_delivery',
+        'delivery_failed',
+        'preparing',
+        'out_for_delivery',
+        'delivered',
+      ]),
+  r,
+)
+check(
+  'tracking shows no name, mobile, address, notes or items',
+  JSON.stringify(Object.keys(tracked ?? {}).sort()) ===
+    JSON.stringify([
+      'branchId',
+      'createdAt',
+      'mode',
+      'number',
+      'status',
+      'steps',
+      'updatedAt',
+    ]) &&
+    !/زبون|9665|السلامة|maps|البوابة/.test(JSON.stringify(tracked)) &&
+    tracked.steps.every(
+      (s) => JSON.stringify(Object.keys(s).sort()) === '["at","status"]',
+    ),
+  tracked,
+)
+r = await as('anon', null, 'select public.place_order_checked($1)', [
+  JSON.stringify(order()),
+])
+check('the inner order function cannot be called directly', !!r.error, r)
+r = await as(
+  'service_role',
+  null,
+  `select public.track_order('${mh1.number}', '${mh1.trackingToken}')`,
+)
+check('the sync key cannot track orders', !!r.error, r)
+
 await db.exec(
   `update public.orders set created_at = now() - interval '13 months' where number = 'MH-1001'`,
 )

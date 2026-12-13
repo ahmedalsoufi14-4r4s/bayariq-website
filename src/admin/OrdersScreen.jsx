@@ -6,6 +6,7 @@ import store from '../data/store.json'
 import { useLanguage } from '../i18n/LanguageContext.js'
 import {
   countNewOrders,
+  listBranchDrivers,
   listOrders,
   watchOrders,
 } from '../lib/backend/admin.js'
@@ -15,6 +16,7 @@ import { playChime, unlockChime } from './chime.js'
 import { INPUT } from './fields.js'
 import OrderDetails from './OrderDetails.jsx'
 import OrderList from './OrderList.jsx'
+import PaymentsSummary from './PaymentsSummary.jsx'
 import { useAdminTitle } from './useAdminTitle.js'
 
 const DEFAULT_FILTERS = { branchId: '', status: 'open', from: '', to: '' }
@@ -47,6 +49,10 @@ function OrdersScreen({ staff }) {
   const [connection, setConnection] = useState('live')
   const [openOrder, setOpenOrder] = useState(null)
   const [isSoundOn, setIsSoundOn] = useState(readSoundSetting)
+  // The branches' drivers (for "No driver" on a delivery), null while unknown.
+  const [drivers, setDrivers] = useState(null)
+  // Raised by every live change, so the payments of the day follow a delivery at once.
+  const [changeCount, setChangeCount] = useState(0)
   useAdminTitle(texts.title, newCount)
 
   const query = useMemo(
@@ -77,6 +83,9 @@ function OrdersScreen({ staff }) {
     countNewOrders('')
       .then((count) => isCurrent && setNewCount(count))
       .catch(() => {})
+    listBranchDrivers()
+      .then((list) => isCurrent && setDrivers(list))
+      .catch(() => {})
     return () => {
       isCurrent = false
     }
@@ -95,6 +104,7 @@ function OrdersScreen({ staff }) {
           orders: applyOrderChange(current.orders, order, queryRef.current),
         }))
         setOpenOrder((current) => (current?.id === order.id ? order : current))
+        setChangeCount((count) => count + 1)
         if (type === 'insert' && soundRef.current) playChime()
         countNewOrders('')
           .then(setNewCount)
@@ -270,6 +280,8 @@ function OrdersScreen({ staff }) {
         </fieldset>
       </details>
 
+      <PaymentsSummary staff={staff} refreshKey={changeCount} />
+
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p aria-live="polite" className="text-sm text-muted">
           {isLoading
@@ -325,6 +337,7 @@ function OrdersScreen({ staff }) {
         <OrderList
           orders={loaded.orders}
           showBranch={isOwner}
+          drivers={drivers}
           onOpen={setOpenOrder}
         />
       )}
@@ -333,6 +346,7 @@ function OrdersScreen({ staff }) {
         <OrderDetails
           key={openOrder.id}
           order={openOrder}
+          drivers={drivers}
           onClose={() => setOpenOrder(null)}
         />
       )}
