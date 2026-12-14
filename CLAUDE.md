@@ -180,3 +180,5 @@ Checks before finishing (any design change)
 8. SEO and launch: meta tags, Open Graph image, favicon, JSON-LD, GitHub Actions deploy to GitHub Pages, README with screenshots and the live link.
 9. Real content: replace every NEEDS-AHMED placeholder with the owner's details, photos, products and offers, then run a final Lighthouse check.
 10. Online supermarket (done in three phases): store structure (pages, header search, branch choice, bottom bar, tour behind Help), home and products (banner, rows, filters and sorting, product page, favorites, reorder, placeholders), and cart, footer and policies.
+
+- Never add Claude lines (Co-Authored-By, Claude-Session, Generated with Claude Code) to commit messages or PR descriptions; \ttribution\ is empty in \~/.claude/settings.json\.
