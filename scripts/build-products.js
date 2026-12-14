@@ -28,10 +28,11 @@ function writeJson(path, data) {
 }
 
 const { source, folder } = readJson('data/product-source.json')
-const { buildProducts, SOURCE_DATE } = await import(
-  `./sources/${folder}/build.js`
-)
-const sourceProducts = buildProducts()
+// await: a source may have to ask over the network (the DataSpace API); for the stock reports it
+// changes nothing. The source sets SOURCE_DATE while it builds, so it is read afterwards.
+const productSource = await import(`./sources/${folder}/build.js`)
+const sourceProducts = await productSource.buildProducts()
+const SOURCE_DATE = productSource.SOURCE_DATE
 
 const categories = readJson('src/data/categories.json')
 const featuredIds = readJson('data/featured-products.json')

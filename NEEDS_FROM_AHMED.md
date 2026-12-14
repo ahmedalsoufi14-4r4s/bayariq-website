@@ -61,3 +61,5 @@ The five setup steps are done (checked on 5 Dec 2026: migrations, sign-up off, p
 ## Later
 
 - **Delivery from Al Harazat** (Family, then Ahmed): the branch is pickup only for now, and the site says delivery from it is coming soon. When it starts, Ahmed sets `"delivers": true` for `al-harazat` in `src/data/store.json`. The branch dialog, the cart, the delivery page and the chat follow on their own.
+
+- **DataSpace API access** (supervisor, then Ahmed): the docs, the base URL, a read-only key and one sample answer of the items endpoint. The questions to ask and the steps for that day are in `docs/dataspace-api.md`. The URL and key go after the `=` of `DATASPACE_API_BASE_URL` and `DATASPACE_API_KEY` in `.env.secret` (never in a chat), the sample in `.dataspace/samples/`; then `npm.cmd run api-check` and read `.dataspace/api-check-report.md`. Nothing switches until you approve the report.

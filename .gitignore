@@ -53,5 +53,9 @@ data-source/**/*.pdf
 # so they stay on this computer. Only the finished 400 × 400 WebP files are committed.
 photos/featured/
 
+# The DataSpace API's local files (docs/dataspace-api.md): sample answers, the last read and its
+# report hold prices and stock quantities, so they stay on this computer.
+.dataspace/
+
 # Database backups (docs/database-export.md): customers' names and phone numbers, never committed.
 backup/

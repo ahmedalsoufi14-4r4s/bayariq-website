@@ -1,0 +1,85 @@
+{
+  "_note": "MADE UP for the tests: not the real DataSpace API, not real prices or stock. Shaped like mapping.js expects (layout 'nested').",
+  "page": 1,
+  "data": [
+    {
+      "item_code": "1001",
+      "barcode": "6280000000011",
+      "name_ar": "حليب طازج 1 لتر",
+      "name_en": "Fresh milk 1 L",
+      "unit": "حبة",
+      "category": "ألبان",
+      "color": "white",
+      "last_purchase_price": 4.9,
+      "branches": [
+        {
+          "branch_code": "01",
+          "price": 6.5,
+          "quantity": 40,
+          "cost_price": 5.1,
+          "shelf": "A3"
+        },
+        {
+          "branch_code": "02",
+          "price": 6.75,
+          "quantity": 12,
+          "cost_price": 5.1
+        },
+        { "branch_code": "09", "price": 6.5, "quantity": 3 }
+      ]
+    },
+    {
+      "item_code": "1002",
+      "barcode": "6280000000028",
+      "name_ar": "مياه كرتون 40 * 330 مل",
+      "name_en": "Water carton 40 x 330 ml",
+      "unit": "كرتون",
+      "category": "مياه",
+      "branches": [
+        { "branch_code": "01", "price": 14, "quantity": 12 },
+        { "branch_code": "03", "price": 18, "quantity": -2 }
+      ]
+    },
+    {
+      "item_code": "1003",
+      "barcode": "6280000000035",
+      "name_ar": "أرز بسمتي 5 كيلو",
+      "unit": "صندوق",
+      "category": "أرز",
+      "branches": [
+        {
+          "branch_code": "01",
+          "price": "52.00",
+          "quantity": "7",
+          "offer_price": "47.50",
+          "offer_from": "2026-12-01",
+          "offer_to": "2026-12-31"
+        }
+      ]
+    },
+    {
+      "item_code": "1004",
+      "barcode": "6280000000042",
+      "name_ar": "صابون يدين 500 مل",
+      "name_en": "Hand soap 500 ml",
+      "unit": "حبة",
+      "category": "منظفات",
+      "branches": [{ "branch_code": "04", "price": 3, "quantity": 10 }]
+    },
+    {
+      "barcode": "6280000000059",
+      "name_ar": "سجل بلا رمز",
+      "unit": "حبة",
+      "branches": [{ "branch_code": "01", "price": 1, "quantity": 1 }]
+    },
+    {
+      "item_code": "1005",
+      "barcode": "6280000000066",
+      "name_ar": "",
+      "name_en": "No Arabic name",
+      "unit": "حبة",
+      "category": "أخرى",
+      "branches": [{ "branch_code": "02", "price": 2, "quantity": 5 }]
+    }
+  ]
+}

@@ -15,7 +15,8 @@
     "check": "playwright test",
     "images": "node scripts/make-images.js",
     "products": "node scripts/build-products.js",
-    "sync-products": "node scripts/sync-products.js"
+    "sync-products": "node scripts/sync-products.js",
+    "api-check": "node scripts/sources/dataspace-api/check.js"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
