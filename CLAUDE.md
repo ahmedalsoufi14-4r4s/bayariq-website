@@ -169,6 +169,14 @@ Checks before finishing (any design change)
 - When everything passes, commit with a clear message and push (`git add -A`, `git commit`, `git push`).
 - End with: what changed (5 lines max) and what the checks covered.
 
+## Skills and browser testing
+- Skills used here: `modern-ui-style` for every design or restyling change (the "Design style" section is its result for this site), and `script-browser-testing` for every browser check: write a Playwright script once, rerun it after every step, and read only its short printed summary instead of browsing click by click. The scripts are the ones in `e2e/` (run with `npm run check`); add checks there for each new feature, never a second folder. A step is done only when they pass.
+- Where the skill and this file differ, this file wins: the dev server on port 5173 is Ahmed's and is never started or stopped (tests use `vite preview` on port 4173), results go to `screenshots/` (git-ignored), and Playwright is already installed.
+- Every page and every new feature is tested in both languages: Arabic (RTL, `dir="rtl"`, the default) and English (LTR), at 360 px and 1280 px, in light and dark mode where the screen has both. Check that nothing scrolls sideways, that logical classes (`ms-`, `pe-`, `start-`) put things on the right side in both directions, and that there are no console errors, failed requests or broken images.
+- The WhatsApp order link is checked, never sent: tests route `https://wa.me/**` to a local answer (`context.route`, as in `e2e/cart.spec.js`), read the link that was opened and check its number (the chosen branch's) and the decoded message (items, quantities, total, customer details, payment, branch, the tracking link). No test ever opens real WhatsApp or messages a real branch.
+- Test accounts: one owner, one branch manager and one driver. The browser tests use the in-memory backend's test logins (`src/lib/backend/adminMock.js`, `.env.e2e`), and `supabase/tests/database-check.mjs` runs the same three roles (plus a visitor) against the real migrations in PGlite, so nothing writes to the real Supabase database. If a check ever has to use a real Supabase project, it uses separate test accounts made for that, on a test project or with data marked as a test, and removes what it made. Their passwords live only in the git-ignored `.env.secret` (or a GitHub secret), never in a script, the repo or a chat. Never use Ahmed's own login or a real customer's or staff member's.
+- Never run scripts against Instagram, TikTok or any site where they would act on Ahmed's accounts.
+
 ## Build plan
 1. Setup: Vite + React + Tailwind, ESLint and Prettier, folders (`components`, `sections`, `data`, `i18n`, `lib`, `assets`), font, RTL base layout, `store.json` with NEEDS-AHMED placeholders.
 2. Language system: AR/EN context, header toggle, `lang`/`dir` switch, saved choice. Header with logo and navigation, plus footer.
