@@ -59,3 +59,6 @@ photos/featured/
 
 # Database backups (docs/database-export.md): customers' names and phone numbers, never committed.
 backup/
+
+# Local AI-agent instructions copy, never committed.
+AGENTS.md
