@@ -12,9 +12,8 @@ Only what is still open. Until an item is filled in, the site hides it or says "
 
 **People and the control panel**
 
-- **Redirect URLs for the drivers' screen** (Ahmed, dashboard; this cannot be confirmed from the files): Authentication → URL Configuration → Redirect URLs → add `https://ahmedalsoufi14-4r4s.github.io/bayariq-website/driver.html` and `http://localhost:5173/bayariq-website/driver.html`. Without them a driver's invite and "forgot password" open the panel instead. Then invite one driver and send a test delivery order (`docs/admin-setup.md`, "Delivery drivers").
 - **Branch managers** (Family → owner): for each branch, the manager's name and email. An owner invites them in the panel's **الفريق** screen, then sends them `docs/manager-guide/manager-guide-ar.pdf`.
-- **Delivery drivers** (Family → owner): for each branch that delivers, the driver's name and email (one per branch). An owner invites them in **الفريق** as **مندوب توصيل**; they add `driver.html` to their phone's home screen.
+- **Delivery drivers** (Family → owner): for each branch that delivers, the driver's name and email (one per branch). An owner invites them in **الفريق** as **مندوب توصيل**; they add `driver.html` to their phone's home screen. Then send one test delivery order.
 - **Approve the privacy page's new parts** (Family): the sections "طلبك" and "موقعك" on `#/privacy` (what is saved with an order, who sees it, the tracking link, «طلباتي», deletion after 12 months). They show a draft note until approved; then remove `"draft": true` from those two sections in `src/i18n/ar.json` and `en.json` (or tell Claude).
 
 **Store details and content**
